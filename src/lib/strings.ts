@@ -328,6 +328,8 @@ export const strings = {
     evidenceTitle: 'Why it is on Cosurfing',
     evidenceIntro: (date: string | null) =>
       `We checked the venue's own pages${date ? ` on ${date}` : ''}. Each point links to where it says so.`,
+    evidenceListing:
+      'Listed in OpenStreetMap as an indoor climbing gym. It has no website we could check, so opening hours, Wi‑Fi and drop-in rules are not confirmed yet.',
     evidenceConfidence: { high: 'Well sourced', medium: 'Partly sourced', low: 'Few sources', none: 'No sources yet' } as Record<
       string,
       string
