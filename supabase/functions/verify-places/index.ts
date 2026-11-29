@@ -61,6 +61,7 @@ type Signal =
   | 'phone_booth'
   | 'day_pass'
   | 'seating'
+  | 'lobby_workspace'
   | 'members_only'
   | 'no_laptops';
 
@@ -90,6 +91,9 @@ const SIGNALS: Record<Signal, RegExp> = {
   day_pass: /$^/,
   seating:
     /((?:hot|work(?:ing)?|standing|shared|communal|co-?working|flex) ?desks?\b|work(?:ing)? tables?|communal tables?|large tables?|big tables?|tables? (?:pour|to) (?:travailler|work)|grandes tables|schreibtische|arbeitstische|mesas (?:de|para) trabajar|tavoli (?:da|per) lavorare|mesas (?:de|para) trabalhar|werktafels)/i,
+  // Hotels and hostels: a public space to sit and work in, not just a reception desk.
+  lobby_workspace:
+    /(lobby[\s-]?(?:bar|lounge|caf[eé]|living ?room|library|co-?working)|(?:hotel|guest|public|communal|shared|open|cosy|cozy|social|rooftop) lounges?|lounges? (?:area|bar|space)|common (?:rooms?|areas?|spaces?|lounges?)|communal (?:areas?|spaces?|lounges?|tables?)|public (?:spaces|areas)|living ?room (?:lobby|space|area)|social (?:space|hub|area)|salon (?:lounge|commun|de l'h[ôo]tel)|espaces? (?:communs?|lounge|d[ée]tente partag[ée]s?)|lobby (?:spacieux|chaleureux|convivial)|gemeinschafts(?:raum|r[äa]ume|bereich)|aufenthaltsr(?:aum|[äa]ume)|lobby-?(?:bereich|lounge)|zonas? comunes|sala com[uú]n|sal[óo]n (?:com[uú]n|lounge)|aree comuni|sala comune|zona lounge|[áa]reas? comuns|sala comum|gemeenschappelijke ruimte|ロビーラウンジ|라운지|大堂吧)/i,
   members_only:
     /(members only|for members only|(?:residents|guests|hotel guests|subscribers) only|exclusively for (?:members|guests|residents|subscribers)|r[ée]serv[ée]e? (?:exclusivement )?aux (?:membres|abonn[ée]s|clients de l'h[ôo]tel|r[ée]sidents)|exclusivement r[ée]serv[ée]|nur f[üu]r (?:mitglieder|hotelg[äa]ste|g[äa]ste|bewohner)|s[óo]lo (?:para )?(?:socios|hu[ée]spedes|miembros)|solo per (?:soci|ospiti)|apenas para (?:s[óo]cios|h[óo]spedes))/i,
   no_laptops: RE_NO_LAPTOP,
@@ -98,6 +102,9 @@ const SIGNALS: Record<Signal, RegExp> = {
 // A hotel only counts when the workspace talk is about the hotel itself, so these must appear near
 // the coworking or remote-work phrase on hotel pages.
 const HOTEL_CONTEXT = /(lobby|lounge|hall|common (?:area|room)|caf[eé]|bar|restaurant|rooftop|library|guests|visitors|locals|hostel|hotel|h[ôo]tel|hall d'accueil|empfang|vestíbulo|recepci[óo]n)/i;
+
+// "Members only" counts when it is about the place to work, not about courses, the pool or parking.
+const WORK_CONTEXT = /(co-?work|work|travail|arbeit|trabaj|lavor|trabalh|lobby|lounge|common (?:room|area)|espace|space|wi-?fi|laptop|ordinateur|desk|bureau)/i;
 
 // "Open to all our annual members" is the opposite of open to everyone.
 const MEMBERS_AFTER = /^[^.\n]{0,25}(abonn|membre|member|subscri|mitglied|socio|soci\b|s[óo]cio|guest|g[äa]ste|client|resident|hu[ée]sped|ospit|h[óo]sped)/i;
@@ -144,6 +151,7 @@ function readSignals(page: Page, category: Candidate['category']): { evidence: E
 
   for (const [signal, re] of Object.entries(SIGNALS) as [Signal, RegExp][]) {
     if (signal === 'day_pass') continue;
+    if (signal === 'lobby_workspace' && category !== 'hotel') continue;
     const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
     for (const m of text.matchAll(global)) {
       const index = m.index!;
@@ -152,6 +160,7 @@ function readSignals(page: Page, category: Candidate['category']): { evidence: E
       const lineEnd = text.indexOf('\n', index) === -1 ? text.length : text.indexOf('\n', index);
       if (text.slice(lineStart, lineEnd).trim().length <= m[0].length + 3) continue;
       if (signal === 'work_without_membership' && MEMBERS_AFTER.test(text.slice(index + m[0].length))) continue;
+      if (signal === 'members_only' && !WORK_CONTEXT.test(text.slice(Math.max(0, index - 120), index + m[0].length + 120))) continue;
       if (category === 'hotel' && (signal === 'coworking_space' || signal === 'laptop_friendly')) {
         const around = text.slice(Math.max(0, index - 160), index + m[0].length + 160);
         if (!HOTEL_CONTEXT.test(around)) continue;
