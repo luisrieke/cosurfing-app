@@ -21,7 +21,7 @@ import { SignupGate } from '@/components/SignupGate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SuggestPlaceCta } from '@/components/SuggestPlaceCta';
-import { Button, Chip, EmptyState, ErrorState, Glass, Notice, Skeleton, Text } from '@/components/ui';
+import { Button, categoryIcon, Chip, EmptyState, ErrorState, Glass, Notice, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { usePaged } from '@/hooks/usePaged';
 import { useAuth } from '@/lib/auth';
@@ -115,6 +115,10 @@ function GlobalRankingScreen({ category }: { category: NonNullable<ReturnType<ty
 
           {category === 'coliving' ? (
             <Notice tone="warning" title={strings.city.colivingNoticeTitle} body={strings.city.colivingNoticeBody} />
+          ) : category === 'active' ? (
+            <Notice tone="info" title={strings.city.activeNoticeTitle} body={strings.city.activeNoticeBody} />
+          ) : category === 'hotel' ? (
+            <Notice tone="info" title={strings.city.hotelNoticeTitle} body={strings.city.hotelNoticeBody} />
           ) : null}
 
           <Text variant="caption" tone="muted">
@@ -134,7 +138,7 @@ function GlobalRankingScreen({ category }: { category: NonNullable<ReturnType<ty
           ) : ranking.error ? (
             <ErrorState body={ranking.error.message} onAction={() => void ranking.refresh()} />
           ) : ranking.items.length === 0 ? (
-            <EmptyState icon={category === 'coliving' ? 'home' : 'map-pin'} title={strings.rankings.empty} />
+            <EmptyState icon={category === 'cafe' || category === 'coworking' ? 'map-pin' : categoryIcon(category)} title={strings.rankings.empty} />
           ) : (
             <Glass variant="strong" style={styles.list}>
               {ranking.items.map((p, i) => (

@@ -19,6 +19,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { useAuth } from '@/lib/auth';
+import { PLACE_CATEGORIES } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
@@ -27,7 +28,6 @@ import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem, LatLng, MapPlace, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
 
-const CATEGORIES: PlaceCategory[] = ['coworking', 'cafe', 'library', 'coliving'];
 
 /** Below this zoom an area holds too many places to load at once. */
 const MIN_ZOOM = 9;
@@ -38,6 +38,12 @@ const PLACE_ZOOM = 16;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
+
+const SELECTED_HINTS: Partial<Record<PlaceCategory, string>> = {
+  coliving: strings.map.colivingsHint,
+  active: strings.map.activeHint,
+  hotel: strings.map.hotelHint,
+};
 
 function parseNumber(value: string | undefined): number | null {
   if (value === undefined || value === '') return null;
@@ -115,7 +121,7 @@ export default function HomeScreen() {
   const now = useNow();
   const timeFilter = openNow || workNow;
   useTimeFilterRefresh(timeFilter, now, () => setRequery((n) => n + 1));
-  const shownCategories = useMemo(() => CATEGORIES.filter((c) => !hidden.has(c)), [hidden]);
+  const shownCategories = useMemo(() => PLACE_CATEGORIES.filter((c) => !hidden.has(c)), [hidden]);
   const toggleCategory = (category: PlaceCategory) =>
     setHidden((prev) => {
       const next = new Set(prev);
@@ -309,7 +315,7 @@ export default function HomeScreen() {
         </View>
         {zoomedIn ? (
           <View pointerEvents="box-none" style={styles.legend}>
-            {CATEGORIES.map((category) => (
+            {PLACE_CATEGORIES.map((category) => (
               <LegendChip
                 key={category}
                 category={category}
@@ -326,8 +332,8 @@ export default function HomeScreen() {
         {zoomedIn && shownCategories.length === 0 ? (
           <Notice tone="info" body={strings.map.allHidden} style={styles.notice} />
         ) : null}
-        {selected?.category === 'coliving' ? (
-          <Notice tone="warning" body={strings.map.colivingsHint} style={styles.notice} />
+        {selected && SELECTED_HINTS[selected.category] ? (
+          <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
         ) : null}
         {location.message ? <Notice tone="warning" body={location.message} style={styles.notice} /> : null}
         {error ? <Notice tone="danger" body={error} style={styles.notice} /> : null}

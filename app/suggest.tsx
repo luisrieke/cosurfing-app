@@ -219,6 +219,8 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                   <Chip label={strings.explore.cafe} icon="coffee" color={colors.cafe} selected={category === 'cafe'} onPress={() => setCategory('cafe')} />
                   <Chip label={strings.explore.library} icon="book-open" color={colors.library} selected={category === 'library'} onPress={() => setCategory('library')} />
                   <Chip label={strings.explore.coliving} icon="home" color={colors.coliving} selected={category === 'coliving'} onPress={() => setCategory('coliving')} />
+                  <Chip label={strings.explore.active} icon="mountain" color={colors.active} selected={category === 'active'} onPress={() => setCategory('active')} />
+                  <Chip label={strings.explore.hotel} icon="hotel" color={colors.hotel} selected={category === 'hotel'} onPress={() => setCategory('hotel')} />
                 </View>
               </View>
 

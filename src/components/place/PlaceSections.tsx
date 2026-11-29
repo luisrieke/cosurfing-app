@@ -225,6 +225,20 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     if (place.min_stay) lines.push({ icon: 'moon', label: s.minStay, value: place.min_stay, tone: 'neutral' });
   }
 
+  if (place.category === 'active' || place.category === 'hotel') {
+    const active = place.category === 'active';
+    const [guest, guestTone] = pick(place.non_guest_work, {
+      yes: [active ? s.nonGuestActive_yes : s.nonGuestHotel_yes, 'good'],
+      no: [active ? s.nonGuestActive_no : s.nonGuestHotel_no, 'bad'],
+    });
+    lines.push({
+      icon: 'key',
+      label: active ? s.nonGuestWorkActive : s.nonGuestWorkHotel,
+      value: guest ? (place.non_guest_note ? `${guest} · ${place.non_guest_note}` : guest) : null,
+      tone: guestTone,
+    });
+  }
+
   // Members' answer wins over what we have; only shown once somebody checked it.
   const accessValue = effectiveAccess(place.access, facts);
   const [access, accessTone] = pick(accessValue, {

@@ -10,6 +10,7 @@ import { AddPhotos } from '@/components/place/AddPhotos';
 import { OwnerCta } from '@/components/place/OwnerCta';
 import { VenueOffersSection } from '@/components/place/VenueOffers';
 import { PlaceContact } from '@/components/place/PlaceContact';
+import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import {
   DetailRatings,
@@ -45,6 +46,7 @@ import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
 import { useAuth } from '@/lib/auth';
+import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
 import { formatDate, formatRating, hostFromUrl, liveWebsite } from '@/lib/format';
@@ -64,6 +66,7 @@ import {
   deleteSpeedTest,
   getCityRanking,
   getPlaceBySlug,
+  getPlaceEvidence,
   getPlaceFacts,
   getPlaceMenus,
   getPlaceOffers,
@@ -82,16 +85,35 @@ import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
 import {
   defaultRankingFilters,
+  type PlaceCategory,
   type PlaceMenu,
   type PlaceOffer,
   type PlaceReportKind,
   type PlaceWifiNote,
   type SpeedTest,
   type SpeedTestKind,
+  type YesNoUnknown,
 } from '@/lib/types';
 
 const INTERSTITIAL_AFTER_VIEWS = 2;
 const INTERSTITIAL_DELAY_MS = 4_000;
+
+const ALSO_IN: Record<PlaceCategory, (city: string) => string> = {
+  coworking: strings.place.alsoIn,
+  cafe: strings.place.alsoIn,
+  library: strings.place.alsoIn,
+  coliving: strings.place.alsoInColiving,
+  active: strings.place.alsoInActive,
+  hotel: strings.place.alsoInHotel,
+};
+
+function nonGuestBody(category: 'active' | 'hotel', value: YesNoUnknown, note: string | null): string {
+  const p = strings.place;
+  if (category === 'active') {
+    return value === 'yes' ? p.activeBodyYes(note) : value === 'no' ? p.activeBodyNo(note) : p.activeBodyUnknown;
+  }
+  return value === 'yes' ? p.hotelBodyYes(note) : value === 'no' ? p.hotelBodyNo(note) : p.hotelBodyUnknown;
+}
 
 function confirm(message: string, onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -137,10 +159,17 @@ export default function PlaceScreen() {
   const placeId = place?.id;
   const rankQuery = useQuery(`rank:${place?.id}:${place?.work_score}`, () => getPlaceRank(place!.id), enabled);
   const coliving = place?.category === 'coliving';
+  const nonGuest = place ? hasNonGuestAccess(place.category) : false;
+  const moreCategory = place && nonGuest ? place.category : 'all';
   const moreQuery = useQuery(
-    `more:${place?.city_id}:${coliving}`,
-    () => getCityRanking(place!.city_id, { ...defaultRankingFilters, category: coliving ? 'coliving' : 'all' }, 6),
+    `more:${place?.city_id}:${moreCategory}`,
+    () => getCityRanking(place!.city_id, { ...defaultRankingFilters, category: moreCategory }, 6),
     enabled,
+  );
+  const evidenceQuery = useQuery(
+    `evidence:${place?.id}`,
+    () => getPlaceEvidence(place!.id),
+    enabled && (place?.source === 'discovery' || place?.category === 'active' || place?.category === 'hotel'),
   );
 
   const refetchOffers = offersQuery.refetch;
@@ -484,7 +513,11 @@ export default function PlaceScreen() {
             description ??
             (coliving
               ? `${place.name}, a coliving in ${place.city.name}: workspace for residents, season, Wi‑Fi and reviews from remote workers.`
-              : `${place.name} in ${place.city.name}: Wi‑Fi, power outlets, opening hours and reviews from remote workers.`)
+              : place.category === 'active'
+                ? `${place.name} in ${place.city.name}: a sports venue to work from between sessions. Wi‑Fi, power outlets, access and opening hours.`
+                : place.category === 'hotel'
+                  ? `${place.name} in ${place.city.name}: a hotel lobby to work from. Wi‑Fi, power outlets, whether non-guests are welcome and reviews.`
+                  : `${place.name} in ${place.city.name}: Wi‑Fi, power outlets, opening hours and reviews from remote workers.`)
           }
         />
       </Head>
@@ -554,7 +587,7 @@ export default function PlaceScreen() {
             </View>
           ) : null}
 
-          {!coliving && access === 'members' ? (
+          {!nonGuest && access === 'members' ? (
             <View style={styles.notices}>
               <Notice
                 tone="warning"
@@ -564,7 +597,7 @@ export default function PlaceScreen() {
             </View>
           ) : null}
 
-          {!coliving && access === 'application' ? (
+          {!nonGuest && access === 'application' ? (
             <View style={styles.notices}>
               <Notice
                 tone="warning"
@@ -593,6 +626,16 @@ export default function PlaceScreen() {
                     ? strings.place.colivingSeasonal(place.season_note)
                     : strings.place.colivingSeasonBody
                 }
+              />
+            </View>
+          ) : null}
+
+          {place.category === 'active' || place.category === 'hotel' ? (
+            <View style={styles.notices}>
+              <Notice
+                tone={place.non_guest_work === 'no' ? 'warning' : 'info'}
+                title={place.category === 'active' ? strings.place.activeTitle : strings.place.hotelTitle}
+                body={nonGuestBody(place.category, place.non_guest_work, place.non_guest_note ?? accessNote)}
               />
             </View>
           ) : null}
@@ -871,8 +914,14 @@ export default function PlaceScreen() {
                 </>
               ) : null}
 
+              {evidenceQuery.data && (evidenceQuery.data.evidence.length > 0 || evidenceQuery.data.unverified.length > 0) ? (
+                <Section title={strings.place.evidenceTitle}>
+                  <PlaceEvidence evidence={evidenceQuery.data} />
+                </Section>
+              ) : null}
+
               {more.length > 0 ? (
-                <Section title={(coliving ? strings.place.alsoInColiving : strings.place.alsoIn)(place.city.name)}>
+                <Section title={ALSO_IN[place.category](place.city.name)}>
                   <View>
                     {more.map((p) => (
                       <RankedPlaceRow

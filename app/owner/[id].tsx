@@ -107,6 +107,7 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
   const h = strings.hours;
   const he = h.editor;
   const coliving = place.category === 'coliving';
+  const nonGuest = coliving || place.category === 'active' || place.category === 'hotel';
   const showLaptop = place.category === 'cafe' || place.category === 'library';
 
   const [description, setDescription] = useState(place.description ?? '');
@@ -164,10 +165,12 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
     if (cents !== null && (!Number.isFinite(cents) || cents < 0)) return setError(o.errors.invalidPrice);
     if (cents !== place.day_pass_price_cents) patch.day_pass_price_cents = cents;
 
-    if (coliving) {
+    if (nonGuest) {
       if (nonGuestWork !== place.non_guest_work) patch.non_guest_work = nonGuestWork;
-      if (season !== place.season) patch.season = season;
       text('non_guest_note', nonGuestNote);
+    }
+    if (coliving) {
+      if (season !== place.season) patch.season = season;
       text('season_note', seasonNote);
       text('min_stay', minStay);
     }
@@ -348,13 +351,22 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
         <Input label={o.laptopRules} optional value={laptopRules} onChangeText={edit(setLaptopRules)} placeholder={o.laptopRulesPlaceholder} maxLength={500} multiline />
       </Section>
 
-      {coliving ? (
-        <Section title={o.sectionColiving}>
-          <ChoiceField label={o.nonGuestWork} value={nonGuestWork} options={['yes', 'no', 'unknown'] as const} onChange={edit(setNonGuestWork)} />
+      {nonGuest ? (
+        <Section title={coliving ? o.sectionColiving : place.category === 'active' ? o.sectionActive : o.sectionHotel}>
+          <ChoiceField
+            label={coliving ? o.nonGuestWork : place.category === 'active' ? o.nonGuestWorkActive : o.nonGuestWorkHotel}
+            value={nonGuestWork}
+            options={['yes', 'no', 'unknown'] as const}
+            onChange={edit(setNonGuestWork)}
+          />
           <Input label={o.nonGuestNote} optional value={nonGuestNote} onChangeText={edit(setNonGuestNote)} maxLength={200} />
-          <ChoiceField label={o.season} value={season} options={['year_round', 'seasonal', 'unknown'] as const} onChange={edit(setSeason)} />
-          <Input label={o.seasonNote} optional value={seasonNote} onChangeText={edit(setSeasonNote)} maxLength={200} />
-          <Input label={o.minStay} optional value={minStay} onChangeText={edit(setMinStay)} maxLength={60} />
+          {coliving ? (
+            <>
+              <ChoiceField label={o.season} value={season} options={['year_round', 'seasonal', 'unknown'] as const} onChange={edit(setSeason)} />
+              <Input label={o.seasonNote} optional value={seasonNote} onChangeText={edit(setSeasonNote)} maxLength={200} />
+              <Input label={o.minStay} optional value={minStay} onChangeText={edit(setMinStay)} maxLength={60} />
+            </>
+          ) : null}
         </Section>
       ) : null}
 

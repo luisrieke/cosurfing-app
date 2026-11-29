@@ -512,7 +512,7 @@ export function presetHours(preset: HoursPreset): WeeklyHours {
 /** The preset shown first for a category. */
 export function defaultPreset(category: string): HoursPreset {
   if (category === 'cafe') return 'cafe';
-  if (category === 'coliving') return 'always';
+  if (category === 'coliving' || category === 'hotel') return 'always';
   return 'weekdays';
 }
 

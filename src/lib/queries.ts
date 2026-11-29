@@ -12,6 +12,9 @@ import type {
   CityListItem,
   CitySort,
   Continent,
+  DiscoveryCandidate,
+  DiscoveryOverview,
+  DiscoveryStatus,
   Entitlement,
   FactInput,
   GlobalRankedPlace,
@@ -21,6 +24,7 @@ import type {
   NetworkType,
   Place,
   PlaceContacts,
+  PlaceEvidence,
   PlaceFactEntry,
   PlaceMenu,
   PlaceOffer,
@@ -512,6 +516,13 @@ export async function getPlaceFacts(placeId: string): Promise<PlaceFactEntry[]> 
   const { data, error } = await requireSupabase().rpc('get_place_facts', { p_place_id: placeId });
   throwIf(error);
   return (data ?? []) as PlaceFactEntry[];
+}
+
+/** Sources the discovery pipeline found for a published place; null for places it did not add. */
+export async function getPlaceEvidence(placeId: string): Promise<PlaceEvidence | null> {
+  const { data, error } = await requireSupabase().rpc('get_place_evidence', { p_place_id: placeId });
+  throwIf(error);
+  return (data ?? null) as PlaceEvidence | null;
 }
 
 /** Offers that have not expired; links and codes are only returned to signed-in users. */
@@ -1698,4 +1709,38 @@ export async function adminGetCounts(): Promise<{
     openTasks: t.count ?? 0,
     openChanges: ch.count ?? 0,
   };
+}
+
+export async function adminDiscoveryOverview(): Promise<DiscoveryOverview> {
+  const { data, error } = await requireSupabase().rpc('admin_discovery_overview');
+  throwIf(error);
+  return data as DiscoveryOverview;
+}
+
+export async function adminListDiscovery(status: DiscoveryStatus | null, category: PlaceCategory | null, limit = 50, offset = 0): Promise<DiscoveryCandidate[]> {
+  const { data, error } = await requireSupabase().rpc('admin_list_discovery', {
+    p_status: status,
+    p_category: category,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  throwIf(error);
+  return (data ?? []) as DiscoveryCandidate[];
+}
+
+export async function adminDiscoveryDecide(id: string, action: 'approve' | 'reject' | 'requeue', note?: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_discovery_decide', { p_id: id, p_action: action, p_note: note ?? null });
+  throwIf(error);
+}
+
+/** Queues map tiles to scan: 'world' covers the globe, 'cities' only the Cosurfing cities. Returns the tiles added. */
+export async function adminSeedDiscovery(category: 'active' | 'hotel', mode: 'world' | 'cities'): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('admin_seed_discovery', { p_category: category, p_mode: mode });
+  throwIf(error);
+  return (data ?? 0) as number;
+}
+
+export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_set_discovery_auto_publish', { p_on: on });
+  throwIf(error);
 }

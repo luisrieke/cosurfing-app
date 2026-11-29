@@ -5,7 +5,18 @@ import type { Config } from '@netlify/edge-functions';
 
 const PAGE_SIZE = 40000;
 const TIMEOUT_MS = 8000;
-const STATIC_PATHS = ['/', '/cities', '/rankings', '/rankings/cafes', '/rankings/coworkings', '/rankings/colivings', '/how-rankings-work', '/suggest'];
+const STATIC_PATHS = [
+  '/',
+  '/cities',
+  '/rankings',
+  '/rankings/cafes',
+  '/rankings/coworkings',
+  '/rankings/colivings',
+  '/rankings/active-spaces',
+  '/rankings/hotel-lobbies',
+  '/how-rankings-work',
+  '/suggest',
+];
 
 interface CityEntry {
   s: string;
@@ -13,6 +24,8 @@ interface CityEntry {
   cafe: number;
   coworking: number;
   coliving: number;
+  active?: number;
+  hotel?: number;
 }
 
 export default async (req: Request) => {
@@ -48,6 +61,8 @@ export default async (req: Request) => {
       if (c.cafe > 0) entries.push([`/${c.s}/cafes`, c.u]);
       if (c.coworking > 0) entries.push([`/${c.s}/coworkings`, c.u]);
       if (c.coliving > 0) entries.push([`/${c.s}/colivings`, c.u]);
+      if ((c.active ?? 0) > 0) entries.push([`/${c.s}/active-spaces`, c.u]);
+      if ((c.hotel ?? 0) > 0) entries.push([`/${c.s}/hotel-lobbies`, c.u]);
     }
     body = urlset(origin, entries);
   } else {
