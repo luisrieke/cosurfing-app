@@ -1,0 +1,336 @@
+// Reads the website of discovery candidates (climbing gyms, hotels, hostels) and stores evidence that
+// people can work there: a coworking area, laptops welcome, Wi-Fi, outlets, phone booths, a day pass,
+// whether you can work without a membership or a room booking. Each piece of evidence keeps the
+// page URL and the sentence it came from; save_discovery_result scores it and publishes, queues for
+// review or holds the candidate (see the discovery pipeline migration).
+//
+// Reads the homepage plus up to two pages that look relevant (coworking, workspace, FAQ, amenities,
+// prices). Respects robots.txt; unchanged pages (same content hash) are not re-assessed.
+// Called every 2 minutes by pg_cron (public.invoke_crawler) while candidates are due.
+// Deployed with verify_jwt = false; callers send the crawler secret.
+
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import {
+  allowedByRobots,
+  AMOUNT,
+  classifyParked,
+  CURRENCY,
+  fetchPage,
+  fetchText,
+  findDayPass,
+  htmlToText,
+  isFailure,
+  json,
+  jsonLdNodes,
+  normCurrency,
+  openingHoursFromLd,
+  type Page,
+  parseAmount,
+  RE_NO_LAPTOP,
+  RE_PHONE_BOOTH,
+  robotsRules,
+  runPool,
+  SKIP_HOSTS,
+  snippetAround,
+} from '../_shared/web.ts';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+// Edge requests are cut off at 150 s: batches start until START_BUDGET_MS, each candidate is capped.
+const START_BUDGET_MS = 60_000;
+const CANDIDATE_TIMEOUT_MS = 35_000;
+const BATCH = 8;
+const CONCURRENCY = 4;
+const MAX_SUBPAGES = 2;
+
+interface Candidate {
+  id: string;
+  category: 'active' | 'hotel';
+  name: string;
+  website: string;
+  content_hash: string | null;
+  country_code: string | null;
+}
+
+type Signal =
+  | 'coworking_space'
+  | 'laptop_friendly'
+  | 'work_without_membership'
+  | 'wifi'
+  | 'power_outlets'
+  | 'phone_booth'
+  | 'day_pass'
+  | 'seating'
+  | 'members_only'
+  | 'no_laptops';
+
+interface Evidence {
+  signal: Signal;
+  url: string;
+  snippet: string;
+  language: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Signals. Phrases in the languages of the cities on Cosurfing; each must say something about
+// working there, not just mention a word ("prises" alone is also French for climbing holds).
+// ---------------------------------------------------------------------------
+
+const SIGNALS: Record<Signal, RegExp> = {
+  coworking_space:
+    /(co-?working(?:[\s-]?(?:space|area|zone|lounge|corner))?|espaces? (?:de )?(?:co)?travail|espaces? de coworking|work ?spaces?|work(?:ing)? (?:area|zone|lounge|corner)|arbeitspl[äa]tze|arbeitsbereich|arbeitsecke|espacios? de (?:co)?trabajo|zona de trabajo|spazi[oi] (?:di )?(?:co)?lavoro|area (?:di )?lavoro|espa[çc]os? de (?:co)?trabalho|[áa]rea de trabalho|werkplekken|flexwerkplek|przestrze[ńn] (?:do )?pracy|コワーキング|ワークスペース|코워킹|업무 ?공간|联合办公|共享办公|办公区)/i,
+  laptop_friendly:
+    /(laptop[\s-]friendly|laptops? (?:are |always )?welcome|bring (?:your|a) laptop|work (?:and|&|\+) climb|climb (?:and|&|\+|,) work|climb,? work,? chill|work between (?:sessions|climbs)|remote[\s-]work(?:ers?|ing)?|digital nomads?|work from (?:our|the) (?:lobby|lounge|caf[eé]|bar)|t[ée]l[ée]travail|(?:venir |pour )?travailler (?:au calme|sur place|dans nos)|bosser|homeoffice|home-office|mobiles arbeiten|teletrabajo|trabajo remoto|n[óo]madas digitales|lavoro da remoto|smart working|nomadi digitali|trabalho remoto|n[óo]madas digitais|thuiswerken|praca zdalna|リモートワーク|원격 ?근무|远程办公)/i,
+  work_without_membership:
+    /(open to (?:the public|everyone|all|non-?members|non-?guests|locals)|non-?(?:members|guests|residents) (?:are )?welcome|no (?:membership|booking|reservation|room booking) (?:needed|required|necessary)|without (?:a )?(?:membership|climbing|booking|reservation|room)|you don'?t need to (?:climb|stay|be a (?:member|guest))|pas (?:besoin )?de r[ée]servation(?: n[ée]cessaire)?|sans (?:abonnement|r[ée]servation|grimper)|ouvert (?:[àa] tous|au public)|accessible (?:[àa]|pour) tous|ohne (?:mitgliedschaft|reservierung|buchung|zu klettern)|f[üu]r alle (?:offen|ge[öo]ffnet)|auch f[üu]r nicht-?(?:mitglieder|g[äa]ste)|abierto (?:al p[úu]blico|a todos)|sin (?:membres[íi]a|reserva|necesidad de escalar)|aperto (?:a tutti|al pubblico)|senza (?:abbonamento|prenotazione)|aberto (?:ao p[úu]blico|a todos)|sem (?:reserva|assinatura))/i,
+  wifi: /(wi-?fi|wlan|wireless internet|(?:high[\s-]speed|fast|free|fibre|fiber) internet|internet (?:gratuit|gratis|haut d[ée]bit)|haut d[ée]bit|fibre optique|glasfaser|fibra [óo]ptica|connect[ée]e?,? vous pourrez surfer)/i,
+  power_outlets:
+    /(power (?:outlets?|sockets?|points?)|plug sockets?|(?:charging|charge) (?:points?|stations?|ports?)|usb (?:ports?|chargers?)|steckdosen|enchufes|prises? (?:[ée]lectriques?|de courant)|prises?[^.\n]{0,40}recharg|prese (?:elettriche|di corrente)|tomadas|stopcontacten|gniazdka|コンセント|콘센트|电源插座)/i,
+  phone_booth: RE_PHONE_BOOTH,
+  day_pass: /$^/,
+  seating:
+    /((?:hot|work(?:ing)?|standing|shared|communal|co-?working|flex) ?desks?\b|work(?:ing)? tables?|communal tables?|large tables?|big tables?|tables? (?:pour|to) (?:travailler|work)|grandes tables|schreibtische|arbeitstische|mesas (?:de|para) trabajar|tavoli (?:da|per) lavorare|mesas (?:de|para) trabalhar|werktafels)/i,
+  members_only:
+    /(members only|for members only|(?:residents|guests|hotel guests|subscribers) only|exclusively for (?:members|guests|residents|subscribers)|r[ée]serv[ée]e? (?:exclusivement )?aux (?:membres|abonn[ée]s|clients de l'h[ôo]tel|r[ée]sidents)|exclusivement r[ée]serv[ée]|nur f[üu]r (?:mitglieder|hotelg[äa]ste|g[äa]ste|bewohner)|s[óo]lo (?:para )?(?:socios|hu[ée]spedes|miembros)|solo per (?:soci|ospiti)|apenas para (?:s[óo]cios|h[óo]spedes))/i,
+  no_laptops: RE_NO_LAPTOP,
+};
+
+// A hotel only counts when the workspace talk is about the hotel itself, so these must appear near
+// the coworking or remote-work phrase on hotel pages.
+const HOTEL_CONTEXT = /(lobby|lounge|hall|common (?:area|room)|caf[eé]|bar|restaurant|rooftop|library|guests|visitors|locals|hostel|hotel|h[ôo]tel|hall d'accueil|empfang|vestíbulo|recepci[óo]n)/i;
+
+// "Open to all our annual members" is the opposite of open to everyone.
+const MEMBERS_AFTER = /^[^.\n]{0,25}(abonn|membre|member|subscri|mitglied|socio|soci\b|s[óo]cio|guest|g[äa]ste|client|resident|hu[ée]sped|ospit|h[óo]sped)/i;
+
+// Links worth one more request, best first.
+const SUBPAGE_LINKS: RegExp[] = [
+  /(co-?working|workspace|work-?space|remote|nomad|t[ée]l[ée]travail|travailler|arbeiten|trabajar|lavorare|trabalhar)/i,
+  /(faq|infos?|services|amenit|facilit|[ée]quipements|ausstattung|instalaciones|servizi|lobby|lounge|common)/i,
+  /(pric|tarif|preise|precios|prezzi|pre[çc]os|offres|offers|day-?pass|abonnements?|memberships?)/i,
+];
+
+/** "Coworking 10€ … une journée de travail": a coworking price named next to "day". */
+function findCoworkingDayPrice(text: string): { amount: number; currency: string; snippet: string } | null {
+  const patterns = [
+    new RegExp(`co-?working[^\\d]{0,20}?${CURRENCY}\\s?${AMOUNT}`, 'gi'),
+    new RegExp(`co-?working[^\\d]{0,20}?${AMOUNT}\\s?${CURRENCY}`, 'gi'),
+  ];
+  for (let i = 0; i < patterns.length; i++) {
+    for (const m of text.matchAll(patterns[i]!)) {
+      const after = text.slice(m.index!, m.index! + m[0].length + 90).toLowerCase();
+      if (!/(day|jour|journ[ée]e|tag\b|d[ií]a|giorn|dia\b|dag\b|dzie[ńn])/.test(after)) continue;
+      if (/(month|mois|monat|mes\b|mese|week|semaine|woche|semana)/.test(after)) continue;
+      const [a, b] = m.slice(1);
+      const amount = parseAmount(i === 0 ? b! : a!);
+      const currency = normCurrency(i === 0 ? a! : b!);
+      if (!amount) continue;
+      if (['EUR', 'USD', 'GBP', 'CHF'].includes(currency) && (amount < 3 || amount > 100)) continue;
+      return { amount, currency, snippet: snippetAround(text, m.index!, m[0].length) };
+    }
+  }
+  return null;
+}
+
+function pageLanguage(html: string): string | null {
+  const lang = html.match(/<html[^>]*\slang=["']?([a-zA-Z-]{2,8})/i)?.[1];
+  return lang ? lang.slice(0, 8).toLowerCase() : null;
+}
+
+function readSignals(page: Page, category: Candidate['category']): { evidence: Evidence[]; facts: Record<string, unknown> } {
+  const text = htmlToText(page.text);
+  const language = pageLanguage(page.text);
+  const evidence: Evidence[] = [];
+  const facts: Record<string, unknown> = {};
+
+  for (const [signal, re] of Object.entries(SIGNALS) as [Signal, RegExp][]) {
+    if (signal === 'day_pass') continue;
+    const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+    for (const m of text.matchAll(global)) {
+      const index = m.index!;
+      // A bare menu item ("Coworking") says nothing about this venue; the line must say more.
+      const lineStart = text.lastIndexOf('\n', index) + 1;
+      const lineEnd = text.indexOf('\n', index) === -1 ? text.length : text.indexOf('\n', index);
+      if (text.slice(lineStart, lineEnd).trim().length <= m[0].length + 3) continue;
+      if (signal === 'work_without_membership' && MEMBERS_AFTER.test(text.slice(index + m[0].length))) continue;
+      if (category === 'hotel' && (signal === 'coworking_space' || signal === 'laptop_friendly')) {
+        const around = text.slice(Math.max(0, index - 160), index + m[0].length + 160);
+        if (!HOTEL_CONTEXT.test(around)) continue;
+      }
+      evidence.push({ signal, url: page.url, snippet: snippetAround(text, index, m[0].length), language });
+      break;
+    }
+  }
+
+  const coworkingPrice = findCoworkingDayPrice(text);
+  const dayPass = coworkingPrice
+    ? { value: { amount: coworkingPrice.amount, currency: coworkingPrice.currency }, snippet: coworkingPrice.snippet }
+    : category === 'active'
+      ? findDayPass(text, page.url)
+      : null;
+  if (dayPass?.snippet) {
+    evidence.push({ signal: 'day_pass', url: page.url, snippet: dayPass.snippet, language });
+    facts.day_pass = dayPass.value;
+  }
+
+  // Hotel pages list restaurant and spa hours; a lobby has its own (usually always open).
+  for (const node of category === 'active' ? jsonLdNodes(page.text) : []) {
+    const oh = openingHoursFromLd(node);
+    if (oh) {
+      facts.opening_hours = oh.slice(0, 300);
+      break;
+    }
+  }
+  return { evidence, facts };
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function relevantLinks(html: string, base: URL): string[] {
+  const found: { url: string; rank: number }[] = [];
+  for (const m of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)) {
+    const href = m[1]!;
+    const label = m[2]!.replace(/<[^>]+>/g, ' ');
+    const rank = SUBPAGE_LINKS.findIndex((re) => re.test(href) || re.test(label));
+    if (rank < 0) continue;
+    try {
+      const u = new URL(href, base);
+      u.hash = '';
+      if (u.hostname.replace(/^www\./, '') !== base.hostname.replace(/^www\./, '')) continue;
+      if (!/^https?:$/.test(u.protocol) || /\.(pdf|jpe?g|png|webp|zip)$/i.test(u.pathname)) continue;
+      if (u.pathname === base.pathname) continue;
+      if (!found.some((f) => f.url === u.toString())) found.push({ url: u.toString(), rank });
+    } catch {
+      // ignore malformed links
+    }
+  }
+  return found.sort((a, b) => a.rank - b.rank).slice(0, MAX_SUBPAGES).map((f) => f.url);
+}
+
+// ---------------------------------------------------------------------------
+// Job loop
+// ---------------------------------------------------------------------------
+
+type Status = 'done' | 'failed' | 'blocked' | 'skipped' | 'dead';
+
+async function verifyOne(sb: SupabaseClient, c: Candidate) {
+  let status = 'failed' as Status;
+  let error: string | undefined;
+  const evidence: Evidence[] = [];
+  let facts: Record<string, unknown> = {};
+  let hash: string | null = null;
+  let workingUrl: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      readSite(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), CANDIDATE_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (e) {
+    status = 'failed';
+    error = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const { data, error: saveError } = await sb.rpc('save_discovery_result', {
+    p_id: c.id,
+    p_status: status,
+    p_evidence: status === 'done' ? evidence : [],
+    p_facts: status === 'done' ? facts : {},
+    p_content_hash: status === 'done' ? hash : null,
+    p_website: workingUrl,
+    p_error: error ?? null,
+  });
+  if (saveError) return { id: c.id, name: c.name, status: 'save_failed', error: saveError.message };
+  return {
+    id: c.id,
+    name: c.name,
+    status,
+    signals: [...new Set(evidence.map((e) => e.signal))],
+    result: data as Record<string, unknown> | null,
+    error,
+  };
+
+  async function readSite() {
+    const url = new URL(c.website);
+    if (SKIP_HOSTS.test(url.hostname)) {
+      status = 'skipped';
+      return;
+    }
+    const rules = await robotsRules(url.origin);
+    if (!allowedByRobots(rules, url)) {
+      status = 'blocked';
+      return;
+    }
+    let page = await fetchPage(url.toString());
+    if (isFailure(page) && page.dead && (url.pathname !== '/' || url.search)) {
+      const home = await fetchPage(url.origin + '/');
+      if (!isFailure(home)) workingUrl = url.origin + '/';
+      if (!isFailure(home) || !home.dead) page = home;
+    }
+    if (isFailure(page)) {
+      status = page.dead ? 'dead' : 'failed';
+      error = page.reason;
+      return;
+    }
+    if (!/html|xml/i.test(page.type || 'text/html') || classifyParked(page.text, page.url)) {
+      status = 'dead';
+      error = 'no venue website';
+      return;
+    }
+
+    const pages: Page[] = [page];
+    for (const link of relevantLinks(page.text, new URL(page.url))) {
+      if (!allowedByRobots(rules, new URL(link))) continue;
+      const sub = await fetchText(link).catch(() => null);
+      if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) pages.push(sub);
+    }
+
+    const seen = new Set<string>();
+    for (const p of pages) {
+      const read = readSignals(p, c.category);
+      for (const e of read.evidence) {
+        const key = `${e.signal} ${e.url}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        evidence.push(e);
+      }
+      facts = { ...read.facts, ...facts };
+    }
+    const signals = new Set(evidence.map((e) => e.signal));
+    if (signals.has('wifi')) facts.wifi = 'yes';
+    if (signals.has('power_outlets')) facts.power_outlets = 'some';
+    if (signals.has('phone_booth')) facts.calls = 'yes';
+    if (signals.has('work_without_membership')) facts.non_guest_work = 'yes';
+    else if (signals.has('members_only')) facts.non_guest_work = 'no';
+
+    hash = await sha256(pages.map((p) => htmlToText(p.text)).join('\n'));
+    status = 'done';
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const secret = req.headers.get('x-crawler-secret') ?? '';
+  const { data: ok } = await sb.rpc('check_crawler_secret', { p_secret: secret });
+  if (!secret || ok !== true) return json({ error: 'unauthorized' }, 401);
+
+  const started = Date.now();
+  const results: Awaited<ReturnType<typeof verifyOne>>[] = [];
+  while (Date.now() - started < START_BUDGET_MS) {
+    const { data, error } = await sb.rpc('claim_discovery_candidates', { p_limit: BATCH });
+    if (error) return json({ error: error.message, results }, 500);
+    const batch = (data as Candidate[] | null) ?? [];
+    if (!batch.length) break;
+    results.push(...(await runPool(batch, CONCURRENCY, (c) => verifyOne(sb, c))));
+  }
+  const counts: Record<string, number> = {};
+  for (const r of results) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  return json({ ok: true, processed: results.length, ms: Date.now() - started, counts, results });
+});
