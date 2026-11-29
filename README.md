@@ -43,9 +43,11 @@ scripts/
   import-colivings.mjs   scripts/data/colivings.json → idempotent SQL upsert (nearest city within 40 km)
   import-founder-hubs.mjs      scripts/data/founder-hubs.json → idempotent SQL upsert of startup campuses / founder communities (coworking, access "members")
   replace-collage-covers.mjs   Finds collage covers of imported cities and writes SQL that swaps in single photos
+  import-discoveries.mjs scripts/data/discovery/*.json (curated active spaces / hotel lobbies with evidence) → SQL for discovery_import_curated
 supabase/
   migrations/            Schema, RLS, RPCs, crawler schedule (applied to the project)
-  functions/             crawl-city, enrich-places, import-cities, waitlist, billing, stripe-webhook, revenuecat-webhook
+  functions/             crawl-city, enrich-places, discover-places, verify-places, import-cities, waitlist, billing,
+                         stripe-webhook, revenuecat-webhook (_shared/web.ts: polite fetching and fact extraction)
 ```
 
 ## Local development
@@ -74,6 +76,7 @@ The old seeded example places have been removed from the project; if any remain 
 | Day pass, advertised Mbit/s, phone booths, 24/7, laptop policy | The venue's own public website (`enrich-places`) | Each fact is stored with the sentence and URL it came from and shown with its source |
 | Colivings | Researched by hand from each operator's own website: `scripts/data/colivings.json` (with the pages checked in `sources`), imported with `scripts/import-colivings.mjs` | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
 | Founder hubs (STATION F, J floor, Founders House, The Sandbox) | Researched by hand from each hub's own pages: `scripts/data/founder-hubs.json` (with the pages checked in `sources`), imported with `scripts/import-founder-hubs.mjs`. Listed as coworking with access "members", or "application" for hubs you can only join by applying (The Sandbox) | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
+| Active spaces, hotel lobbies | OpenStreetMap via QLever/Overpass (`discover-places`), then the venue's own website (`verify-places`); hand-checked lists in `scripts/data/discovery/` | Every claim is stored as a quote with its URL in `discovery_evidence` and shown on the place page ("Why it is on Cosurfing") |
 | Reviews, detail ratings, speed tests | Users | Speed tests use Cloudflare's public speed endpoints. `submit_speed_test` checks GPS distance, accuracy and network type on the server; only tests confirmed on site count toward a place's medians |
 
 **Pipeline.** `scripts/import-cities.mjs` writes the cities and queues one crawl job per city. pg_cron then runs:
@@ -87,6 +90,18 @@ Visiting a city that has not been crawled yet bumps its job to the front (`reque
 **Secrets.** The edge functions are deployed with `verify_jwt = false` and instead check a shared secret stored in Supabase Vault as `crawler_secret` (plus `project_url` for pg_net). Keep a local copy only in the gitignored `.env.crawler` and run the import with `set -a && . ./.env.crawler && node scripts/import-cities.mjs`.
 
 **Colivings.** Places to stay with a workspace for residents, so they are kept apart from the places to work: they have their own tab on the city page (only shown when the city has colivings, never preselected) and are listed under "All" too, but are left out of the city's place count, city score and median Wi‑Fi, and only appear on the map when "Show colivings" is on. Their page says that you usually need a booked stay to work there and that some colivings are not open all year round. `season`, `non_guest_work` and `min_stay` hold what the operator's website says, `unknown` otherwise.
+
+**Active spaces and hotel lobbies.** Places to work that are not workplaces: `active` (climbing and bouldering gyms, sports venues with a coworking area or laptop-friendly café) and `hotel` (hotels and hostels whose lobby welcomes laptops). Unlike colivings they count towards the city's place count and score. Both say in `non_guest_work` / `non_guest_note` whether you can work there without a session, ticket, membership or stay; they have their own city tab and ranking pages (`/paris/active-spaces`, `/rankings/hotel-lobbies`), shown only where such places exist.
+
+They come from the **discovery pipeline**, which only publishes what a venue's own pages say:
+
+1. `seed_discovery_tiles(category, 'world' | 'cities')` queues map tiles (10° worldwide, or one tile around each Cosurfing city). **Admin → Discovery** has the same buttons.
+2. `cosurfing-discover-places` (every 3 minutes, only while tiles are queued): `discover-places` asks QLever for climbing/bouldering gyms and sports centres, or hotels and hostels with a website, in one tile (Overpass as fallback). Busy tiles are split in four, down to depth 8. Candidates are upserted by OSM id and deduplicated by name + 150 m; nothing is published at this step. Cost: one free OSM query per tile.
+3. `cosurfing-verify-places` (every 2 minutes, only while candidates are due): `verify-places` reads each candidate's homepage plus up to two relevant subpages (coworking / FAQ / pricing), honouring robots.txt, with SSRF guards and size/time limits. Multilingual patterns (EN, FR, DE, ES, IT, PT, NL) look for a coworking area, laptops welcome, working without a membership, Wi‑Fi, outlets, phone booths, desks and day prices, and for penalties ("members only", "no laptops"). Each hit is saved as a quote with its URL. Pages whose content hash did not change are not re-scored.
+4. `discovery_assess` turns the evidence into a score and a confidence. Publishing needs a work signal from the venue's own site plus amenities, no penalty, and a Cosurfing city within `max_city_km`. With `discovery_settings.auto_publish = false` (the default) such candidates wait in **Admin → Discovery** for one click; with it on they go live directly. Weak candidates stay `insufficient` and are re-read later (`cosurfing-discovery-due` re-queues stale tiles and candidates nightly).
+5. Admin edits (`locked_fields`) are never overwritten; places already listed as a café or coworking are linked as `duplicate`, not copied.
+
+Hand-checked venues (like the Climbing District gyms in Paris) live in `scripts/data/discovery/*.json` with the quotes and URLs that back each fact and an `unverified` list for what the sources do not confirm. `node scripts/import-discoveries.mjs [files…] [--hold]` prints the SQL; run it in the Supabase SQL editor (or with the MCP) to publish them.
 
 **Opening hours and laptop hours.** `places.opening_hours` keeps the text as listed (OSM, website, admin). `places.hours` is the structured week: per day a list of `[start, end]` in minutes after midnight, an end after 1440 for times past midnight, `[]` for closed, `null` when not known. A trigger derives it with `parse_opening_hours()`: team-entered hours (`hours_source = 'team'`) win over the member majority, which wins over the listing. Text it cannot read with confidence (notes, seasons, "sunset", overlapping or replacing rules…) is never guessed: `hours_status = 'needs_review'` with the reason in `hours_note`; the place shows the text, works as before and is left out of "Open now" until an admin converts it (**Admin → Places → Hours to review**) or keeps it as text. Holidays and single-date closures are flagged and shown next to the week. `laptop_hours` is separate: per weekday `all` (whenever open), `specific` with ranges, `none`, missing = unknown; `laptop_source` says whether it is the venue's policy, observed by the team or by members. Being open never implies laptops are welcome; only coworking spaces count as laptop-friendly while open without a policy. `open_ranges` / `laptop_ranges` (minutes of the week) back the "Open now" / "Work here now" filters, evaluated in the city's IANA time zone so daylight saving time is handled by Postgres.
 
