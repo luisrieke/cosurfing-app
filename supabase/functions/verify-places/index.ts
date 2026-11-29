@@ -36,12 +36,16 @@ import {
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-// Edge requests are cut off at 150 s: batches start until START_BUDGET_MS, each candidate is capped.
-const START_BUDGET_MS = 60_000;
-const CANDIDATE_TIMEOUT_MS = 35_000;
-const BATCH = 8;
+// Edge requests are cut off at 150 s wall clock and a small CPU budget: one call reads at most
+// MAX_PER_RUN sites (pg_cron starts several calls a minute), and only the first MAX_HTML_CHARS of a
+// page are analysed (hotel pages are often megabytes of markup).
+const START_BUDGET_MS = 45_000;
+const CANDIDATE_TIMEOUT_MS = 30_000;
+const MAX_PER_RUN = 12;
+const BATCH = 4;
 const CONCURRENCY = 4;
 const MAX_SUBPAGES = 2;
+const MAX_HTML_CHARS = 300_000;
 
 interface Candidate {
   id: string;
@@ -93,7 +97,7 @@ const SIGNALS: Record<Signal, RegExp> = {
     /((?:hot|work(?:ing)?|standing|shared|communal|co-?working|flex) ?desks?\b|work(?:ing)? tables?|communal tables?|large tables?|big tables?|tables? (?:pour|to) (?:travailler|work)|grandes tables|schreibtische|arbeitstische|mesas (?:de|para) trabajar|tavoli (?:da|per) lavorare|mesas (?:de|para) trabalhar|werktafels)/i,
   // Hotels and hostels: a public space to sit and work in, not just a reception desk.
   lobby_workspace:
-    /(lobby[\s-]?(?:bar|lounge|caf[eé]|living ?room|library|co-?working)|(?:hotel|guest|public|communal|shared|open|cosy|cozy|social|rooftop) lounges?|lounges? (?:area|bar|space)|common (?:rooms?|areas?|spaces?|lounges?)|communal (?:areas?|spaces?|lounges?|tables?)|public (?:spaces|areas)|living ?room (?:lobby|space|area)|social (?:space|hub|area)|salon (?:lounge|commun|de l'h[ôo]tel)|espaces? (?:communs?|lounge|d[ée]tente partag[ée]s?)|lobby (?:spacieux|chaleureux|convivial)|gemeinschafts(?:raum|r[äa]ume|bereich)|aufenthaltsr(?:aum|[äa]ume)|lobby-?(?:bereich|lounge)|zonas? comunes|sala com[uú]n|sal[óo]n (?:com[uú]n|lounge)|aree comuni|sala comune|zona lounge|[áa]reas? comuns|sala comum|gemeenschappelijke ruimte|ロビーラウンジ|라운지|大堂吧)/i,
+    /(lobby[\s-]?(?:bar|lounge|caf[eé]|living ?room|library|co-?working)|(?:hotel|guest|public|communal|shared|open|cosy|cozy|social|rooftop) lounges?|lounges? (?:area|bar|space)|common (?:rooms?|areas?|spaces?|lounges?)|communal (?:areas?|spaces?|lounges?|tables?)|public (?:spaces|areas)|living ?room (?:lobby|space|area)|social (?:space|hub|area)|salon (?:lounge|commun|de l'h[ôo]tel)|espaces? (?:communs?|lounge|d[ée]tente partag[ée]s?)|lobby (?:spacieux|chaleureux|convivial)|gemeinschafts(?:raum|r[äa]ume|bereich)|aufenthaltsr(?:aum|[äa]ume)|lobby-?(?:bereich|lounge)|zonas? comunes|sala com[uú]n|sal[óo]n (?:com[uú]n|lounge)|aree comuni|sala comune|zona lounge|[áa]reas? comuns|sala comum|gemeenschappelijke ruimte|ロビーラウンジ|(?:로비|공용) ?라운지|공용 공간|大堂吧)/i,
   members_only:
     /(members only|for members only|(?:residents|guests|hotel guests|subscribers) only|exclusively for (?:members|guests|residents|subscribers)|r[ée]serv[ée]e? (?:exclusivement )?aux (?:membres|abonn[ée]s|clients de l'h[ôo]tel|r[ée]sidents)|exclusivement r[ée]serv[ée]|nur f[üu]r (?:mitglieder|hotelg[äa]ste|g[äa]ste|bewohner)|s[óo]lo (?:para )?(?:socios|hu[ée]spedes|miembros)|solo per (?:soci|ospiti)|apenas para (?:s[óo]cios|h[óo]spedes))/i,
   no_laptops: RE_NO_LAPTOP,
@@ -104,6 +108,7 @@ const SIGNALS: Record<Signal, RegExp> = {
 const HOTEL_CONTEXT = /(lobby|lounge|hall|common (?:area|room)|caf[eé]|bar|restaurant|rooftop|library|guests|visitors|locals|hostel|hotel|h[ôo]tel|hall d'accueil|empfang|vestíbulo|recepci[óo]n)/i;
 
 // "Members only" counts when it is about the place to work, not about courses, the pool or parking.
+const RESTRICTED_LOUNGE = /(executive|club (?:lounge|floor|level)|exclusive|guests? only|members? only|vip|r[ée]serv[ée]e? aux|uniquement|nur f[üu]r|투숙객 전용|전용 라운지|宿泊者専用|行政)/i;
 const WORK_CONTEXT = /(co-?work|work|travail|arbeit|trabaj|lavor|trabalh|lobby|lounge|common (?:room|area)|espace|space|wi-?fi|laptop|ordinateur|desk|bureau)/i;
 
 // "Open to all our annual members" is the opposite of open to everyone.
@@ -143,8 +148,7 @@ function pageLanguage(html: string): string | null {
   return lang ? lang.slice(0, 8).toLowerCase() : null;
 }
 
-function readSignals(page: Page, category: Candidate['category']): { evidence: Evidence[]; facts: Record<string, unknown> } {
-  const text = htmlToText(page.text);
+function readSignals(page: Page, text: string, category: Candidate['category']): { evidence: Evidence[]; facts: Record<string, unknown> } {
   const language = pageLanguage(page.text);
   const evidence: Evidence[] = [];
   const facts: Record<string, unknown> = {};
@@ -160,6 +164,7 @@ function readSignals(page: Page, category: Candidate['category']): { evidence: E
       const lineEnd = text.indexOf('\n', index) === -1 ? text.length : text.indexOf('\n', index);
       if (text.slice(lineStart, lineEnd).trim().length <= m[0].length + 3) continue;
       if (signal === 'work_without_membership' && MEMBERS_AFTER.test(text.slice(index + m[0].length))) continue;
+      if (signal === 'lobby_workspace' && RESTRICTED_LOUNGE.test(text.slice(Math.max(0, index - 80), index + m[0].length + 80))) continue;
       if (signal === 'members_only' && !WORK_CONTEXT.test(text.slice(Math.max(0, index - 120), index + m[0].length + 120))) continue;
       if (category === 'hotel' && (signal === 'coworking_space' || signal === 'laptop_friendly')) {
         const around = text.slice(Math.max(0, index - 160), index + m[0].length + 160);
@@ -190,6 +195,11 @@ function readSignals(page: Page, category: Candidate['category']): { evidence: E
     }
   }
   return { evidence, facts };
+}
+
+function clip<T>(page: T): T {
+  const text = (page as { text?: unknown }).text;
+  return typeof text === 'string' && text.length > MAX_HTML_CHARS ? ({ ...page, text: text.slice(0, MAX_HTML_CHARS) } as T) : page;
 }
 
 async function sha256(text: string): Promise<string> {
@@ -276,9 +286,9 @@ async function verifyOne(sb: SupabaseClient, c: Candidate) {
       status = 'blocked';
       return;
     }
-    let page = await fetchPage(url.toString());
+    let page = clip(await fetchPage(url.toString()));
     if (isFailure(page) && page.dead && (url.pathname !== '/' || url.search)) {
-      const home = await fetchPage(url.origin + '/');
+      const home = clip(await fetchPage(url.origin + '/'));
       if (!isFailure(home)) workingUrl = url.origin + '/';
       if (!isFailure(home) || !home.dead) page = home;
     }
@@ -297,12 +307,13 @@ async function verifyOne(sb: SupabaseClient, c: Candidate) {
     for (const link of relevantLinks(page.text, new URL(page.url))) {
       if (!allowedByRobots(rules, new URL(link))) continue;
       const sub = await fetchText(link).catch(() => null);
-      if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) pages.push(sub);
+      if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) pages.push(clip(sub));
     }
 
     const seen = new Set<string>();
-    for (const p of pages) {
-      const read = readSignals(p, c.category);
+    const texts = pages.map((p) => htmlToText(p.text));
+    for (const [i, p] of pages.entries()) {
+      const read = readSignals(p, texts[i]!, c.category);
       for (const e of read.evidence) {
         const key = `${e.signal} ${e.url}`;
         if (seen.has(key)) continue;
@@ -318,7 +329,7 @@ async function verifyOne(sb: SupabaseClient, c: Candidate) {
     if (signals.has('work_without_membership')) facts.non_guest_work = 'yes';
     else if (signals.has('members_only')) facts.non_guest_work = 'no';
 
-    hash = await sha256(pages.map((p) => htmlToText(p.text)).join('\n'));
+    hash = await sha256(texts.join('\n'));
     status = 'done';
   }
 }
@@ -332,8 +343,8 @@ Deno.serve(async (req) => {
 
   const started = Date.now();
   const results: Awaited<ReturnType<typeof verifyOne>>[] = [];
-  while (Date.now() - started < START_BUDGET_MS) {
-    const { data, error } = await sb.rpc('claim_discovery_candidates', { p_limit: BATCH });
+  while (Date.now() - started < START_BUDGET_MS && results.length < MAX_PER_RUN) {
+    const { data, error } = await sb.rpc('claim_discovery_candidates', { p_limit: Math.min(BATCH, MAX_PER_RUN - results.length) });
     if (error) return json({ error: error.message, results }, 500);
     const batch = (data as Candidate[] | null) ?? [];
     if (!batch.length) break;
