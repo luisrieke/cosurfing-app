@@ -39,7 +39,7 @@ export function CategorySwitcher({
         const tint = colors[category];
         return (
           <Link key={slug} href={hrefFor(slug)} replace={replace} asChild>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected }} style={[styles.cell, { minWidth: isDesktop ? 180 : 96 }]}>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected }} style={StyleSheet.flatten([styles.cell, { minWidth: isDesktop ? 180 : 96 }])}>
               <Glass
                 variant="strong"
                 style={[styles.card, !isDesktop && styles.cardCompact, selected && { backgroundColor: tint, borderColor: tint }]}

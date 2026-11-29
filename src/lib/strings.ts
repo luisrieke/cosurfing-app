@@ -314,16 +314,15 @@ export const strings = {
     rankInColiving: (rank: number, city: string) => `#${rank} in ${city}`,
     activeTitle: 'Work between sessions',
     activeBodyYes: (note: string | null) =>
-      `A sports venue with a place to work. You can work here without booking a session${note ? `: ${note}` : '.'}`,
+      `A sports venue with a place to work, and you do not need to book a session to use it.${note ? ` ${note}` : ''}`,
     activeBodyNo: (note: string | null) =>
-      `A sports venue with a place to work, but only for members${note ? `: ${note}` : '.'} Check before you come with a laptop.`,
+      `A sports venue with a place to work, but only for members or ticket holders.${note ? ` ${note}` : ''} Check before you come with a laptop.`,
     activeBodyUnknown:
       'A sports venue with a place to work. We do not know yet whether you can work here without a ticket or membership: ask at reception.',
     hotelTitle: 'Working from a hotel lobby',
     hotelBodyYes: (note: string | null) =>
-      `People who are not staying can work in the lobby or common areas${note ? `: ${note}` : '.'} Be a good guest and order something now and then.`,
-    hotelBodyNo: (note: string | null) =>
-      `Only hotel guests can work here${note ? `: ${note}` : '.'}`,
+      `People who are not staying can work in the lobby or common areas.${note ? ` ${note}` : ''} Be a good guest and order something now and then.`,
+    hotelBodyNo: (note: string | null) => `Only hotel guests can work here.${note ? ` ${note}` : ''}`,
     hotelBodyUnknown:
       'A hotel whose lobby welcomes laptops. If you are not staying, ask at reception and order something now and then.',
     evidenceTitle: 'Why it is on Cosurfing',
