@@ -7,7 +7,15 @@ import { strings } from '@/lib/strings';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-type Tone = 'neutral' | 'coworking' | 'cafe' | 'library' | 'coliving' | 'plus' | 'success' | 'warning' | 'danger' | 'accent';
+type Tone =
+  | 'neutral'
+  | 'coworking'
+  | 'cafe'
+  | 'library'
+  | 'coliving'
+  | 'active'
+  | 'hotel'
+  | 'plus' | 'success' | 'warning' | 'danger' | 'accent';
 
 const tones: Record<Tone, { bg: string; fg: string }> = {
   neutral: { bg: colors.bgMuted, fg: colors.textMuted },
@@ -15,6 +23,8 @@ const tones: Record<Tone, { bg: string; fg: string }> = {
   cafe: { bg: colors.cafeSoft, fg: colors.cafe },
   library: { bg: colors.librarySoft, fg: colors.library },
   coliving: { bg: colors.colivingSoft, fg: colors.coliving },
+  active: { bg: colors.activeSoft, fg: colors.active },
+  hotel: { bg: colors.hotelSoft, fg: colors.hotel },
   plus: { bg: colors.plusSoft, fg: colors.plus },
   success: { bg: colors.successSoft, fg: colors.success },
   warning: { bg: colors.warningSoft, fg: colors.warning },
@@ -46,6 +56,8 @@ const CATEGORY_ICONS: Record<PlaceCategory, IconName> = {
   cafe: 'coffee',
   library: 'book-open',
   coliving: 'home',
+  active: 'mountain',
+  hotel: 'hotel',
 };
 
 export function categoryIcon(category: PlaceCategory): IconName {

@@ -10,10 +10,12 @@ const SOFT: Record<RankedCategory, string> = {
   cafe: colors.cafeSoft,
   coworking: colors.coworkingSoft,
   coliving: colors.colivingSoft,
+  active: colors.activeSoft,
+  hotel: colors.hotelSoft,
 };
 
 /**
- * The three ranking categories as large link cards. `hrefFor` decides where they point:
+ * The ranking categories as large link cards, wrapping onto a second row on narrow screens. `hrefFor` decides where they point:
  * /rankings/cafes on the global pages, /lisbon/cafes inside a city.
  */
 export function CategorySwitcher({
@@ -37,7 +39,7 @@ export function CategorySwitcher({
         const tint = colors[category];
         return (
           <Link key={slug} href={hrefFor(slug)} replace={replace} asChild>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected }} style={styles.cell}>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected }} style={StyleSheet.flatten([styles.cell, { minWidth: isDesktop ? 180 : 96 }])}>
               <Glass
                 variant="strong"
                 style={[styles.card, !isDesktop && styles.cardCompact, selected && { backgroundColor: tint, borderColor: tint }]}
@@ -67,11 +69,12 @@ export function CategorySwitcher({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   cell: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    flexBasis: 0,
   },
   card: {
     flex: 1,

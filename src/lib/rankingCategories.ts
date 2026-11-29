@@ -2,21 +2,25 @@
 // get the same titles and descriptions.
 
 /** Categories with their own ranking pages: /rankings/cafes and /lisbon/cafes. */
-export type RankingSlug = 'cafes' | 'coworkings' | 'colivings';
-export type RankedCategory = 'cafe' | 'coworking' | 'coliving';
+export type RankingSlug = 'cafes' | 'coworkings' | 'colivings' | 'active-spaces' | 'hotel-lobbies';
+export type RankedCategory = 'cafe' | 'coworking' | 'coliving' | 'active' | 'hotel';
 
-export const RANKING_SLUGS: RankingSlug[] = ['cafes', 'coworkings', 'colivings'];
+export const RANKING_SLUGS: RankingSlug[] = ['cafes', 'coworkings', 'colivings', 'active-spaces', 'hotel-lobbies'];
 
 const CATEGORY_BY_SLUG: Record<RankingSlug, RankedCategory> = {
   cafes: 'cafe',
   coworkings: 'coworking',
   colivings: 'coliving',
+  'active-spaces': 'active',
+  'hotel-lobbies': 'hotel',
 };
 
 const SLUG_BY_CATEGORY: Record<RankedCategory, RankingSlug> = {
   cafe: 'cafes',
   coworking: 'coworkings',
   coliving: 'colivings',
+  active: 'active-spaces',
+  hotel: 'hotel-lobbies',
 };
 
 export function categoryFromSlug(slug: string | undefined): RankedCategory | null {
@@ -24,7 +28,7 @@ export function categoryFromSlug(slug: string | undefined): RankedCategory | nul
 }
 
 export function slugForCategory(category: string): RankingSlug | null {
-  return category === 'cafe' || category === 'coworking' || category === 'coliving' ? SLUG_BY_CATEGORY[category] : null;
+  return (Object.keys(SLUG_BY_CATEGORY) as string[]).includes(category) ? SLUG_BY_CATEGORY[category as RankedCategory] : null;
 }
 
 export const CONTINENT_NAMES: Record<string, string> = {
@@ -72,6 +76,22 @@ export const RANKING_COPY: Record<RankedCategory, CategoryCopy> = {
     intro: (where) =>
       `The best colivings ${where} for remote workers: places to live and work with a community, ranked by workspace, Wi‑Fi and reviews.`,
   },
+  active: {
+    label: 'Active spaces',
+    noun: 'active spaces',
+    best: 'The best active spaces to work from',
+    cardBody: 'Climbing gyms and sports venues with Wi‑Fi and desks, to work between sessions.',
+    intro: (where) =>
+      `The best active spaces ${where} for remote workers: bouldering and climbing gyms and sports venues with Wi‑Fi, outlets and seating to work between sessions, ranked by evidence, Wi‑Fi and reviews.`,
+  },
+  hotel: {
+    label: 'Hotel lobbies',
+    noun: 'hotel lobbies',
+    best: 'The best hotel lobbies to work from',
+    cardBody: 'Hotels and hostels with laptop-friendly lobbies, Wi‑Fi and outlets.',
+    intro: (where) =>
+      `The best hotel and hostel lobbies ${where} to work from with a laptop, ranked by Wi‑Fi, power outlets, whether non-guests are welcome and reviews.`,
+  },
 };
 
 /** "worldwide", "in Europe" or "in Lisbon". */
@@ -90,5 +110,5 @@ export function rankingDescription(category: RankedCategory, place: string | nul
 export const RANKINGS_HUB = {
   title: 'Rankings: the best places to work from, worldwide',
   description:
-    'The best cafés to work from, coworking spaces and colivings for digital nomads and remote workers, ranked by measured Wi‑Fi, power outlets and reviews.',
+    'The best cafés to work from, coworking spaces, colivings, active spaces and hotel lobbies for digital nomads and remote workers, ranked by measured Wi‑Fi, power outlets and reviews.',
 };

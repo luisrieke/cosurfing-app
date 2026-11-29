@@ -225,6 +225,20 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     if (place.min_stay) lines.push({ icon: 'moon', label: s.minStay, value: place.min_stay, tone: 'neutral' });
   }
 
+  if (place.category === 'active' || place.category === 'hotel') {
+    const active = place.category === 'active';
+    const [guest, guestTone] = pick(place.non_guest_work, {
+      yes: [active ? s.nonGuestActive_yes : s.nonGuestHotel_yes, 'good'],
+      no: [active ? s.nonGuestActive_no : s.nonGuestHotel_no, 'bad'],
+    });
+    lines.push({
+      icon: 'key',
+      label: active ? s.nonGuestWorkActive : s.nonGuestWorkHotel,
+      value: guest ? (place.non_guest_note ? `${guest} · ${place.non_guest_note}` : guest) : null,
+      tone: guestTone,
+    });
+  }
+
   // Members' answer wins over what we have; only shown once somebody checked it.
   const accessValue = effectiveAccess(place.access, facts);
   const [access, accessTone] = pick(accessValue, {
@@ -266,7 +280,7 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
   lines.push({ icon: 'headphones', label: s.focus, value: focus, tone: focusTone });
 
   const dayPass = community('day_pass')?.display ?? dayPassLabel(place.day_pass_price_cents, wf.day_pass);
-  if (place.category === 'coworking' || (dayPass && !coliving)) {
+  if (place.category === 'coworking' || place.category === 'active' || (dayPass && !coliving)) {
     const dayNote = facts.find((f) => f.key === 'day_pass')?.note ?? (wf.day_pass ? passNote(wf.day_pass.value) : null);
     lines.push({ icon: 'tag', label: s.dayPass, value: dayPass, tone: dayPass ? 'neutral' : 'unknown', hint: dayPass ? (dayNote ?? undefined) : undefined });
   }
@@ -277,7 +291,7 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
   const price =
     community('price_range')?.display ??
     (place.price_level ? s.priceLevelLabel(place.price_level) : (wf.price_range?.value ?? null));
-  if ((place.category !== 'coworking' && !coliving) || price) {
+  if (place.category === 'cafe' || place.category === 'library' || place.category === 'hotel' || price) {
     lines.push({ icon: 'dollar-sign', label: s.priceLevel, value: price, tone: price ? 'neutral' : 'unknown' });
   }
 

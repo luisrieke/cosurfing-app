@@ -24,7 +24,7 @@ import { SignupInterstitial } from '@/components/SignupInterstitial';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SuggestPlaceCta, suggestRoute, type SuggestTarget } from '@/components/SuggestPlaceCta';
-import { Button, Chip, EmptyState, ErrorState, Glass, Icon, Notice, Skeleton, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, ErrorState, Glass, Icon, type IconName, Notice, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useDebounced } from '@/hooks/useDebounced';
 import { useNow, useTimeFilterRefresh } from '@/hooks/useNow';
@@ -63,7 +63,21 @@ const GATE_AFTER = 10;
 const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6'];
 const POLL_MS = 15_000;
 const SORTS: RankingSort[] = ['score', 'rating', 'wifi', 'reviews', 'name'];
-const TABS: (PlaceCategory | 'all')[] = ['all', 'coworking', 'cafe', 'library', 'coliving'];
+const TABS: (PlaceCategory | 'all')[] = ['all', 'coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'];
+// Shown only in cities that have such places (or when the URL asks for them).
+const OPTIONAL_TABS = new Set<PlaceCategory | 'all'>(['coliving', 'active', 'hotel']);
+
+const CATEGORY_NOTICES: Partial<Record<PlaceCategory, { title: string; body: string }>> = {
+  coliving: { title: strings.city.colivingNoticeTitle, body: strings.city.colivingNoticeBody },
+  active: { title: strings.city.activeNoticeTitle, body: strings.city.activeNoticeBody },
+  hotel: { title: strings.city.hotelNoticeTitle, body: strings.city.hotelNoticeBody },
+};
+
+const CATEGORY_EMPTY: Partial<Record<PlaceCategory, { icon: IconName; title: (city: string) => string }>> = {
+  coliving: { icon: 'home', title: strings.city.colivingEmpty },
+  active: { icon: 'mountain', title: strings.city.activeEmpty },
+  hotel: { icon: 'hotel', title: strings.city.hotelEmpty },
+};
 
 export function CityRankingScreen({
   city,
@@ -183,14 +197,18 @@ export function CityRankingScreen({
     cafe: city.cafe_count,
     library: city.library_count,
     coliving: city.coliving_count,
+    active: city.active_count,
+    hotel: city.hotel_count,
   };
-  const tabs = TABS.filter((t) => t !== 'coliving' || counts.coliving > 0 || category === 'coliving');
+  const tabs = TABS.filter((t) => !OPTIONAL_TABS.has(t) || counts[t] > 0 || category === t);
   const coliving = category === 'coliving';
+  const notice = category === 'all' ? undefined : CATEGORY_NOTICES[category];
+  const emptyCategory = category === 'all' ? undefined : CATEGORY_EMPTY[category];
   const categorySlug = slugForCategory(category);
   const rankedCategory = categorySlug ? categoryFromSlug(categorySlug) : null;
   const heading = rankedCategory ? `${RANKING_COPY[rankedCategory].best} in ${city.name}` : strings.city.rankingTitle(city.name);
 
-  // Cafés, coworkings and colivings have their own URL (/lisbon/cafes). On web the address bar follows
+  // Each ranked category has its own URL (/lisbon/cafes, /paris/active-spaces). On web the address bar follows
   // the tab without a navigation, so filters and the loaded list stay.
   const selectCategory = (t: PlaceCategory | 'all') => {
     setCategory(t);
@@ -421,9 +439,7 @@ export function CityRankingScreen({
               ) : null}
               {timeFilter && !city.timezone ? <Notice tone="info" body={strings.hours.filterNoTimezone} /> : null}
 
-              {coliving ? (
-                <Notice tone="warning" title={strings.city.colivingNoticeTitle} body={strings.city.colivingNoticeBody} />
-              ) : null}
+              {notice ? <Notice tone={coliving ? 'warning' : 'info'} title={notice.title} body={notice.body} /> : null}
 
               <Text variant="caption" tone="muted">
                 {ranking.loading
@@ -457,8 +473,8 @@ export function CityRankingScreen({
                     buttonLabel={strings.suggestCta.addNamed(q)}
                     target={suggestTarget}
                   />
-                ) : coliving && !wifi && !power && !calls && !reviewed && !timeFilter ? (
-                  <EmptyState icon="home" title={strings.city.colivingEmpty(city.name)} />
+                ) : emptyCategory && !wifi && !power && !calls && !reviewed && !timeFilter ? (
+                  <EmptyState icon={emptyCategory.icon} title={emptyCategory.title(city.name)} />
                 ) : reviewed ? (
                   <EmptyState
                     icon="star"

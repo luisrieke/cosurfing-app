@@ -1,7 +1,7 @@
 import type { HoursFlag, HoursSource, HoursStatus, LaptopHours, LaptopSource, WeeklyHours } from './hours';
 
 export type CityStatus = 'active' | 'waitlist';
-export type PlaceCategory = 'coworking' | 'cafe' | 'library' | 'coliving';
+export type PlaceCategory = 'coworking' | 'cafe' | 'library' | 'coliving' | 'active' | 'hotel';
 
 /** What the signed-in user left at a place: photos only, a review, or a review plus photos. */
 export type MyPlaceContribution = 'photoOnly' | 'reviewed' | 'photos';
@@ -52,6 +52,10 @@ export interface City {
   library_count: number;
   /** Not part of place_count: colivings are listed on their own tab. */
   coliving_count: number;
+  /** Climbing and bouldering gyms (and other sports venues) with a place to work. */
+  active_count: number;
+  /** Hotels and hostels whose lobby or common areas welcome laptop work. */
+  hotel_count: number;
   review_count: number;
   speed_test_count: number;
   median_download_mbps: number | null;
@@ -251,7 +255,8 @@ export interface Place {
   rating_avg: number | null;
   created_at: string;
   updated_at: string;
-  source: 'osm' | 'user' | 'admin';
+  /** discovery: found and verified by the discovery pipeline (get_place_evidence has its sources). */
+  source: 'osm' | 'user' | 'admin' | 'discovery';
   osm_type: 'node' | 'way' | 'relation' | null;
   osm_id: number | null;
   osm_tags: Record<string, string> | null;
@@ -286,7 +291,7 @@ export interface Place {
   score_breakdown: ScoreBreakdown | null;
   season: SeasonValue;
   season_note: string | null;
-  /** Whether people who do not stay there can work there (colivings). */
+  /** Whether people who do not stay, climb or hold a membership there can work there (colivings, active spaces, hotels). */
   non_guest_work: YesNoUnknown;
   non_guest_note: string | null;
   min_stay: string | null;
@@ -771,4 +776,56 @@ export interface CitySearchResult {
   lng: number;
   /** Region / state, used only to disambiguate in the UI. */
   region?: string;
+}
+
+export type DiscoveryConfidence = 'none' | 'low' | 'medium' | 'high';
+export type DiscoveryStatus = 'new' | 'needs_review' | 'published' | 'insufficient' | 'unverifiable' | 'rejected' | 'duplicate' | 'no_city';
+export type DiscoverySourceKind = 'osm' | 'website' | 'review' | 'manual';
+
+/** Where the discovery pipeline read that a place is good for work (get_place_evidence). */
+export interface PlaceEvidenceItem {
+  signal: string;
+  label: string;
+  kind: 'work' | 'amenity' | 'access' | 'penalty' | 'blocker';
+  source_kind: DiscoverySourceKind;
+  url: string;
+  snippet: string | null;
+}
+
+export interface PlaceEvidence {
+  confidence: DiscoveryConfidence;
+  score: number;
+  verified_at: string | null;
+  source: 'osm' | 'curated';
+  /** Details the sources do not confirm yet. */
+  unverified: string[];
+  evidence: PlaceEvidenceItem[];
+}
+
+export interface DiscoveryCandidate {
+  id: string;
+  category: PlaceCategory;
+  kind: string | null;
+  name: string;
+  address: string | null;
+  website: string | null;
+  status: DiscoveryStatus;
+  status_reason: string | null;
+  confidence: DiscoveryConfidence;
+  evidence_score: number;
+  source: 'osm' | 'curated';
+  verified_at: string | null;
+  last_error: string | null;
+  place_id: string | null;
+  place_slug: string | null;
+  city_name: string | null;
+  facts: Record<string, unknown>;
+  evidence: { signal: string; source_kind: DiscoverySourceKind; url: string; snippet: string | null }[];
+}
+
+export interface DiscoveryOverview {
+  settings: { auto_publish: boolean; [key: string]: unknown } | null;
+  /** Counts by category, then status. */
+  candidates: Record<string, Record<string, number>>;
+  tiles: Record<string, Record<string, number>>;
 }

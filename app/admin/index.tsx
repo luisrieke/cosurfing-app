@@ -49,6 +49,12 @@ export default function AdminHome() {
           onPress={() => router.push('/admin/verify')}
         />
         <AdminRow
+          icon="compass"
+          title={strings.admin.discovery.title}
+          subtitle={strings.admin.discovery.row}
+          onPress={() => router.push('/admin/discovery')}
+        />
+        <AdminRow
           icon="mail"
           title={strings.admin.outreach}
           subtitle={strings.admin.outreachRow}

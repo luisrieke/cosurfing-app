@@ -31,6 +31,8 @@ const SOFT: Record<RankedCategory, string> = {
   cafe: colors.cafeSoft,
   coworking: colors.coworkingSoft,
   coliving: colors.colivingSoft,
+  active: colors.activeSoft,
+  hotel: colors.hotelSoft,
 };
 
 export default function RankingsHub() {
@@ -80,10 +82,11 @@ function CategoryColumn({ slug }: { slug: RankingSlug }) {
   const category = categoryFromSlug(slug)!;
   const copy = RANKING_COPY[category];
   const tint = colors[category];
+  const { isDesktop } = useBreakpoint();
   const top = useQuery(`global-top:${category}`, () => getGlobalRanking(category, null, TOP, 0), isSupabaseConfigured);
 
   return (
-    <Glass variant="strong" style={styles.column}>
+    <Glass variant="strong" style={[styles.column, isDesktop && styles.columnDesktop]}>
       <Link href={`/rankings/${slug}`} asChild>
         <Pressable accessibilityRole="link" style={styles.columnHead}>
           <View style={[styles.icon, { backgroundColor: SOFT[category] }]}>
@@ -175,6 +178,7 @@ const styles = StyleSheet.create({
   },
   columnsDesktop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'stretch',
   },
   column: {
@@ -183,6 +187,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.lg,
     borderRadius: radius.lg,
+  },
+  columnDesktop: {
+    flexBasis: 320,
   },
   columnHead: {
     flexDirection: 'row',

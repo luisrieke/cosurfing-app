@@ -22,20 +22,20 @@ export const FACT_KEYS: FactKey[] = [
 ];
 
 const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
-  access: ['coworking', 'cafe', 'library', 'coliving'],
-  opening_hours: ['coworking', 'cafe', 'library'],
-  laptop_hours: ['cafe', 'library'],
-  open_24_7: ['coworking', 'library'],
-  day_pass: ['coworking'],
+  access: ['coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'],
+  opening_hours: ['coworking', 'cafe', 'library', 'active', 'hotel'],
+  laptop_hours: ['cafe', 'library', 'hotel'],
+  open_24_7: ['coworking', 'library', 'hotel'],
+  day_pass: ['coworking', 'active'],
   week_pass: ['coworking'],
   month_pass: ['coworking'],
-  price_range: ['cafe', 'library'],
-  wifi: ['coworking', 'cafe', 'library', 'coliving'],
+  price_range: ['cafe', 'library', 'hotel'],
+  wifi: ['coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'],
   laptops: [],
-  meeting_rooms: ['coworking', 'library', 'coliving'],
-  meeting_room_hour: ['coworking', 'library', 'coliving'],
-  meeting_room_details: ['coworking', 'library', 'coliving'],
-  phone_booths: ['coworking', 'library', 'coliving'],
+  meeting_rooms: ['coworking', 'library', 'coliving', 'hotel'],
+  meeting_room_hour: ['coworking', 'library', 'coliving', 'hotel'],
+  meeting_room_details: ['coworking', 'library', 'coliving', 'hotel'],
+  phone_booths: ['coworking', 'library', 'coliving', 'active', 'hotel'],
 };
 
 /** Facts the review form asks about for this kind of place. */

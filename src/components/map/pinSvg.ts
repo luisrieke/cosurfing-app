@@ -1,8 +1,9 @@
+import { lucideSvgMarkup } from '@/components/ui/lucide';
 import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 import type { MyPlaceContribution, PlaceCategory } from '@/lib/types';
 
-/** Feather icon paths (MIT) used for pins on all platforms. */
+/** Feather (MIT) and Lucide (ISC) icon paths used for pins on all platforms. */
 export const pinIconPaths: Record<PlaceCategory, string> = {
   coworking:
     '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>',
@@ -10,6 +11,8 @@ export const pinIconPaths: Record<PlaceCategory, string> = {
   library:
     '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
   coliving: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>',
+  active: lucideSvgMarkup('mountain'),
+  hotel: lucideSvgMarkup('hotel'),
 };
 
 export function pinColor(category: PlaceCategory, forbidden = false): string {

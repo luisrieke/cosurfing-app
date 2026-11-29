@@ -13,6 +13,7 @@ import type { LaptopWeek } from '@/components/hours';
 import { Badge, Button, Chip, Icon, Input, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { hasNonGuestAccess, PLACE_CATEGORIES } from '@/lib/categories';
 import { formatDate, normalizeWebsite, slugify } from '@/lib/format';
 import {
   compactLaptopWeek,
@@ -45,7 +46,6 @@ import type {
   InternetFeeValue,
   Place,
   PlaceAccess,
-  PlaceCategory,
   PlaceStatus,
   PowerValue,
   SeasonValue,
@@ -350,7 +350,7 @@ function Editor({ placeId }: { placeId: string | null }) {
         <View style={styles.field}>
           <Text variant="smallStrong">{f.category}</Text>
           <View style={styles.chips}>
-            {(['coworking', 'cafe', 'library', 'coliving'] as PlaceCategory[]).map((c) => (
+            {PLACE_CATEGORIES.map((c) => (
               <Chip key={c} label={strings.explore[c]} color={colors[c]} selected={form.category === c} onPress={() => update('category', c)} />
             ))}
           </View>
@@ -403,13 +403,17 @@ function Editor({ placeId }: { placeId: string | null }) {
         }}
       />
 
-      {form.category === 'coliving' ? (
-        <Section title={strings.explore.coliving}>
+      {hasNonGuestAccess(form.category) ? (
+        <Section title={strings.explore[form.category]}>
           <EnumField label={f.nonGuestWork} value={form.non_guest_work} options={['yes', 'no', 'unknown'] as YesNoUnknown[]} onChange={(v) => update('non_guest_work', v)} />
           <Input label={f.nonGuestNote} optional value={form.non_guest_note ?? ''} onChangeText={(v) => update('non_guest_note', v)} />
-          <EnumField label={f.season} value={form.season} options={['year_round', 'seasonal', 'unknown'] as SeasonValue[]} onChange={(v) => update('season', v)} />
-          <Input label={f.seasonNote} optional value={form.season_note ?? ''} onChangeText={(v) => update('season_note', v)} />
-          <Input label={f.minStay} optional value={form.min_stay ?? ''} onChangeText={(v) => update('min_stay', v)} />
+          {form.category === 'coliving' ? (
+            <>
+              <EnumField label={f.season} value={form.season} options={['year_round', 'seasonal', 'unknown'] as SeasonValue[]} onChange={(v) => update('season', v)} />
+              <Input label={f.seasonNote} optional value={form.season_note ?? ''} onChangeText={(v) => update('season_note', v)} />
+              <Input label={f.minStay} optional value={form.min_stay ?? ''} onChangeText={(v) => update('min_stay', v)} />
+            </>
+          ) : null}
         </Section>
       ) : null}
 

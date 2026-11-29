@@ -1,0 +1,465 @@
+[
+  {
+    "category": "active",
+    "kind": "bouldering_gym",
+    "name": "Climbing District Buttes-Chaumont",
+    "address": "55 Rue de Meaux, 75019 Paris",
+    "country_code": "FR",
+    "lat": 48.881587,
+    "lng": 2.373414,
+    "osm_type": "node",
+    "osm_id": 9213692464,
+    "website": "https://climbingdistrict.com/salle-escalade/paris-19-buttes-chaumont/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Climbing District's largest bouldering gym, near the Buttes-Chaumont park: 1,400 m² of climbing over two floors, plus coworking areas, a coffee shop, a bar and a dojo, so you can work between sessions.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "calls": "yes",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "The phone booth at Buttes-Chaumont was reported to us; the gym page lists coworking areas but not the booth, the operator's coworking page mentions phone booths across its Paris spaces.",
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-19-buttes-chaumont/",
+        "snippet": "Installations · 1400m2 de grimpe · 160 blocs · 2 étages · un coffeeshop · un bar · des espaces de coworking · un dojo",
+        "language": "fr"
+      },
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Nos espaces de coworking situés à Paris dans nos salles d’escalade, sont conçus pour les freelances · les indépendants et les salariés en télétravail",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-19-buttes-chaumont/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "phone_booth",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Pour seulement 10€ par jour, vous accédez à tous nos espaces y compris des phonebooths pour passer vos appels au calme.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      },
+      {
+        "signal": "laptop_friendly",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "Vous pouvez également travailler, le coworking est accessible pour tous.",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "bouldering_gym",
+    "name": "Climbing District Bastille",
+    "address": "37 Avenue Ledru-Rollin, 75012 Paris",
+    "country_code": "FR",
+    "lat": 48.847796,
+    "lng": 2.370589,
+    "osm_type": "node",
+    "osm_id": 11162412436,
+    "website": "https://climbingdistrict.com/salle-escalade/paris-11-bastille/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Bauhaus-inspired climbing gym between Bastille and Gare de Lyon that combines climbing with coworking areas, lots of work tables, a dojo and a large bar.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "The gym page does not list a phone booth for Bastille; the operator's coworking page mentions phone booths across its Paris spaces.",
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-11-bastille/",
+        "snippet": "Écrin d’inspiration Bauhaus où se combinent espaces de coworking et de grimpe",
+        "language": "fr"
+      },
+      {
+        "signal": "seating",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-11-bastille/",
+        "snippet": "… de nombreuses tables pour travailler et un grand bar au design soigné.",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-11-bastille/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      },
+      {
+        "signal": "laptop_friendly",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "Vous pouvez également travailler, le coworking est accessible pour tous.",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "climbing_gym",
+    "name": "Climbing District Saint-Lazare",
+    "address": "26 bis Rue de Saint-Pétersbourg, 75008 Paris",
+    "country_code": "FR",
+    "lat": 48.881799,
+    "lng": 2.326265,
+    "osm_type": "way",
+    "osm_id": 1144467565,
+    "website": "https://climbingdistrict.com/salle-escalade/paris-8-saint-lazare/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Rope climbing on 26 auto-belay lanes near Saint-Lazare station, with coworking areas, a library room, lounge spaces, a coffee shop and a bar.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "The gym page does not list a phone booth for Saint-Lazare; the operator's coworking page mentions phone booths across its Paris spaces.",
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-8-saint-lazare/",
+        "snippet": "Installations · 26 couloirs sur enrouleurs · un coffeshop · un bar · des espaces de coworking · la bibliothèque · la voute · les espaces détente",
+        "language": "fr"
+      },
+      {
+        "signal": "laptop_friendly",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-8-saint-lazare/",
+        "snippet": "Enfilez vos baudriers et prenez de la hauteur pour une session de grimpe entièrement sur enrouleur, coworker ou profiter du dernier lieu tendance de la capitale.",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-8-saint-lazare/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "bouldering_gym",
+    "name": "Climbing District Batignolles",
+    "address": "69 Rue Mstislav Rostropovitch, 75017 Paris",
+    "country_code": "FR",
+    "lat": 48.891189,
+    "lng": 2.310512,
+    "osm_type": "node",
+    "osm_id": 8301096321,
+    "website": "https://climbingdistrict.com/salle-escalade/paris-17-batignolles/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Bouldering gym in the Batignolles/Clichy-Cardinet district with coworking areas and chill-out spaces between the walls.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "The gym page does not list a phone booth for Batignolles; the operator's coworking page mentions phone booths across its Paris spaces.",
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-17-batignolles/",
+        "snippet": "Des espaces de coworking · Des espaces chill",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-17-batignolles/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "climbing_gym",
+    "name": "Climbing District Sèvres-Lecourbe",
+    "address": "27 Rue François Bonvin, 75015 Paris",
+    "country_code": "FR",
+    "lat": 48.844559,
+    "lng": 2.306112,
+    "osm_type": "node",
+    "osm_id": 12956637374,
+    "website": "https://climbingdistrict.com/salle-escalade/paris-15-sevres-lecourbe/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Rope climbing on 31 auto-belay lanes in the former Sainte-Rita church near the Eiffel Tower, with coworking areas, chill-out spaces, a coffee shop with a large terrace and a bar.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "The gym page does not list a phone booth for Sèvres-Lecourbe; the operator's coworking page mentions phone booths across its Paris spaces.",
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-15-sevres-lecourbe/",
+        "snippet": "Profite d’une session de grimpe sur enrouleur, de nos espace de coworking, de notre coffee-shop et sa grand terrasse.",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/paris-15-sevres-lecourbe/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "bouldering_gym",
+    "name": "Climbing District Pont-de-Neuilly",
+    "address": "166 Avenue Charles de Gaulle, 92200 Neuilly-sur-Seine",
+    "country_code": "FR",
+    "lat": 48.884914,
+    "lng": 2.261135,
+    "osm_type": "node",
+    "osm_id": 10313125018,
+    "website": "https://climbingdistrict.com/salle-escalade/pont-de-neuilly/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "Bouldering gym in a post-industrial hall under a huge glass roof, between La Défense and Paris, with coworking areas and phone booths, two dojos and a design bar.",
+      "opening_hours": "Mo-Fr 07:00-23:00; Sa,Su 08:00-23:00",
+      "wifi": "yes",
+      "power_outlets": "plenty",
+      "calls": "yes",
+      "day_pass": {
+        "amount": 10,
+        "currency": "EUR"
+      },
+      "access": "registration",
+      "access_note": "Coworking day pass €10, no booking needed. The house rules reserve the coworking area for registered members: sign up at reception on your first visit. From 14 with parental consent.",
+      "non_guest_work": "yes",
+      "non_guest_note": "The €10 coworking pass works without climbing (it does not include the walls, dojo or changing rooms); climbing memberships include coworking.",
+      "unverified": [
+        "Coworking hours are not stated separately; we list the gym's opening hours. Coworking is not available while the space is privately booked.",
+        "The FAQ still gives an older coworking price of €5 a day; the shop and the coworking page say €10."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "coworking_space",
+        "url": "https://climbingdistrict.com/salle-escalade/pont-de-neuilly/",
+        "snippet": "Un lieu au design soigné, pour venir grimper, chiller et travailler ! … plus de 200 blocs au cœur de ce nouvel écrin ultra stylé dédié à la grimpe · à l’art et au coworking !",
+        "language": "fr"
+      },
+      {
+        "signal": "phone_booth",
+        "url": "https://climbingdistrict.com/salle-escalade/pont-de-neuilly/",
+        "snippet": "Espaces de coworking et leurs phone booth · Les deux dojos · Les douches … Les plus · Cabine téléphoniques, serviettes, douches individuelles et savon bio",
+        "language": "fr"
+      },
+      {
+        "signal": "laptop_friendly",
+        "url": "https://climbingdistrict.com/salle-escalade/pont-de-neuilly/",
+        "snippet": "… de nombreux espaces cachés comme autant de points de vues sur la grimpe pour chiller ou bosser.",
+        "language": "fr"
+      },
+      {
+        "signal": "day_pass",
+        "url": "https://climbingdistrict.com/salle-escalade/pont-de-neuilly/",
+        "snippet": "Coworking 10€ — Une journée de travail efficace dans un environnement stimulant. Hors privatisation d’espace.",
+        "language": "fr"
+      },
+      {
+        "signal": "wifi",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "La salle est-elle équipée de wifi ? Puis-je venir travailler chez Climbing District ? Oui, la salle est connectée, vous pourrez surfer à pleine vitesse grâce à la fibre.",
+        "language": "fr"
+      },
+      {
+        "signal": "power_outlets",
+        "url": "https://climbingdistrict.com/infos/faq/",
+        "snippet": "… il y a de nombreuses prises dans la salle pour recharger vos équipements.",
+        "language": "fr"
+      },
+      {
+        "signal": "work_without_membership",
+        "url": "https://climbingdistrict.com/coworking/",
+        "snippet": "Le coworking : est accessible à partir de 14 ans avec autorisation parentale · Ne donne pas accès au mur d’escalade ainsi qu’au dojo ou aux vestiaires",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "category": "active",
+    "kind": "climbing_wall",
+    "name": "Climbing District Annette K.",
+    "address": "149 Rue de Rennes, 75006 Paris",
+    "country_code": "FR",
+    "lat": 48.84547,
+    "lng": 2.325606,
+    "website": "https://climbingdistrict.com/salle-escalade/annette-k/",
+    "checked_on": "2026-11-29",
+    "facts": {
+      "description": "A 20-lane auto-belay climbing wall inside the Annette K. Montparnasse sports club, for annual Climbing District subscribers.",
+      "opening_hours": "Mo-Fr 07:30-22:00; Sa,Su 09:00-19:30",
+      "access": "members",
+      "access_note": "Only for adults with an annual Climbing District subscription.",
+      "non_guest_work": "no",
+      "unverified": [
+        "The Annette K. page does not mention a coworking area, Wi-Fi or outlets at this location; the network-wide coworking offer may not apply here.",
+        "Held back from publishing until someone confirms you can work there."
+      ]
+    },
+    "evidence": [
+      {
+        "signal": "members_only",
+        "url": "https://climbingdistrict.com/salle-escalade/annette-k/",
+        "snippet": "L’accès est exclusivement réservé aux clients disposant de l’un des abonnements suivants : – Abonnement annuel – Abonnement annuel fitness – Cours annuels adultes – Abonnement annuel jeunes · Accès réservé aux personnes majeures.",
+        "language": "fr"
+      }
+    ]
+  }
+]
