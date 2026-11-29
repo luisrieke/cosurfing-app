@@ -38,7 +38,7 @@ export function PlaceEvidence({ evidence }: { evidence: Evidence }) {
         <Badge label={s.evidenceConfidence[evidence.confidence] ?? evidence.confidence} tone={CONFIDENCE_TONE[evidence.confidence]} icon="shield" />
       </View>
       <Text variant="small" tone="muted">
-        {s.evidenceIntro(evidence.verified_at ? formatDate(evidence.verified_at) : null)}
+        {evidence.listing ? s.evidenceListing : s.evidenceIntro(evidence.verified_at ? formatDate(evidence.verified_at) : null)}
       </Text>
       {items.map((e) => (
         <EvidenceRow key={`${e.signal}|${e.url}`} item={e} />

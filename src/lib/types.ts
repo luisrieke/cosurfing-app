@@ -797,6 +797,8 @@ export interface PlaceEvidence {
   score: number;
   verified_at: string | null;
   source: 'osm' | 'curated';
+  /** Published from the OpenStreetMap listing alone: there was no website to read. */
+  listing?: boolean;
   /** Details the sources do not confirm yet. */
   unverified: string[];
   evidence: PlaceEvidenceItem[];
