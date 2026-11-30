@@ -28,6 +28,7 @@ export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosPr
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(0);
+  const [skipped, setSkipped] = useState(0);
 
   const start = () => {
     if (!userId) {
@@ -36,18 +37,21 @@ export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosPr
     }
     setOpen(true);
     setSent(0);
+    setSkipped(0);
     setError(null);
   };
 
   const upload = async () => {
     if (!userId) return;
     setError(null);
+    setSkipped(0);
     try {
-      const uris = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD, (count) => {
+      const { uris, skipped: left } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD, (count) => {
         setBusy(true);
         setProgress(strings.photos.uploading(1, count));
       });
       if (uris.length === 0) return;
+      setSkipped(left);
       const rightsAcceptedAt = new Date().toISOString();
       let done = 0;
       try {
@@ -74,6 +78,7 @@ export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosPr
     return (
       <View style={styles.wrap}>
         {sent > 0 ? <Notice tone="success" body={goesLive ? strings.photos.thanksLive(sent) : strings.photos.thanks(sent)} /> : null}
+        {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped)} /> : null}
         <Button title={strings.photos.add} icon="camera" variant="secondary" size="sm" onPress={start} style={styles.selfStart} />
       </View>
     );
@@ -83,10 +88,11 @@ export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosPr
     <View style={styles.panel}>
       <Text variant="bodyStrong">{strings.photos.title}</Text>
       <Text variant="small" tone="muted">
-        {strings.photos.rules}
+        {strings.photos.rules} {strings.photos.perUpload(MAX_USER_PHOTOS_PER_UPLOAD)}
         {goesLive ? '' : ` ${strings.photos.reviewNote}`}
       </Text>
       {error ? <Notice tone="danger" body={error} /> : null}
+      {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped)} /> : null}
       <View style={styles.actions}>
         <Button title={progress ?? strings.photos.choose} icon="image" loading={busy} disabled={busy} onPress={upload} />
         <Button title={strings.common.cancel} variant="ghost" onPress={() => setOpen(false)} disabled={busy} />

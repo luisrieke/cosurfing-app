@@ -533,8 +533,9 @@ function ReviewScreen({
   const addPhotos = async () => {
     setPhotoError(null);
     try {
-      const uris = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length);
+      const { uris, skipped } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length);
       if (uris.length > 0) setPhotos((p) => [...p, ...uris].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
+      if (skipped > 0) setPhotoError(strings.review.photosSkipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped));
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     }
@@ -546,8 +547,9 @@ function ReviewScreen({
     setHoursSaved(0);
     let done = 0;
     try {
-      const uris = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setHoursBusy(strings.review.hoursUploading(1, count)));
+      const { uris, skipped } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setHoursBusy(strings.review.hoursUploading(1, count)));
       if (uris.length === 0) return;
+      if (skipped > 0) setHoursError(strings.photos.skipped(MAX_MENU_PHOTOS_PER_UPLOAD, skipped));
       for (const uri of uris) {
         setHoursBusy(strings.review.hoursUploading(done + 1, uris.length));
         await uploadPlaceMenu(place.id, user.id, uri, 'hours');
@@ -1110,7 +1112,7 @@ function ReviewScreen({
             {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
           </View>
           <Text variant="caption" tone="muted">
-            {strings.review.photosHint}
+            {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
           </Text>
         </View>
         {photos.length > 0 ? (
