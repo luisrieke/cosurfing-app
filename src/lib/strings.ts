@@ -1429,6 +1429,17 @@ export const strings = {
     venueKitPoster: 'Print poster',
     tasks: 'Open tasks',
     tasksRow: 'Follow-ups the mobile agent could not finish',
+    guides: {
+      title: 'Local Guides',
+      row: 'Trusted contributors whose changes go live without review',
+      hint: 'Reviews, photos, suggestions, facts, menus and deals from Local Guides skip the moderation queue. "Added by admin" means a row in public.local_guides; "Earned" means 400+ confirmed points with a clean record.',
+      manual: 'Added by admin',
+      earned: 'Earned',
+      points: (points: number, pending: number) =>
+        `${points.toLocaleString('en-US')} points${pending > 0 ? ` (${pending.toLocaleString('en-US')} pending)` : ''}`,
+      since: (date: string) => `since ${date}`,
+      empty: 'No Local Guides yet.',
+    },
     discovery: {
       title: 'Discovery',
       row: 'Active spaces and hotel lobbies found on the map, with the evidence from their websites',
