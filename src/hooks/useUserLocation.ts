@@ -6,6 +6,14 @@ import type { LatLng } from '@/lib/types';
 
 type Status = 'idle' | 'loading' | 'ready' | 'denied' | 'error';
 
+// On web, expo-location asks the browser with `maximumAge: Infinity` and spreads our options over it,
+// so without these every request returns the first fix of the page until it is reloaded.
+const POSITION_OPTIONS: Location.LocationOptions & PositionOptions = {
+  accuracy: Location.Accuracy.Balanced,
+  maximumAge: 0,
+  timeout: 15000,
+};
+
 export function useUserLocation() {
   const [location, setLocation] = useState<LatLng | null>(null);
   const [status, setStatus] = useState<Status>('idle');
@@ -21,7 +29,7 @@ export function useUserLocation() {
         setMessage(strings.explore.locationDenied);
         return null;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const pos = await Location.getCurrentPositionAsync(POSITION_OPTIONS);
       const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setLocation(next);
       setStatus('ready');
