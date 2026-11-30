@@ -62,6 +62,7 @@ export default function AdminHome() {
           onPress={() => router.push('/admin/outreach')}
         />
         <AdminRow icon="key" title={strings.owner.admin.title} subtitle={strings.owner.admin.row} onPress={() => router.push('/admin/owners')} />
+        <AdminRow icon="user-plus" title={strings.admin.members.title} subtitle={strings.admin.members.row} onPress={() => router.push('/admin/members')} />
         <AdminRow icon="award" title={strings.admin.guides.title} subtitle={strings.admin.guides.row} onPress={() => router.push('/admin/guides')} />
         <AdminRow
           icon="check-square"

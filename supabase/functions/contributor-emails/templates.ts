@@ -230,6 +230,40 @@ export function impactDigestEmail(input: {
   return { subject, html, text };
 }
 
+export function guideWelcomeEmail(input: { site: string; name: string; message: string; city: { name: string; slug: string } | null }): Email {
+  const { site, city } = input;
+  const subject = 'You are now a Local Guide on Cosurfing';
+  const url = city ? `${site}/${city.slug}/rate?src=email_live` : `${site}/`;
+  const what =
+    'What this means: your reviews, photos, place suggestions and edits now go live right away, without waiting for our review. Anything you still had waiting is live now. Your profile shows the Local Guide badge.';
+  const ask = 'Please keep it honest and only post photos you took yourself, without recognizable people.';
+  const html = layout(
+    site,
+    p(escapeHtml(hello(input.name))) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(input.message)}</span>`) +
+      p(escapeHtml(what)) +
+      p(escapeHtml(ask)) +
+      button(city ? `Add places in ${city.name}` : 'Open Cosurfing', url) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
+    'You get this email once because we made you a Local Guide.',
+  );
+  const text = [
+    hello(input.name),
+    '',
+    input.message,
+    '',
+    what,
+    '',
+    ask,
+    '',
+    `${city ? `Add places in ${city.name}` : 'Open Cosurfing'}: ${url}`,
+    '',
+    SIGN,
+    operatorFooterText(site),
+  ].join('\n');
+  return { subject, html, text };
+}
+
 export function unsubscribedPage(site: string, ok: boolean): string {
   const message = ok
     ? 'Done. You will not get contribution emails anymore. You can turn them back on in your account.'

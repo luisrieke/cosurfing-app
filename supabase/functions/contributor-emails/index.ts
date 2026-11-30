@@ -1,11 +1,20 @@
-// Sends queued contributor emails (public.contributor_emails): "your review is live", "How was X?"
-// and the monthly impact digest. POST is invoked by pg_cron through invoke_crawler, authenticated
-// with the crawler secret. GET ?unsubscribe=<token> is the one-click unsubscribe link.
+// Sends queued contributor emails (public.contributor_emails): "your review is live", "How was X?",
+// the monthly impact digest and the Local Guide welcome. POST is invoked by pg_cron through
+// invoke_crawler, authenticated with the crawler secret; ?only=kind1,kind2 limits the kinds sent.
+// GET ?unsubscribe=<token> is the one-click unsubscribe link.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { emailConfigured, sendEmail } from '../_shared/email.ts';
-import { type Email, impactDigestEmail, reviewLiveEmail, type Suggestion, unsubscribedPage, visitPromptEmail } from './templates.ts';
+import {
+  type Email,
+  guideWelcomeEmail,
+  impactDigestEmail,
+  reviewLiveEmail,
+  type Suggestion,
+  unsubscribedPage,
+  visitPromptEmail,
+} from './templates.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -15,7 +24,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Row {
   id: string;
-  kind: 'review_live' | 'visit_prompt' | 'impact_digest';
+  kind: 'review_live' | 'visit_prompt' | 'impact_digest' | 'guide_welcome';
   user_id: string;
   place_id: string | null;
   place_name: string | null;
@@ -25,7 +34,7 @@ interface Row {
   city_slug: string | null;
   display_name: string;
   email_token: string;
-  payload: { views?: number; unlocks?: number; reviews?: number };
+  payload: { views?: number; unlocks?: number; reviews?: number; message?: string };
   attempts: number;
 }
 
@@ -50,6 +59,11 @@ async function compose(sb: SupabaseClient, row: Row): Promise<Email | null> {
   if (row.kind === 'review_live') {
     if (!place) return null;
     return reviewLiveEmail({ site: SITE_URL, name: row.display_name, place, city, suggestions: await suggestions(sb, row) });
+  }
+  if (row.kind === 'guide_welcome') {
+    const message = (row.payload.message ?? '').trim();
+    if (!message) return null;
+    return guideWelcomeEmail({ site: SITE_URL, name: row.display_name, message, city });
   }
   if (row.kind === 'visit_prompt') {
     if (!place) return null;
@@ -88,7 +102,9 @@ Deno.serve(async (req) => {
 
   if (!emailConfigured()) return Response.json({ error: 'email_not_configured' }, { status: 503 });
 
-  const { data, error } = await sb.rpc('contributor_email_batch', { p_limit: BATCH });
+  const only = new URL(req.url).searchParams.get('only');
+  const kinds = only ? only.split(',').map((k) => k.trim()).filter(Boolean) : null;
+  const { data, error } = await sb.rpc('contributor_email_batch', { p_limit: BATCH, p_kinds: kinds });
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   let sent = 0;
@@ -102,7 +118,7 @@ Deno.serve(async (req) => {
         continue;
       }
       const headers =
-        row.kind === 'review_live'
+        row.kind === 'review_live' || row.kind === 'guide_welcome'
           ? undefined
           : {
               'List-Unsubscribe': `<${unsubscribeUrl(row.email_token)}>`,

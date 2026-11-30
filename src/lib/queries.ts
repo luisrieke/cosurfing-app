@@ -1579,6 +1579,42 @@ export async function adminGetLocalGuides(): Promise<AdminLocalGuide[]> {
   return (data ?? []) as AdminLocalGuide[];
 }
 
+export interface AdminMember {
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  avatar_path: string | null;
+  city_name: string | null;
+  joined_at: string;
+  last_sign_in_at: string | null;
+  points: number;
+  points_pending: number;
+  reviews: number;
+  photos: number;
+  guide: 'manual' | 'earned' | null;
+  guide_since: string | null;
+  guide_revoked: boolean;
+  welcome_status: 'sent' | 'queued' | 'failed' | null;
+  welcome_at: string | null;
+  welcome_error: string | null;
+}
+
+export async function adminGetMembers(limit = 200): Promise<AdminMember[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_members', { p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as AdminMember[];
+}
+
+export async function adminSetLocalGuide(userId: string, message: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_set_local_guide', { p_user: userId, p_message: message });
+  throwIf(error);
+}
+
+export async function adminRemoveLocalGuide(userId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_remove_local_guide', { p_user: userId });
+  throwIf(error);
+}
+
 export async function adminRemovePlaceOwner(placeId: string, userId: string): Promise<void> {
   const { error } = await requireSupabase().from('place_owners').delete().eq('place_id', placeId).eq('user_id', userId);
   throwIf(error);
