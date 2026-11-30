@@ -1563,6 +1563,22 @@ export async function adminGetPlaceOwners(placeId?: string): Promise<AdminPlaceO
   return (data ?? []) as AdminPlaceOwner[];
 }
 
+export interface AdminLocalGuide {
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  points: number;
+  points_pending: number;
+  manual: boolean;
+  since: string;
+}
+
+export async function adminGetLocalGuides(): Promise<AdminLocalGuide[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_local_guides');
+  throwIf(error);
+  return (data ?? []) as AdminLocalGuide[];
+}
+
 export async function adminRemovePlaceOwner(placeId: string, userId: string): Promise<void> {
   const { error } = await requireSupabase().from('place_owners').delete().eq('place_id', placeId).eq('user_id', userId);
   throwIf(error);
