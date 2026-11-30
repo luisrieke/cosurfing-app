@@ -408,6 +408,7 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(0);
   const rows = photos.data ?? [];
 
   useEffect(() => {
@@ -419,8 +420,11 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
   const upload = async () => {
     if (!user) return;
     setError(null);
+    setSkipped(0);
     try {
-      const uris = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD, () => setBusy('upload'));
+      const picked = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD, () => setBusy('upload'));
+      const uris = picked.uris;
+      setSkipped(picked.skipped);
       const rightsAcceptedAt = new Date().toISOString();
       for (const uri of uris) {
         await uploadPlacePhoto(place.id, uri, 0, { userId: user.id, rightsAcceptedAt });
@@ -483,9 +487,10 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
       }
     >
       <Text variant="small" tone="muted">
-        {o.photosHint}
+        {o.photosHint} {strings.photos.perUpload(MAX_USER_PHOTOS_PER_UPLOAD)}
       </Text>
       {error ? <Notice tone="danger" body={error} /> : null}
+      {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped)} /> : null}
       {photos.error ? <Notice tone="danger" body={photos.error.message} /> : null}
       {photos.loading && !photos.data ? (
         <Skeleton height={110} />

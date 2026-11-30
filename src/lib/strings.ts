@@ -549,6 +549,9 @@ export const strings = {
     bodyPlaceholder: 'Best seats, how long you can stay, when it gets busy…',
     photos: 'Photos',
     photosHint: 'Got pictures of the workspace? Desks, seating, outlets and the view help others most.',
+    photosMax: (max: number) => `Up to ${max} photos per review.`,
+    photosSkipped: (max: number, skipped: number) =>
+      `A review can have up to ${max} photos, so ${skipped === 1 ? '1 photo was' : `${skipped} photos were`} left out.`,
     addPhotos: 'Add photos',
     removePhoto: 'Remove photo',
     photosFailed: (n: number) =>
@@ -1070,6 +1073,9 @@ export const strings = {
       'Show the workspace: desks, seating, power outlets, the view. Only photos you took yourself, no recognizable people, no screens with private content.',
     reviewNote: 'Photos appear after a quick review.',
     choose: 'Choose photos',
+    perUpload: (max: number) => `Up to ${max} photos at a time.`,
+    skipped: (max: number, skipped: number) =>
+      `You can add up to ${max} photos at a time, so ${skipped === 1 ? '1 photo was' : `${skipped} photos were`} left out. Add ${skipped === 1 ? 'it' : 'them'} in another round.`,
     uploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
     thanks: (n: number) =>
       n === 1 ? 'Thanks! Your photo will appear after review.' : `Thanks! Your ${n} photos will appear after review.`,
