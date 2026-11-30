@@ -1137,8 +1137,8 @@ export const strings = {
       active: 'Active spaces',
       hotel: 'Hotel lobbies',
     },
-    toggleCategory: (label: string, shown: boolean) => (shown ? `Hide ${label} on the map` : `Show ${label} on the map`),
-    allHidden: 'All place types are hidden. Tap one above to show it again.',
+    toggleCategory: (label: string, picked: boolean, filtering: boolean) =>
+      !filtering ? `Show only ${label} on the map` : picked ? `Stop showing ${label} on the map` : `Also show ${label} on the map`,
     pinMineReviewed: (name: string) => `${name}, you reviewed this place`,
     pinMineWithPhotos: (name: string) => `${name}, you reviewed this place and added photos`,
     pinMinePhotoOnly: (name: string) => `${name}, you added photos but have not reviewed this place yet`,

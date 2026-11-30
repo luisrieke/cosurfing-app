@@ -67,13 +67,25 @@ function mostCommonCity(places: MapPlace[]): MapPlace['city'] {
 const chipGlass = glassSurface('strong', { flat: true });
 
 /** A map filter that doubles as the legend: it shows the pin color and icon of its category. */
-function LegendChip({ category, shown, onPress }: { category: PlaceCategory; shown: boolean; onPress: () => void }) {
+function LegendChip({
+  category,
+  shown,
+  picked,
+  filtering,
+  onPress,
+}: {
+  category: PlaceCategory;
+  shown: boolean;
+  picked: boolean;
+  filtering: boolean;
+  onPress: () => void;
+}) {
   const label = strings.map.categories[category];
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: shown }}
-      accessibilityLabel={strings.map.toggleCategory(label, shown)}
+      accessibilityState={{ checked: picked }}
+      accessibilityLabel={strings.map.toggleCategory(label, picked, filtering)}
       onPress={onPress}
       style={({ pressed }) => [styles.legendChip, chipGlass, pressed && { backgroundColor: colors.surface }]}
     >
@@ -113,7 +125,8 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hidden, setHidden] = useState<ReadonlySet<PlaceCategory>>(() => new Set());
+  // Nothing picked means every category is shown.
+  const [picked, setPicked] = useState<ReadonlySet<PlaceCategory>>(() => new Set());
   const [reviewed, setReviewed] = useState(params.reviewed === '1');
   const [openNow, setOpenNow] = useState(false);
   const [workNow, setWorkNow] = useState(false);
@@ -121,13 +134,18 @@ export default function HomeScreen() {
   const now = useNow();
   const timeFilter = openNow || workNow;
   useTimeFilterRefresh(timeFilter, now, () => setRequery((n) => n + 1));
+  const filtering = picked.size > 0;
+  const hidden = useMemo(
+    () => new Set(filtering ? PLACE_CATEGORIES.filter((c) => !picked.has(c)) : []),
+    [picked, filtering],
+  );
   const shownCategories = useMemo(() => PLACE_CATEGORIES.filter((c) => !hidden.has(c)), [hidden]);
   const toggleCategory = (category: PlaceCategory) =>
-    setHidden((prev) => {
+    setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(category)) next.delete(category);
       else next.add(category);
-      return next;
+      return next.size === PLACE_CATEGORIES.length ? new Set() : next;
     });
 
   const zoomedIn = viewport !== null && viewport.zoom >= MIN_ZOOM;
@@ -225,11 +243,11 @@ export default function HomeScreen() {
 
   const openPlace = (p: PlaceSearchResult) => {
     // Show the place even if a filter or a hidden type would have kept it off the map.
-    setHidden((prev) => {
-      if (!prev.has(p.category)) return prev;
+    setPicked((prev) => {
+      if (prev.size === 0 || prev.has(p.category)) return prev;
       const next = new Set(prev);
-      next.delete(p.category);
-      return next;
+      next.add(p.category);
+      return next.size === PLACE_CATEGORIES.length ? new Set() : next;
     });
     setReviewed(false);
     setOpenNow(false);
@@ -320,6 +338,8 @@ export default function HomeScreen() {
                 key={category}
                 category={category}
                 shown={!hidden.has(category)}
+                picked={picked.has(category)}
+                filtering={filtering}
                 onPress={() => toggleCategory(category)}
               />
             ))}
@@ -329,9 +349,6 @@ export default function HomeScreen() {
           </View>
         ) : null}
         {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
-        {zoomedIn && shownCategories.length === 0 ? (
-          <Notice tone="info" body={strings.map.allHidden} style={styles.notice} />
-        ) : null}
         {selected && SELECTED_HINTS[selected.category] ? (
           <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
         ) : null}
