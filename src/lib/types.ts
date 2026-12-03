@@ -463,6 +463,7 @@ export interface PlacePhoto {
   place_id: string;
   sort_order: number;
   preview_url: string;
+  preview_path: string;
   full_path: string;
   full_url: string | null;
   /** Admin-only; null for everyone else. */

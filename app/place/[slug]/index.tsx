@@ -654,7 +654,14 @@ export default function PlaceScreen() {
                 <>
                   {photos.length > 0 ? (
                     <View style={styles.gallery}>
-                      <PhotoGallery photos={photos} category={place.category} width={contentWidth} height={galleryHeight} loading={false} />
+                      <PhotoGallery
+                        photos={photos}
+                        category={place.category}
+                        width={contentWidth}
+                        height={galleryHeight}
+                        loading={false}
+                        onDeleted={() => void photosQuery.refetch(true)}
+                      />
                     </View>
                   ) : null}
                   {canReview ? (
