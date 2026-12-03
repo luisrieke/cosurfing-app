@@ -360,7 +360,7 @@ export default function HomeScreen() {
         {selected ? (
           <Glass variant="strong" style={styles.sheet}>
             <Pressable
-              onPress={() => router.push(`/place/${selected.slug}`)}
+              onPress={() => router.push(`/place/${selected.slug}?from=map`)}
               accessibilityRole="link"
               accessibilityLabel={selected.name}
               style={styles.placeRow}
