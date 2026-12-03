@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import {
+  Alert,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -16,6 +17,7 @@ import { Icon, Text, categoryIcon } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
+import { deletePlacePhoto } from '@/lib/photoUpload';
 import { adminStarPhoto } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -27,9 +29,25 @@ interface PhotoGalleryProps {
   width: number;
   height: number;
   loading?: boolean;
+  /** Called after an admin deleted a photo. */
+  onDeleted?: () => void;
 }
 
-export function PhotoGallery({ photos, category, width, height, loading }: PhotoGalleryProps) {
+function confirm(message: string, onYes: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(message)) onYes();
+    return;
+  }
+  Alert.alert(message, undefined, [
+    { text: strings.common.cancel, style: 'cancel' },
+    { text: strings.common.delete, style: 'destructive', onPress: onYes },
+  ]);
+}
+
+export function PhotoGallery({ photos: allPhotos, category, width, height, loading, onDeleted }: PhotoGalleryProps) {
+  const [deleted, setDeleted] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const photos = deleted.size > 0 ? allPhotos.filter((p) => !deleted.has(p.id)) : allPhotos;
   const [index, setIndex] = useState(0);
   const [reached, setReached] = useState(0);
   const [stars, setStars] = useState<Record<string, number>>({});
@@ -46,7 +64,7 @@ export function PhotoGallery({ photos, category, width, height, loading }: Photo
     if (i > reached) setReached(i);
   };
 
-  const current = photos[index];
+  const current = photos[Math.min(index, photos.length - 1)];
   const starOf = (photo: PlacePhoto) => stars[photo.id] ?? photo.stars ?? 0;
 
   // Optimistic so fast repeated taps each count; the order only changes on the next load.
@@ -56,6 +74,23 @@ export function PhotoGallery({ photos, category, width, height, loading }: Photo
       setStars((s) => ({ ...s, [photo.id]: (s[photo.id] ?? 1) - 1 }));
     });
   };
+
+  const remove = (photo: PlacePhoto) =>
+    confirm(strings.place.confirmDeletePhoto, async () => {
+      setDeleting(photo.id);
+      try {
+        await deletePlacePhoto(photo);
+        setDeleted((d) => new Set(d).add(photo.id));
+        setIndex((i) => Math.max(0, Math.min(i, photos.length - 2)));
+        onDeleted?.();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : strings.common.somethingWentWrong;
+        if (Platform.OS === 'web') window.alert(message);
+        else Alert.alert(message);
+      } finally {
+        setDeleting(null);
+      }
+    });
 
   const goTo = (i: number) => {
     const next = Math.max(0, Math.min(photos.length - 1, i));
@@ -139,6 +174,18 @@ export function PhotoGallery({ photos, category, width, height, loading }: Photo
               </Text>
             </Pressable>
           ) : null}
+          {isAdmin ? (
+            <Pressable
+              onPress={() => remove(current)}
+              disabled={deleting === current.id}
+              accessibilityRole="button"
+              accessibilityLabel={strings.place.deletePhoto}
+              hitSlop={8}
+              style={[styles.chip, deleting === current.id && styles.chipBusy]}
+            >
+              <Icon name="trash-2" size={13} color="#fff" />
+            </Pressable>
+          ) : null}
           <View style={styles.chip}>
             <ReportButton type="photo" id={current.id} color="#fff" />
           </View>
@@ -172,6 +219,9 @@ const styles = StyleSheet.create({
     padding: 6,
     borderRadius: 14,
     backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  chipBusy: {
+    opacity: 0.5,
   },
   starChip: {
     flexDirection: 'row',

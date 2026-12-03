@@ -465,6 +465,7 @@ export async function getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
     place_id: placeId,
     sort_order: r.sort_order,
     preview_url: previewUrl(r.preview_path),
+    preview_path: r.preview_path,
     full_path: r.full_path,
     full_url: signed.get(r.full_path) ?? null,
     stars: r.stars ?? null,

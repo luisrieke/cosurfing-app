@@ -274,6 +274,8 @@ export const strings = {
     prevPhoto: 'Previous photo',
     nextPhoto: 'Next photo',
     starPhoto: 'Star photo',
+    deletePhoto: 'Delete photo',
+    confirmDeletePhoto: 'Delete this photo for everyone? The uploader is notified. This cannot be undone.',
     noReviews: 'No reviews yet. Be the first to share how working here went, and earn up to 15 points with a sentence.',
     firstReviewCta: 'Be the first (+15 points)',
     writeReview: 'Write a review',
