@@ -253,6 +253,7 @@ export const strings = {
   },
   place: {
     notFound: 'This place does not exist or is not published.',
+    backToMap: 'Back to map',
     about: 'About',
     facts: 'Working here',
     address: 'Address',

@@ -127,7 +127,8 @@ function confirm(message: string, onYes: () => void) {
 }
 
 export default function PlaceScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
+  const fromMap = from === 'map';
   const router = useRouter();
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
@@ -332,6 +333,13 @@ export default function PlaceScreen() {
   const contentWidth = Math.min(width, layout.maxWideWidth) - spacing.lg * 2 - (wide ? 340 + spacing.xl : 0);
   const galleryHeight = Math.min(Math.round(contentWidth * 0.56), 420);
 
+  // Going back keeps the map where the user left it; a reload without history reopens it on the place.
+  const goCrumb = () => {
+    if (!fromMap) router.push(cityHref);
+    else if (router.canGoBack()) router.back();
+    else router.replace(`/?lat=${place.lat}&lng=${place.lng}&zoom=16`);
+  };
+
   const goReview = () => {
     if (requireUser(reviewHref)) router.push(reviewHref);
   };
@@ -526,10 +534,10 @@ export default function PlaceScreen() {
         <SiteHeaderSpacer />
         <View style={styles.page}>
           <View style={styles.crumbs}>
-            <Pressable onPress={() => router.push(cityHref)} accessibilityRole="link" style={styles.crumb}>
+            <Pressable onPress={goCrumb} accessibilityRole="link" style={styles.crumb}>
               <Icon name="arrow-left" size={14} color={colors.accent} />
               <Text variant="smallStrong" tone="accent">
-                {strings.city.rankingTitle(place.city.name)}
+                {fromMap ? strings.place.backToMap : strings.city.rankingTitle(place.city.name)}
               </Text>
             </Pressable>
             <View style={styles.crumbActions}>
