@@ -131,6 +131,19 @@ export default function HomeScreen() {
   const [openNow, setOpenNow] = useState(false);
   const [workNow, setWorkNow] = useState(false);
   const [requery, setRequery] = useState(0);
+
+  // The stack can hand an already mounted map new coordinates (e.g. "Show map" on a city page).
+  const presetKey = `${params.lat ?? ''},${params.lng ?? ''},${params.zoom ?? ''}`;
+  const lastPreset = useRef(presetKey);
+  useEffect(() => {
+    if (presetKey === lastPreset.current) return;
+    lastPreset.current = presetKey;
+    const lat = parseNumber(params.lat);
+    const lng = parseNumber(params.lng);
+    if (lat === null || lng === null) return;
+    mapRef.current?.flyTo({ lat, lng }, parseNumber(params.zoom) ?? 12);
+  }, [presetKey, params.lat, params.lng, params.zoom]);
+
   const now = useNow();
   const timeFilter = openNow || workNow;
   useTimeFilterRefresh(timeFilter, now, () => setRequery((n) => n + 1));
