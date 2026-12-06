@@ -42,6 +42,7 @@ scripts/
   import-cities.mjs      GeoNames ≥500k + nomad hotspots + Wikimedia cover photos → cities + crawl queue
   import-colivings.mjs   scripts/data/colivings.json → idempotent SQL upsert (nearest city within 40 km)
   import-founder-hubs.mjs      scripts/data/founder-hubs.json → idempotent SQL upsert of startup campuses / founder communities (coworking, access "members")
+  import-coworkings.mjs        scripts/data/coworkings-*.json → idempotent SQL upsert of hand-checked coworkings per city (Berlin, Hamburg)
   import-db-lounges.mjs        scripts/data/db-lounges.json → idempotent SQL upsert of every Deutsche Bahn DB Lounge (coworking, access "members")
   replace-collage-covers.mjs   Finds collage covers of imported cities and writes SQL that swaps in single photos
   import-discoveries.mjs scripts/data/discovery/*.json (curated active spaces / hotel lobbies with evidence) → SQL for discovery_import_curated
@@ -77,13 +78,14 @@ The old seeded example places have been removed from the project; if any remain 
 | Day pass, advertised Mbit/s, phone booths, 24/7, laptop policy | The venue's own public website (`enrich-places`) | Each fact is stored with the sentence and URL it came from and shown with its source |
 | Colivings | Researched by hand from each operator's own website: `scripts/data/colivings.json` (with the pages checked in `sources`), imported with `scripts/import-colivings.mjs` | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
 | Founder hubs (STATION F, J floor, Founders House, The Sandbox) | Researched by hand from each hub's own pages: `scripts/data/founder-hubs.json` (with the pages checked in `sources`), imported with `scripts/import-founder-hubs.mjs`. Listed as coworking with access "members", or "application" for hubs you can only join by applying (The Sandbox) | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
+| Coworkings in Berlin and Hamburg | Researched by hand from each operator's own pages: `scripts/data/coworkings-berlin.json`, `scripts/data/coworkings-hamburg.json` (with the pages checked in `sources`; `confidence: medium` where the operator's site blocks direct reads), imported with `scripts/import-coworkings.mjs`. Entries with `existing_slug` enrich and lock an OpenStreetMap pin of the same venue; the rest are added as coworking (source admin) in the city named by `city` | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
 | DB Lounges (Deutsche Bahn) | Locations, hours, access rules and amenities from [bahn.de/service/zug/db-lounge](https://www.bahn.de/service/zug/db-lounge): `scripts/data/db-lounges.json`, imported with `scripts/import-db-lounges.mjs`. Listed as coworking with access "members" (1st class Flexpreis, BahnCard 100 1st class or BahnBonus status); lounges already crawled from OSM are updated in place and their fields locked | Coordinates from OpenStreetMap (ODbL), Köln Hbf from OSM Nominatim; descriptions are our own words |
 | Active spaces, hotel lobbies | OpenStreetMap via QLever/Overpass (`discover-places`), then the venue's own website (`verify-places`); hand-checked lists in `scripts/data/discovery/` | Every claim is stored as a quote with its URL in `discovery_evidence` and shown on the place page ("Why it is on Cosurfing") |
 | Reviews, detail ratings, speed tests | Users | Speed tests use Cloudflare's public speed endpoints. `submit_speed_test` checks GPS distance, accuracy and network type on the server; only tests confirmed on site count toward a place's medians |
 
 **Pipeline.** `scripts/import-cities.mjs` writes the cities and queues one crawl job per city. pg_cron then runs:
 
-- `cosurfing-crawl-city` every minute: `crawl-city` claims the next jobs by priority and upserts places. Fields an admin edited are listed in `places.locked_fields` and never overwritten.
+- `cosurfing-crawl-city` every minute: `crawl-city` claims the next jobs by priority and upserts places. Cafés come in only when OpenStreetMap tags them with Wi‑Fi, except in cities with `cities.crawl_all_cafes` (Paris, Berlin, Hamburg), which import every named café. Fields an admin edited are listed in `places.locked_fields` and never overwritten.
 - `cosurfing-enrich-places` every 2 minutes: `enrich-places` reads the venue websites (honours robots.txt, SSRF-guarded, size and time limits, 90-day refresh).
 - `cosurfing-enqueue-due` daily: re-queues cities older than 30 days and prunes old jobs.
 
