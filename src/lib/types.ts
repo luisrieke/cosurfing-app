@@ -651,6 +651,29 @@ export interface PlaceSuggestion {
   status: 'pending' | 'approved' | 'rejected';
   place_id: string | null;
   created_at: string;
+  lat: number | null;
+  lng: number | null;
+  location_accuracy_m: number | null;
+  photos: { path: string }[];
+  research_status: 'pending' | 'running' | 'done' | 'no_match' | 'failed' | null;
+  research: SuggestionResearch | null;
+}
+
+/** What research-places found in OpenStreetMap / Nominatim for a suggestion. */
+export interface SuggestionResearch {
+  matched?: boolean;
+  osm_type?: string;
+  osm_id?: number;
+  osm_name?: string;
+  distance_m?: number | null;
+  lat?: number;
+  lng?: number;
+  address?: string;
+  address_source?: 'osm' | 'reverse';
+  website?: string | null;
+  opening_hours?: string | null;
+  phone?: string | null;
+  error?: string;
 }
 
 export type PlaceReportKind = 'other' | 'closed' | 'name' | 'address' | 'location' | 'hours' | 'contact';

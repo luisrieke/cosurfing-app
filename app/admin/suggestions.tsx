@@ -1,7 +1,8 @@
 import Head from 'expo-router/head';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { AdminList, AdminRow, AdminShell } from '@/components/admin/AdminShell';
 import { Badge, Button, CategoryBadge, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
@@ -9,8 +10,10 @@ import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDate, slugify } from '@/lib/format';
 import { adminApproveSuggestion, adminGetSuggestions, adminSetSuggestionStatus } from '@/lib/queries';
+import { signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
+import type { PlaceSuggestion } from '@/lib/types';
 
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
 
@@ -27,12 +30,15 @@ export default function AdminSuggestions() {
   const [error, setError] = useState<string | null>(null);
 
   const rows = (suggestions.data ?? []).filter((s) => filter === 'all' || s.status === filter);
+  const photoPaths = rows.filter((s) => s.status === 'pending').flatMap((s) => s.photos.map((p) => p.path));
+  const photoUrls = useQuery(`admin-suggestion-photos:${photoPaths.join(',')}`, () => signedPhotoUrls(photoPaths), photoPaths.length > 0);
 
   const startApprove = (s: (typeof rows)[number]) => {
     setOpenId(s.id);
     setSlug(slugify(s.name));
-    setLat(s.city ? String(s.city.lat) : '');
-    setLng(s.city ? String(s.city.lng) : '');
+    const point = suggestionPoint(s);
+    setLat(point ? String(point.lat) : s.city ? String(s.city.lat) : '');
+    setLng(point ? String(point.lng) : s.city ? String(s.city.lng) : '');
     setError(null);
   };
 
@@ -115,6 +121,7 @@ export default function AdminSuggestions() {
                   </View>
                 }
               />
+              <SuggestionFindings s={s} photoUrls={photoUrls.data} />
               {s.notes ? (
                 <View style={styles.notes}>
                   <Text variant="small" tone="muted">
@@ -142,7 +149,9 @@ export default function AdminSuggestions() {
                     </View>
                   </View>
                   <Text variant="caption" tone="muted">
-                    Coordinates default to the city centre. Adjust them in the place editor after approving.
+                    {suggestionPoint(s)
+                      ? 'Coordinates come from the suggester’s GPS or the OpenStreetMap match. Adjust them in the place editor after approving.'
+                      : 'Coordinates default to the city centre. Adjust them in the place editor after approving.'}
                   </Text>
                   <View style={styles.rowActions}>
                     <Button title={strings.admin.approve} size="sm" loading={busy === s.id} onPress={() => approve(s.id)} />
@@ -155,6 +164,66 @@ export default function AdminSuggestions() {
         </AdminList>
       )}
     </AdminShell>
+  );
+}
+
+/** Where the place is: the suggester's GPS fix, else the OpenStreetMap match found by research-places. */
+function suggestionPoint(s: PlaceSuggestion): { lat: number; lng: number } | null {
+  if (s.lat !== null && s.lng !== null) return { lat: s.lat, lng: s.lng };
+  if (s.research?.lat !== undefined && s.research.lng !== undefined) return { lat: s.research.lat, lng: s.research.lng };
+  return null;
+}
+
+function SuggestionFindings({ s, photoUrls }: { s: PlaceSuggestion; photoUrls: Map<string, string> | undefined }) {
+  const r = s.research;
+  const lines: string[] = [];
+  if (s.lat !== null && s.lng !== null) {
+    lines.push(`GPS ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${s.location_accuracy_m !== null ? ` (±${Math.round(s.location_accuracy_m)} m)` : ''}`);
+  }
+  if (s.research_status === 'pending' || s.research_status === 'running') lines.push('Research running…');
+  if (r?.matched) {
+    lines.push(`OSM match: ${r.osm_name} (${r.osm_type}/${r.osm_id}${r.distance_m != null ? `, ${r.distance_m} m away` : ''})`);
+  } else if (s.research_status === 'done' || s.research_status === 'no_match') {
+    lines.push('No OpenStreetMap match');
+  }
+  if (r?.address) lines.push(`Address: ${r.address}${r.address_source === 'reverse' ? ' (nearest address, unconfirmed)' : ''}`);
+  if (r?.website) lines.push(`Website: ${r.website}`);
+  if (r?.opening_hours) lines.push(`Hours: ${r.opening_hours}`);
+  if (r?.phone) lines.push(`Phone: ${r.phone}`);
+  if (s.research_status === 'failed' && r?.error) lines.push(`Research failed: ${r.error}`);
+  const point = suggestionPoint(s);
+  const photos = s.status === 'pending' ? s.photos : [];
+  if (lines.length === 0 && photos.length === 0) return null;
+  return (
+    <View style={styles.notes}>
+      {lines.map((line) => (
+        <Text key={line} variant="caption" tone="muted">
+          {line}
+        </Text>
+      ))}
+      {point ? (
+        <Button
+          title="Open map"
+          icon="map"
+          size="sm"
+          variant="ghost"
+          onPress={() => Linking.openURL(`https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=19/${point.lat}/${point.lng}`)}
+          style={styles.selfStart}
+        />
+      ) : null}
+      {photos.length > 0 ? (
+        <View style={styles.thumbs}>
+          {photos.map((p) => {
+            const url = photoUrls?.get(p.path);
+            return (
+              <View key={p.path} style={styles.thumb}>
+                {url ? <Image source={{ uri: url }} style={styles.thumbImage} contentFit="cover" /> : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -191,5 +260,25 @@ const styles = StyleSheet.create({
   },
   col: {
     flex: 1,
+  },
+  selfStart: {
+    alignSelf: 'flex-start',
+  },
+  thumbs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  thumb: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    backgroundColor: colors.bgMuted,
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
   },
 });
