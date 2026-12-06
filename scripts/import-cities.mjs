@@ -8,7 +8,10 @@
  *   node scripts/import-cities.mjs --dry-run                      # only write scripts/data/cities.generated.json
  *   node scripts/import-cities.mjs --min-population 300000        # different threshold
  *   node scripts/import-cities.mjs --country DE --min-population 20000 --dedupe-km 6   # one country, small towns
+ *   node scripts/import-cities.mjs --country CH --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes   # every village
  *   node scripts/import-cities.mjs --hotspots-only                # only the curated hotspots
+ *
+ * Below 15,000 inhabitants the import reads GeoNames cities1000, below 1,000 cities500.
  *
  * Hotspots are only merged into a GeoNames city with the same name or within HOTSPOT_MERGE_KM, so small
  * nomad towns next to big cities (Canggu next to Denpasar) stay separate. An optional `radius_km` in the
@@ -42,6 +45,10 @@ const COUNTRY = countryArg >= 0 ? args[countryArg + 1].toUpperCase() : null;
 const dedupeArg = args.indexOf('--dedupe-km');
 const DEDUPE_KM = dedupeArg >= 0 ? Number(args[dedupeArg + 1]) : 12;
 const HOTSPOTS_ONLY = args.includes('--hotspots-only');
+// Villages next to a bigger town stay separate cities (only --dedupe-km applies, not the crawl radius).
+const KEEP_SUBURBS = args.includes('--keep-suburbs');
+// Places sharing a name in one country become "Buchs SG", "Buchs AG", ... instead of keeping only the biggest.
+const KEEP_NAMESAKES = args.includes('--keep-namesakes');
 const HOTSPOT_MERGE_KM = 3;
 // A GeoNames city with the hotspot's name counts as the same place only within this distance.
 const SAME_NAME_KM = 25;
@@ -123,9 +130,30 @@ const EXCLUDED_GEONAMES_IDS = new Set([
   7284896, // Marseille 15 (an arrondissement of Marseille)
   2978771, // Saint-Leu, FR: La Réunion's population on a point in Burgundy
 ]);
+// GeoNames uses English or other-language names for a few places; these are the local ones.
+const NAME_OVERRIDES = new Map([
+  [2660646, 'Genève'],
+  [2658576, 'Sion'],
+]);
+
+function localName(geonamesId, name, countryCode) {
+  const override = NAME_OVERRIDES.get(geonamesId);
+  if (override) return override;
+  // Swiss places are written "St. Gallen", GeoNames spells them "Sankt Gallen".
+  if (countryCode === 'CH') return name.replace(/^Sankt /, 'St. ');
+  return name;
+}
+
+/** The smallest GeoNames extract that still has every place down to the threshold. */
+function geoNamesExtract(minPopulation) {
+  if (minPopulation < 1000) return 'cities500';
+  if (minPopulation < 15000) return 'cities1000';
+  return 'cities15000';
+}
 
 async function loadGeoNames(minPopulation) {
-  const zip = await download('https://download.geonames.org/export/dump/cities15000.zip', 'cities15000.zip');
+  const extract = geoNamesExtract(minPopulation);
+  const zip = await download(`https://download.geonames.org/export/dump/${extract}.zip`, `${extract}.zip`);
   const countryFile = await download('https://download.geonames.org/export/dump/countryInfo.txt', 'countryInfo.txt');
   const admin1File = await download('https://download.geonames.org/export/dump/admin1CodesASCII.txt', 'admin1.txt');
 
@@ -142,7 +170,7 @@ async function loadGeoNames(minPopulation) {
     admin1.set(c[0], c[1]);
   }
 
-  const text = execFileSync('unzip', ['-p', zip, 'cities15000.txt'], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
+  const text = execFileSync('unzip', ['-p', zip, `${extract}.txt`], { maxBuffer: 256 * 1024 * 1024 }).toString('utf8');
   const rows = [];
   for (const line of text.split('\n')) {
     if (!line) continue;
@@ -155,7 +183,8 @@ async function loadGeoNames(minPopulation) {
     if (!country) continue;
     rows.push({
       geonames_id: Number(c[0]),
-      name: c[1],
+      name: localName(Number(c[0]), c[1], c[8]),
+      admin1_code: c[10],
       country_code: c[8],
       country_name: country.name,
       continent: country.continent,
@@ -254,12 +283,31 @@ async function main() {
   const kept = [];
   if (!HOTSPOTS_ONLY) {
     const nameKeys = new Set();
+    const minDistanceKm = (k) => (KEEP_SUBURBS ? DEDUPE_KM : Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population)));
     for (const row of rows) {
       const key = `${row.name.toLowerCase()}|${row.country_code}`;
-      if (nameKeys.has(key)) continue;
-      if (kept.some((k) => distanceKm(k, row) < Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population)))) continue;
+      if (nameKeys.has(key) && !KEEP_NAMESAKES) continue;
+      if (kept.some((k) => distanceKm(k, row) < minDistanceKm(k))) continue;
       kept.push(row);
       nameKeys.add(key);
+    }
+    if (KEEP_NAMESAKES) {
+      const counts = new Map();
+      for (const k of kept) {
+        const key = `${k.name.toLowerCase()}|${k.country_code}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      for (const k of kept) {
+        if (counts.get(`${k.name.toLowerCase()}|${k.country_code}`) < 2) continue;
+        k.name = /^[A-Z]{2,3}$/.test(k.admin1_code) ? `${k.name} ${k.admin1_code}` : `${k.name} (${k.region})`;
+      }
+      // Two namesakes in one region would still collide; rows are sorted by population, so the bigger one stays.
+      const seen = new Set();
+      for (let i = 0; i < kept.length; i += 1) {
+        const key = `${kept[i].name.toLowerCase()}|${kept[i].country_code}`;
+        if (seen.has(key)) kept.splice(i--, 1);
+        else seen.add(key);
+      }
     }
     console.log(`GeoNames: ${rows.length} places >= ${MIN_POPULATION}, ${kept.length} after removing duplicates and suburbs`);
   }
@@ -365,7 +413,7 @@ async function main() {
   for (const [c, cover] of covers) Object.assign(c, coverFields(cover));
   console.log(`Covers: ${covers.size}/${kept.length} (${replacements.size} collages replaced)`);
 
-  const out = kept.map(({ wiki: _wiki, radius_km: _radius, ...c }) => c);
+  const out = kept.map(({ wiki: _wiki, radius_km: _radius, admin1_code: _admin1, ...c }) => c);
   const suffix = `${HOTSPOTS_ONLY ? '.hotspots' : ''}${COUNTRY ? `.${COUNTRY.toLowerCase()}` : ''}`;
   const outFile = path.join(root, `scripts/data/cities${suffix}.generated.json`);
   writeFileSync(outFile, JSON.stringify(out, null, 1));
