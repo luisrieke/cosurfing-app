@@ -15,8 +15,9 @@ import { colors, spacing } from '@/lib/theme';
 
 export default function SignInScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ redirect?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ redirect?: string; mode?: string; reason?: string }>();
   const redirect = params.redirect;
+  const reason = params.reason === 'call' ? strings.auth.reasons.call : null;
   const [mode, setMode] = useState<'signup' | 'login'>(params.mode === 'login' ? 'login' : 'signup');
   const { user, ready } = useAuth();
   const [email, setEmail] = useState('');
@@ -94,6 +95,19 @@ export default function SignInScreen() {
         <title>{`${mode === 'login' ? strings.nav.logIn : strings.nav.signUp} · Cosurfing`}</title>
       </Head>
       <TopBar title={mode === 'login' ? strings.nav.logIn : strings.nav.signUp} />
+      {reason && step === 'email' ? (
+        <View style={styles.reason}>
+          <View style={styles.reasonIcon}>
+            <Icon name="phone" size={18} color={colors.onAccent} />
+          </View>
+          <View style={styles.reasonText}>
+            <Text variant="bodyStrong">{reason.title}</Text>
+            <Text variant="small" tone="muted">
+              {reason.body}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <View style={styles.intro}>
         <Text variant="title">{mode === 'login' ? strings.auth.titleLogin : strings.auth.title}</Text>
         <Text tone="muted">{strings.auth.intro}</Text>
@@ -187,6 +201,28 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   intro: {
     gap: spacing.sm,
+  },
+  reason: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  reasonIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+  },
+  reasonText: {
+    flex: 1,
+    gap: 2,
   },
   form: {
     gap: spacing.lg,

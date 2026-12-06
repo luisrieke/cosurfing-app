@@ -49,7 +49,7 @@ import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
-import { formatDate, formatRating, hostFromUrl, liveWebsite } from '@/lib/format';
+import { formatDate, formatRating, hostFromUrl, liveWebsite, telUrl } from '@/lib/format';
 import {
   canShowInterstitial,
   dismissInterstitial,
@@ -66,6 +66,7 @@ import {
   deleteSpeedTest,
   getCityRanking,
   getPlaceBySlug,
+  getPlaceContacts,
   getPlaceEvidence,
   getPlaceFacts,
   getPlaceMenus,
@@ -73,6 +74,7 @@ import {
   getPlacePhotos,
   getPlaceRank,
   getPlaceRatingStats,
+  placeHasPhone,
   getPlaceReviews,
   getPlaceSpeedTests,
   getPlaceWifiNotes,
@@ -157,6 +159,8 @@ export default function PlaceScreen() {
   const statsQuery = useQuery(`stats:${place?.id}:${gateKey}`, () => getPlaceRatingStats(place!.id), enabled && Boolean(user));
   const testsQuery = useQuery(`tests:${place?.id}:${gateKey}`, () => getPlaceSpeedTests(place!.id), enabled && Boolean(user));
   const quotaQuery = useQuery(`unlock-quota:${gateKey}`, getReviewUnlockQuota, Boolean(user));
+  const contactsQuery = useQuery(`contacts:${place?.id}:${user?.id ?? ''}`, () => getPlaceContacts(place!.id), enabled && Boolean(user));
+  const hasPhoneQuery = useQuery(`has-phone:${place?.id}`, () => placeHasPhone(place!.id), enabled && ready && !user);
   const placeId = place?.id;
   const rankQuery = useQuery(`rank:${place?.id}:${place?.work_score}`, () => getPlaceRank(place!.id), enabled);
   const coliving = place?.category === 'coliving';
@@ -247,6 +251,13 @@ export default function PlaceScreen() {
       return;
     }
     await Share.share({ message: `${place.name} · ${pageUrl}`, url: pageUrl, title: place.name });
+  };
+
+  const phone = user ? (contactsQuery.data?.phone ?? null) : null;
+  const callLocked = !user && hasPhoneQuery.data === true;
+  const call = () => {
+    if (phone) void Linking.openURL(telUrl(phone));
+    else router.push(signUpHref(`/place/${slug}`, 'signup', 'call'));
   };
 
   const requireUser = (next: string) => {
@@ -461,6 +472,16 @@ export default function PlaceScreen() {
           size="sm"
           onPress={() => openDirections(place, place.name)}
         />
+        {phone || callLocked ? (
+          <Button
+            title={strings.common.call}
+            icon={phone ? 'phone' : 'lock'}
+            variant="secondary"
+            size="sm"
+            onPress={call}
+            accessibilityLabel={phone ? `${strings.common.call}: ${phone}` : undefined}
+          />
+        ) : null}
         {website ? (
           <Button
             title={hostFromUrl(website)}
