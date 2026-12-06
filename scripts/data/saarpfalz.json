@@ -1,0 +1,1932 @@
+{
+ "towns": [
+  {
+   "name": "Bexbach",
+   "slug": "bexbach",
+   "geonames_id": 6550581,
+   "lat": 49.349444,
+   "lng": 7.259444,
+   "population": 17730,
+   "cover_url": "https://upload.wikimedia.org/wikipedia/commons/4/47/Bexbachaussicht.jpg",
+   "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/4/47/Bexbachaussicht.jpg",
+   "cover_attribution": "Photo: Xocolatl, Public domain, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Bexbachaussicht.jpg"
+  },
+  {
+   "name": "Kirkel",
+   "slug": "kirkel",
+   "geonames_id": 2890321,
+   "lat": 49.283333,
+   "lng": 7.233333,
+   "population": 10104,
+   "cover_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Burgruine_von_Kirkel.jpg",
+   "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Burgruine_von_Kirkel.jpg",
+   "cover_attribution": "Photo: Christian Bohr at de.wikipedia, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Burgruine_von_Kirkel.jpg"
+  },
+  {
+   "name": "Mandelbachtal",
+   "slug": "mandelbachtal",
+   "geonames_id": 3207558,
+   "lat": 49.197061,
+   "lng": 7.142742,
+   "population": 10719,
+   "cover_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Ormesheim_Rathaus.JPG/1280px-Ormesheim_Rathaus.JPG",
+   "cover_thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Ormesheim_Rathaus.JPG/500px-Ormesheim_Rathaus.JPG",
+   "cover_attribution": "Photo: Fotoman2012, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Ormesheim_Rathaus.JPG"
+  },
+  {
+   "name": "Gersheim",
+   "slug": "gersheim",
+   "geonames_id": 6547532,
+   "lat": 49.146667,
+   "lng": 7.21,
+   "population": 6191,
+   "cover_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Gersheim_Pfarrkirche_St._Alban_03.JPG/1280px-Gersheim_Pfarrkirche_St._Alban_03.JPG",
+   "cover_thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Gersheim_Pfarrkirche_St._Alban_03.JPG/500px-Gersheim_Pfarrkirche_St._Alban_03.JPG",
+   "cover_attribution": "Photo: atreyu, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Gersheim_Pfarrkirche_St._Alban_03.JPG"
+  }
+ ],
+ "crawl": [
+  {
+   "slug": "homburg",
+   "radius_km": 7.5,
+   "covers": "Innenstadt, Erbach, Beeden, Bruchhof, Sanddorf, Jägersburg, Kirrberg, Schwarzenacker, Uniklinikum"
+  },
+  {
+   "slug": "bexbach",
+   "radius_km": 5.5,
+   "covers": "Bexbach, Frankenholz, Höchen, Oberbexbach, Kleinottweiler, Niederbexbach"
+  },
+  {
+   "slug": "kirkel",
+   "radius_km": 4.5,
+   "covers": "Kirkel-Neuhäusel, Limbach, Altstadt"
+  },
+  {
+   "slug": "blieskastel",
+   "radius_km": 8,
+   "covers": "Kernstadt, Lautzkirchen, Niederwürzbach, Webenheim, Mimbach, Breitfurt, Blickweiler, Alschbach, Biesingen"
+  },
+  {
+   "slug": "mandelbachtal",
+   "radius_km": 5.5,
+   "covers": "Ormesheim, Ommersheim, Heckendalheim, Bebelsheim, Wittersheim, Erfweiler-Ehlingen"
+  },
+  {
+   "slug": "gersheim",
+   "radius_km": 6.5,
+   "covers": "Gersheim, Reinheim, Walsheim, Medelsheim, Herbitzheim, Rubenheim, Bliesdalheim"
+  },
+  {
+   "slug": "sankt-ingbert",
+   "radius_km": 6,
+   "covers": "Innenstadt, Rohrbach, Hassel, Oberwürzbach, Rentrisch, Alte Schmelz"
+  }
+ ],
+ "osm_links": [
+  {
+   "slug": "wasgau-backerei-kirkel-neuhaeusel",
+   "osm_type": "node",
+   "osm_id": 4999255123,
+   "note": "OSM amenity=cafe 'WASGAU' in the Frischemarkt, Goethestraße 66c"
+  }
+ ],
+ "places": [
+  {
+   "slug": "spaceworking-homburg",
+   "name": "Spaceworking Homburg",
+   "category": "coworking",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Eisenbahnstraße 3, 66424 Homburg",
+   "lat": 49.3218687,
+   "lng": 7.3412975,
+   "website": "https://www.spaceworking.de",
+   "phone": "+49 6841 1877324",
+   "opening_hours": "Mo-Fr 08:30-19:00",
+   "wifi": "yes",
+   "access": "open",
+   "day_pass_eur": 19,
+   "description": "Coworking space near Homburg Hauptbahnhof with bookable day desks (from EUR 19 per day plus VAT), monthly desks (EUR 219 plus VAT) and private offices. Reception is staffed Mon-Fri 08:30-19:00; members get 24/7 access. Amenities listed include high-speed WLAN, kitchen, hot drinks, meeting rooms and printer.",
+   "sources": [
+    "https://workin.space/de/deutschland/homburg/spaceworking-homburg",
+    "https://www.spaceworking.de/preise",
+    "https://www.11880.com (Spaceworking Homburg entry, updated June 2026)",
+    "https://www.cylex.de (Spaceworking Homburg entry, updated 29.10.2026)"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "coworking-space-saarpfalz-park-bexbach",
+   "name": "Coworking Space Saarpfalz-Park Bexbach",
+   "category": "coworking",
+   "district": "Oberbexbach",
+   "town": "Bexbach",
+   "address": "Saarpfalz-Park 1, 66450 Bexbach",
+   "lat": 49.3571218,
+   "lng": 7.2713746,
+   "website": "https://www.saarpfalz-park.de",
+   "phone": "+49 6826 52080",
+   "wifi": "yes",
+   "access": "open",
+   "description": "Coworking space on the 4th floor of the Gründer- und Mittelstandszentrum in Saarpfalz-Park, run by Saarpfalz-Park Bexbach GmbH (WFG Saarpfalz). Offers flexible desks and furnished offices with 100 Mbit/s internet, free WLAN and coffee, kitchen and parking; every 2nd Wednesday of the month is a free coworking day and one test day is free. Day-pass price is not published; published hours differ between sources.",
+   "sources": [
+    "https://wfg-saarpfalz.de/?p=4369",
+    "https://www.saarpfalz-park.de",
+    "https://de.linkedin.com/posts/wirtschaftsf-rderungsgesellschaft-saarpfalz-mbh_coworkingspace-coworking-homburg-activity-7533433695790100480-pUde",
+    "https://www.coworkingcafe.com/coworking-property/de/sl/bexbach/saarpfalz-park-1/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "katholische-offentliche-bucherei-st-pirmin-sankt-ingbert",
+   "name": "Katholische Öffentliche Bücherei St. Pirmin",
+   "category": "library",
+   "district": "Innenstadt (Roter Flur)",
+   "town": "Sankt Ingbert",
+   "address": "Robert-Koch-Straße 2, 66386 Sankt Ingbert",
+   "lat": 49.2884396,
+   "lng": 7.1193649,
+   "website": "https://www.heiliger-ingobertus.de/",
+   "phone": "+49 6894 386165",
+   "opening_hours": "Tu,Th 09:15-10:00; We 09:15-10:00,16:00-18:30",
+   "description": "Volunteer-run Catholic public library in the St. Pirmin building at Roter Flur. On Wednesday afternoons it runs a 'Buch-Café' with coffee and cake and armchairs for reading; morning opening hours are very short.",
+   "sources": [
+    "https://www.saarland.de/mbk/DE/portale/bibliothekenportal/bibliotheken/bibliothekenfinden/bib_kirchlich",
+    "https://www.saarnews.com/landkreise/saar-pfalz-kreis/st-ingbert/katholische-oeffentliche-buecherei/",
+    "https://geoportal.saarland.de/spatial-objects/257/collections/Staatliche_Dienste:Bibliotheken_SL/items?f=html&limit=10&offset=70"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "katholische-offentliche-bucherei-st-johannes-rohrbach-sankt-ingbert",
+   "name": "Katholische Öffentliche Bücherei St. Johannes Rohrbach",
+   "category": "library",
+   "district": "Rohrbach",
+   "town": "Sankt Ingbert",
+   "address": "Jugendheimstraße 20, 66386 Sankt Ingbert",
+   "lat": 49.2842141,
+   "lng": 7.1655346,
+   "website": "https://www.pfarrei-igb-hl-martin.de/angebote/buecherei/rohrbach-katholische-oeffentliche-buecherei/",
+   "phone": "+49 6894 52633",
+   "opening_hours": "Mo 16:00-17:30",
+   "description": "Parish library of St. Johannes in the Rohrbach youth centre (Jugendheim), run by volunteers; it celebrated its 100th anniversary in 2024. Open only one afternoon a week.",
+   "sources": [
+    "https://www.pfarrei-igb-hl-martin.de/angebote/buecherei/rohrbach-katholische-oeffentliche-buecherei/",
+    "https://www.bibliothek.info (entry, data as of 11.10.2026)"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "eisler-s-cafe-bar-restaurant-sankt-ingbert",
+   "name": "Eisler's Café • Bar • Restaurant",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 65, 66386 Sankt Ingbert",
+   "lat": 49.2792919,
+   "lng": 7.1172418,
+   "website": "https://eisler-igb.de",
+   "phone": "+49 6894 4763",
+   "opening_hours": "Mo-Su 09:00+",
+   "description": "Café, bar and restaurant in the pedestrian zone, open daily from 09:00 with breakfast until 11:30, a weekday lunch menu and hot food until 21:30. Busier restaurant/bar character in the evening.",
+   "sources": [
+    "https://eisler-igb.de/",
+    "https://eisler-igb.de/kontakt/",
+    "https://eisler-igb.de/wp-content/uploads/2026/03/de-eisler-karte-26-fruehstueck.pdf"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "eiscafe-europa-sankt-ingbert",
+   "name": "Eiscafé Europa",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 64, 66386 Sankt Ingbert",
+   "lat": 49.2783965,
+   "lng": 7.1165715,
+   "phone": "+49 6894 4818",
+   "opening_hours": "Mo 09:00-18:30; Tu off; We 08:30-18:30; Th,Fr 09:00-18:30; Sa 08:30-17:00; Su 13:30-18:30",
+   "outdoor_seating": "yes",
+   "description": "Ice-cream café in the pedestrian zone with seating inside a long, narrow interior as well as outdoor tables. Also serves coffee and waffles and is open in winter.",
+   "osm_type": "node",
+   "osm_id": 11869083735,
+   "sources": [
+    "https://goodmorningfoodies.de/st-ingbert/eiscafe-europa/",
+    "https://localitybiz.de/27086679/eiscaf%C3%A9-europa-sankt-ingbert",
+    "https://placejuice.com/eiscaf-europa-irmna1g",
+    "https://www.openstreetmap.org/node/11869083735"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "eiscafe-fantasy-sankt-ingbert",
+   "name": "Eiscafé Fantasy",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 80, 66386 Sankt Ingbert",
+   "lat": 49.2787711,
+   "lng": 7.1172249,
+   "phone": "+49 6894 169264",
+   "opening_hours": "Mo-Sa 09:30-19:00; Su 12:30-19:00",
+   "outdoor_seating": "yes",
+   "description": "Small self-service ice-cream café in the pedestrian zone that also serves coffee. Only a few indoor seats, more seating outside; entrance is not wheelchair accessible.",
+   "osm_type": "node",
+   "osm_id": 8868977182,
+   "sources": [
+    "https://de.restaurantguru.com/Eis-Cafe-Fantasy-Sankt-Ingbert",
+    "https://goodmorningfoodies.de/st-ingbert/eiscafe-fantasy/",
+    "https://www.ilovecoffee.de/cafes/st-ingbert/eiscafe-fantasy-st-ingbert/",
+    "https://www.openstreetmap.org/node/8868977182"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-ziegler-sankt-ingbert",
+   "name": "Bäckerei Ziegler",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 46, 66386 Sankt Ingbert",
+   "lat": 49.2777747,
+   "lng": 7.1152775,
+   "website": "https://www.baecker-ziegler.de",
+   "phone": "+49 6894 2623",
+   "opening_hours": "Mo-Fr 06:30-17:30; Sa 06:30-12:00; Su 07:00-11:00",
+   "outdoor_seating": "yes",
+   "description": "Bakery branch with café in the pedestrian zone offering coffee, cake, snacks and breakfast, with indoor seating.",
+   "osm_type": "node",
+   "osm_id": 8399205220,
+   "sources": [
+    "https://www.golocal.de/sankt-ingbert/baeckereien/baeckerei-ziegler-konditorei-st-ingbert-2dUAV/",
+    "https://www.baecker-ziegler.de/home/filialen-produktion/",
+    "https://exa.ai/library/place/ty3pc8pyh47",
+    "https://www.openstreetmap.org/node/8399205220"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-bost-sankt-ingbert",
+   "name": "Bäckerei Bost",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Rickertstraße 4, 66386 Sankt Ingbert",
+   "lat": 49.2785622,
+   "lng": 7.1150707,
+   "website": "https://www.baeckerei-bost.de",
+   "phone": "+49 6894 9900600",
+   "opening_hours": "Mo-Fr 06:30-18:00; Sa 06:30-13:00",
+   "outdoor_seating": "yes",
+   "description": "Small bakery with a self-service café area (Kaffee-Treff) serving breakfast, filled rolls and cake. Space can be tight at busy times; a toilet is available.",
+   "osm_type": "node",
+   "osm_id": 8399321806,
+   "sources": [
+    "https://www.baeckerei-bost.de/filialen",
+    "https://www.saarbruecker-zeitung.de/saarland/saar-pfalz-kreis/sanktingbert/st-ingbert-baeckerei-bost-in-der-rickertstrasse-ist-ein-treffpunkt-fuer-senioren_aid-84174477",
+    "https://goodmorningfoodies.de/st-ingbert/baeckerei-bost-filiale-st-ingbert/",
+    "https://www.openstreetmap.org/node/8399321806"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "brot-sinne-sankt-ingbert",
+   "name": "Brot & Sinne",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Ludwigstraße 6, 66386 Sankt Ingbert",
+   "lat": 49.2801696,
+   "lng": 7.1173326,
+   "website": "https://www.brotundsinne.de",
+   "phone": "+49 6894 9398051",
+   "opening_hours": "Mo-Fr 08:00-13:15,13:45-15:00; Sa 08:00-14:00",
+   "description": "Artisan bakery listed with a café and breakfast offer. Opening hours are limited to weekday daytime and Saturday morning.",
+   "osm_type": "node",
+   "osm_id": 8868977216,
+   "sources": [
+    "https://www.brotinstitut.de/baeckerfinder/baecker/9076-brot-sinne",
+    "https://goodmorningfoodies.de/st-ingbert/brot-und-sinne-st-ingbert/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "brezel-fuchs-sankt-ingbert",
+   "name": "Brezel Fuchs",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 43, 66386 Sankt Ingbert",
+   "lat": 49.2784061,
+   "lng": 7.1157583,
+   "website": "https://www.brezel-fuchs.de",
+   "phone": "+49 6894 383864",
+   "opening_hours": "Mo-Fr 08:00-18:00; Sa 08:00-13:30",
+   "outdoor_seating": "yes",
+   "description": "Pretzel bakery with a small café at the Olk-Passage in the pedestrian zone, selling pretzels, filled rolls, sweet pastries and pizza to eat in or take away.",
+   "osm_type": "node",
+   "osm_id": 11819639243,
+   "sources": [
+    "https://brezel-fuchs.de/",
+    "https://www.brezel-fuchs.de/index.php/kontakt",
+    "https://www.dasoertliche.de/Themen/Brezel-Fuchs-St-Ingbert-Kaiserstr",
+    "https://www.openstreetmap.org/node/11819639243",
+    "http://www.brezel-fuchs.de/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "olk-s-vollkornbackhaus-sankt-ingbert",
+   "name": "Olk's Vollkornbackhaus",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Kaiserstraße 43, 66386 Sankt Ingbert",
+   "lat": 49.2784061,
+   "lng": 7.1157583,
+   "website": "https://www.vollkornbackhaus.de",
+   "phone": "+49 6894 36204",
+   "opening_hours": "Mo-We 08:00-18:00; Th 08:00-15:00; Fr 08:00-18:00; Sa 07:30-13:00",
+   "outdoor_seating": "no",
+   "description": "Organic (Bioland) wholegrain bakery shop in the pedestrian zone with a small seating corner. Coffee and baked goods; fine for a short session.",
+   "osm_type": "node",
+   "osm_id": 12216912104,
+   "sources": [
+    "https://goodmorningfoodies.de/st-ingbert/olk-s-vollkornbackhaus/",
+    "https://restaurantguru.com/Baeckerei-Olk-Sankt-Ingbert-2",
+    "https://www.vollkornbackhaus.de/filialen/",
+    "https://www.brotinstitut.de/baeckerfinder/baecker/12829-olks-vollkornbackhaus",
+    "https://www.openstreetmap.org/node/12216912104"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "barbarossa-backerei-sankt-ingbert",
+   "name": "Barbarossa Bäckerei",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Sankt Ingbert",
+   "address": "Rickertstraße 17, 66386 Sankt Ingbert",
+   "lat": 49.2789946,
+   "lng": 7.1138527,
+   "website": "https://www.barbarossa-baeckerei.de",
+   "phone": "+49 6894 384848",
+   "opening_hours": "Mo-Fr 07:00-18:00; Sa 07:00-13:00; Su 07:30-12:00",
+   "outdoor_seating": "no",
+   "description": "Chain bakery branch with an enclosed seating room (Gaststube), table service and breakfast. Sunday hours differ between sources.",
+   "osm_type": "node",
+   "osm_id": 667930956,
+   "sources": [
+    "https://www.golocal.de/sankt-ingbert/baeckereien/barbarossa-baeckerei-9POIB/",
+    "https://barbarossa-baeckerei-st-ingbert.de-backerei.com/",
+    "https://goodmorningfoodies.de/st-ingbert/barbarossa-baeckerei-gmbh-und-co-kg-rickertstrasse/",
+    "https://www.openstreetmap.org/node/667930956"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-gillen-rohrbach-sankt-ingbert",
+   "name": "Bäckerei Gillen Rohrbach",
+   "category": "cafe",
+   "district": "Rohrbach (Geistkircherhof)",
+   "town": "Sankt Ingbert",
+   "address": "Geistkircher Straße 12, 66386 Sankt Ingbert",
+   "lat": 49.2784223,
+   "lng": 7.1818099,
+   "website": "https://baeckerei-gillen.de",
+   "phone": "+49 6894 8925317",
+   "opening_hours": "Mo-Sa 06:00-18:00; Su 07:30-17:00",
+   "description": "Bakery branch with café on Geistkircher Straße in Rohrbach, near the Festo site, with indoor seating, coffee, cake and breakfast. Open seven days a week.",
+   "osm_type": "node",
+   "osm_id": 8390865535,
+   "sources": [
+    "https://baeckerei-gillen.de/fachgeschaefte",
+    "https://www.golocal.de/sankt-ingbert/baeckereien/baeckerei-gillen-st-ingbert-rohrbach-7BWj/",
+    "https://beergarden24.com/de/cafes/saarland/sankt-ingbert/backerei-gillen-gmbh-geistkircher-str-12"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "zollner-the-art-of-bakery-bexbach",
+   "name": "Zöllner The Art of Bakery (Cafehaus Bexbach)",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Kleinottweilerstraße 73, 66450 Bexbach",
+   "lat": 49.3478056,
+   "lng": 7.2712244,
+   "website": "https://www.baeckerei-zoellner.de/cafehausbexbach",
+   "phone": "+49 6826 9305930",
+   "opening_hours": "Mo-Sa 05:00-18:15; Su,PH 07:00-18:00; Dec 25,Dec 26,Jan 01 off",
+   "outdoor_seating": "yes",
+   "description": "Café branch of the Kirkel bakery Zöllner with a separate seating area next to the bakery counter; breakfast is served until noon, plus coffee, cakes and filled rolls. Long opening hours from early morning, also on Sundays; the bakery asks for reservations on Saturdays, Sundays and holidays.",
+   "osm_type": "node",
+   "osm_id": 2587818732,
+   "sources": [
+    "https://www.baeckerei-zoellner.de/cafehausbexbach",
+    "https://saargastronomie.de/bexbach/baeckerei-konditorei/zoellner-the-art-of-bakery",
+    "https://www.tripadvisor.com/Restaurant_Review-g667788-d12406734-Reviews-Zollner_The_Art_of_Bakery-Bexbach_Saarland.html",
+    "https://www.gelbeseiten.de/gsbiz/fbb8c110-957c-46b9-b67c-35ad6a318ddb",
+    "https://www.openstreetmap.org/node/2587818732"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-zollner-bexbach",
+   "name": "Bäckerei Zöllner",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Hochstraße 38, 66450 Bexbach",
+   "lat": 49.3528559,
+   "lng": 7.2663605,
+   "website": "https://www.baeckerei-zoellner.de/",
+   "phone": "+49 6826 5240555",
+   "opening_hours": "Mo-Sa 05:00-18:15; Su 07:00-11:30",
+   "description": "Zöllner bakery branch on Hochstraße with a small café counter and a seating corner; espresso drinks, tea, hot chocolate, cakes and filled rolls. Fine for a coffee and a short laptop session, less so for long stays.",
+   "osm_type": "node",
+   "osm_id": 6174861241,
+   "sources": [
+    "https://www.baeckerei-zoellner.de/",
+    "https://saargastronomie.de/bexbach/baeckerei-konditorei/baeckerei-zoellner",
+    "https://exa.ai/library/places?ids=fh60yjjv1kc%2C6qbbszysh0x%2C8zw0hg4brpc%2Ch4764vsywz1%2Cxbl5wm8thkp%2Cr668lc1ghn8%2Czpygcqhm8yn%2Cb1kcg5tg55d%2C4f9xb1gb543%2Cb7sbyppkxdk"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-lenert-in-bexbach-im-rewe-markt",
+   "name": "Bäckerei Lenert in Bexbach im Rewe-Markt",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Hochstraße 8, 66450 Bexbach",
+   "lat": 49.3493652,
+   "lng": 7.2672204,
+   "website": "https://baeckerei-lenert.de/filiale/bexbach-rewe-markt/",
+   "phone": "+49 6826 8229341",
+   "opening_hours": "Mo-Sa 07:00-20:00; Su 08:00-11:00",
+   "description": "Lenert bakery branch in the entrance area of the REWE supermarket, open until 20:00. Seating area with a quieter side room, toilets and two tables outside; coffee, cakes, filled rolls and small hot dishes.",
+   "osm_type": "node",
+   "osm_id": 2030998648,
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/bexbach-rewe-markt/",
+    "https://www.baeckerei-lenert.de/filialen"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "aromabackerei-konditorei-stefan-anstadt-bexbach",
+   "name": "Aromabäckerei Konditorei Stefan Anstadt Bexbach",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Rathausstraße 32, 66450 Bexbach",
+   "lat": 49.3486055,
+   "lng": 7.2568275,
+   "website": "https://aromabaecker.de/",
+   "phone": "+49 6826 9357770",
+   "opening_hours": "Mo-Fr 05:30-18:00; Sa 06:00-13:00; Su 07:30-17:00",
+   "description": "Town-centre branch of the Anstadt craft bakery where baked goods and coffee can be eaten on site (eating in costs a small surcharge). Open on Sunday afternoons too.",
+   "sources": [
+    "https://saargastronomie.de/bexbach/baeckerei-konditorei/aromabaeckerei-konditorei-stefan-anstadt-bexbach",
+    "https://exa.ai/library/place/8zw0hg4brpc",
+    "https://goodmorningfoodies.de/bexbach/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "aromabackerei-konditorei-stefan-anstadt-oberbexbach",
+   "name": "Aromabäckerei Konditorei Stefan Anstadt Oberbexbach",
+   "category": "cafe",
+   "district": "Oberbexbach",
+   "town": "Bexbach",
+   "address": "Reinhard-Schiestel-Straße 1, 66450 Bexbach",
+   "lat": 49.3642233,
+   "lng": 7.2593281,
+   "website": "https://aromabaecker.de/",
+   "phone": "+49 6826 9619690",
+   "opening_hours": "Mo-Sa 06:00-13:00; Su 07:30-11:00",
+   "description": "Anstadt bakery branch in Oberbexbach that the company itself runs as a café (open since 2022), with indoor seats; coffee, cakes and baked goods. Mornings only.",
+   "osm_type": "node",
+   "osm_id": 4931464161,
+   "sources": [
+    "https://aromabaecker.de/",
+    "https://saargastronomie.de/bexbach/baeckerei-konditorei/aromabaeckerei-konditorei-stefan-anstadt-oberbexbach",
+    "https://www.golocal.de/bexbach/baeckereien/baeckerei-stefan-anstadt-bexbach-cafe-9vMsZ/",
+    "https://www.gelbeseiten.de/gsbiz/74f3012e-91e9-464a-a90a-9f589405431e"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "le-cadeau-deko-und-cafe-bexbach",
+   "name": "Le Cadeau - Deko und Café",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Rathausstraße 32, 66450 Bexbach",
+   "lat": 49.3486055,
+   "lng": 7.2568275,
+   "website": "https://www.facebook.com/Le-Cadeau-Deko-Caf%C3%A9-1444529082341947/",
+   "phone": "+49 6826 9602938",
+   "opening_hours": "Tu-Fr 09:00-13:00,14:30-18:00; Sa 08:00-13:00",
+   "description": "Small café inside a home-decor shop, known for breakfast with home-made bread, jam and cakes. Only a few tables, and breakfast should be booked ahead, so it suits a coffee more than a long work session.",
+   "sources": [
+    "https://goodmorningfoodies.de/bexbach/le-cadeau-deko-und-cafe/",
+    "https://mymenuweb.com/de/restaurants/1916401/",
+    "https://www.golocal.de/bexbach/dekorationen/le-cadeau-dekoartikelladen-9OUUI/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "eiscafe-florenz-bexbach",
+   "name": "Eiscafé Florenz",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Rathausstraße 28a, 66450 Bexbach",
+   "lat": 49.348328,
+   "lng": 7.2573047,
+   "website": "https://facebook.com/418191051875327",
+   "phone": "+49 6826 9347800",
+   "opening_hours": "Mo-Sa 09:00-20:00; Su 11:30-20:00",
+   "description": "Italian ice cream café in the town centre at the bus stop, with seats inside and tables outside towards the street; ice cream, coffee and toasties. Cash only.",
+   "osm_type": "node",
+   "osm_id": 2403599695,
+   "sources": [
+    "https://saargastronomie.de/bexbach/eisdiele/eiscafe-florenz",
+    "https://exa.ai/library/place/xbl5wm8thkp",
+    "https://mappde.com/eiscafe-florenz-bexbach-i3626025.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "pedrinis-eis-bexbach",
+   "name": "Pedrinis Eis",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Aloys-Nesseler-Platz 6, 66450 Bexbach",
+   "lat": 49.3478602,
+   "lng": 7.255807,
+   "phone": "+49 177 56032222",
+   "opening_hours": "Mo-Fr 09:00-19:30; Sa 09:00-20:30; Su 11:00-19:30",
+   "description": "Small ice cream parlour on Aloys-Nesseler-Platz with seats inside and a terrace with parasols; ice cream, iced coffees and coffee.",
+   "sources": [
+    "https://goodmorningfoodies.de/bexbach/pedrinis-eis/",
+    "https://exa.ai/library/place/b7sbyppkxdk",
+    "https://www.11880.com/branchenbuch/bexbach/070941287B112916426/pedrinis-eis.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-lana-bexbach",
+   "name": "Café Lana",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Bahnhofstraße 6a, 66450 Bexbach",
+   "lat": 49.3474508,
+   "lng": 7.2571706,
+   "website": "https://www.instagram.com/cafe_lana_66424/",
+   "description": "Small café in the town centre that opened in autumn 2025 in the former Café Lina / Bäckerei Conrad premises; counter coffee and cake, indoor seating only, geared to the morning and early day.",
+   "osm_type": "node",
+   "osm_id": 4935894071,
+   "sources": [
+    "https://saargastronomie.de/bexbach/cafe-bistro/cafe-lana",
+    "https://goodmorningfoodies.de/bexbach/cafe-lina/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "meydan-cafe-bistro-restaurant-bexbach",
+   "name": "Meydan Café Bistro Restaurant",
+   "category": "cafe",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Rathausstraße 26, 66450 Bexbach",
+   "lat": 49.3479889,
+   "lng": 7.2579577,
+   "website": "https://meydan-cafe-bistro-restaurant.de/",
+   "phone": "+49 6826 5287803",
+   "opening_hours": "Mo,We,Th,Su 09:00-21:00; Fr,Sa 09:00-22:00; Tu off",
+   "description": "Café and bistro opened in 2026 with Turkish breakfast in the morning, espresso drinks, Turkish coffee and matcha, plus pasta, pizza, bowls and cakes later in the day. Evenings bring cocktails and a more restaurant-like atmosphere, so mornings and afternoons fit laptop work best.",
+   "sources": [
+    "https://saargastronomie.de/bexbach/cafe-bistro/cafe-meydan",
+    "https://goodmorningfoodies.de/bexbach/cafe-meydan/",
+    "https://meydan-cafe-bistro-restaurant.de/",
+    "https://www.touren.saarland/de/gastro/saarpfalz-kreis/meydan-cafe-bistro-restaurant/812919075/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "gasthaus-hocherberghaus-bexbach",
+   "name": "Gasthaus Höcherberghaus",
+   "category": "cafe",
+   "district": "Höchen",
+   "town": "Bexbach",
+   "address": "Römerstraße 1, 66450 Bexbach",
+   "lat": 49.3972962,
+   "lng": 7.266262,
+   "website": "https://www.gasthaus-hoecherberg.de/",
+   "phone": "+49 6826 9658444",
+   "opening_hours": "We-Sa 15:00-23:00; Su,PH 11:00-23:00",
+   "description": "Inn next to the Höcherberg lookout tower on the edge of Höchen, popular with hikers; offers coffee and cake in the afternoon (hot food from 17:00 on weekdays) and a beer garden in good weather. More restaurant than café, so only suitable for a short afternoon stop.",
+   "sources": [
+    "https://www.gasthaus-hoecherberg.de/kontakt.php",
+    "https://www.gasthaus-hoecherberg.de/restaurant.php",
+    "https://www.touren.saarland/de/gastro/saarpfalz-kreis/gasthaus-hoecherberghaus/65645729/",
+    "https://www.hoechen.de/dorf/branchen/"
+   ],
+   "confidence": "low"
+  },
+  {
+   "slug": "edith-stein-bucherei-bexbach",
+   "name": "Edith-Stein-Bücherei",
+   "category": "library",
+   "district": "Bexbach",
+   "town": "Bexbach",
+   "address": "Bischof-Weber-Straße 3, 66450 Bexbach",
+   "lat": 49.3484421,
+   "lng": 7.2589973,
+   "website": "https://edithsteinbuecherei.jimdofree.com/",
+   "phone": "+49 6826 5240574",
+   "opening_hours": "Th 15:30-18:00",
+   "description": "Catholic public library in the parish centre next to St. Martin church (entrance Oberbexbacher Straße 4), run by volunteers and open to everyone; online catalogue on bibkat.de. Open only on Thursday afternoons, so useful for a short visit rather than a workday.",
+   "sources": [
+    "https://edithsteinbuecherei.jimdofree.com/",
+    "https://www.pfarrei-bexbach.de/leben-in-der-gemeinschaft/buechereien/",
+    "https://www.bexbach.de/aktuelles/veranstaltungen/veranstaltungskalender/details/wiedereroeffnung-der-edith-stein-buecherei-bexbach-202509181530",
+    "https://www.bibkat.de/bexbach/star/",
+    "https://www.homburger-eventkalender.de/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "katholische-offentliche-bucherei-st-barbara-bexbach",
+   "name": "Katholische öffentliche Bücherei St. Barbara",
+   "category": "library",
+   "district": "Oberbexbach",
+   "town": "Bexbach",
+   "address": "Pfarrstraße 6, 66450 Bexbach",
+   "lat": 49.3626258,
+   "lng": 7.2618243,
+   "website": "https://www.pfarrei-bexbach.de/leben-in-der-gemeinschaft/buechereien/",
+   "phone": "+49 6826 6552",
+   "description": "Small volunteer-run Catholic public library inside St. Barbara church in Oberbexbach. Very limited opening hours; not a place for long laptop sessions.",
+   "sources": [
+    "https://www.saarland.de/mbk/DE/portale/bibliothekenportal/bibliotheken/bibliothekenfinden/bib_kirchlich/bib_kirchlich",
+    "https://www.pfarrei-bexbach.de/leben-in-der-gemeinschaft/buechereien/"
+   ],
+   "confidence": "low"
+  },
+  {
+   "slug": "cafe-halari-homburg",
+   "name": "Café Halari",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Eisenbahnstraße 6, 66424 Homburg",
+   "lat": 49.322338,
+   "lng": 7.340778,
+   "website": "https://www.instagram.com/cafe.halari/",
+   "opening_hours": "Mo-Su 09:00-16:00",
+   "description": "New café that opened on 28 November 2026 in the pedestrian zone, with room for about 25-30 guests. Serves breakfast, cakes, matcha and Turkish-Mediterranean dishes; the kitchen closes at 15:00.",
+   "sources": [
+    "https://www.neueroeffnung.info/homburg/cafe-halari",
+    "https://lvelu.com/haber-homburg-eisenbahnstrasse-neue-cafe-halari-bietet-fruhstuck-und-kuchen-464097.html"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "confiserie-cafe-welsch-homburg",
+   "name": "Confiserie & Café Welsch (Leonidas)",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Eisenbahnstraße 3, 66424 Homburg",
+   "lat": 49.321869,
+   "lng": 7.341297,
+   "website": "https://www.leonidas.com/de_de/boutiquen/homburg/confiserie-cafe-welsch",
+   "phone": "+49 6841 7775996",
+   "opening_hours": "Mo-Fr 10:00-18:00; Sa 10:00-14:00",
+   "description": "Leonidas chocolate shop with a small, cosy café serving coffee, cake and sandwiches. Closes at 14:00 on Saturdays.",
+   "sources": [
+    "https://www.leonidas.com/de_de/boutiquen/homburg/confiserie-cafe-welsch",
+    "https://exa.ai/library/place/jqx22kgrwgl",
+    "https://app.homburgcard.de/merchant/view/31"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "gelat-oh-homburg",
+   "name": "Gelat!oh",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Eisenbahnstraße 9, 66424 Homburg",
+   "lat": 49.322264,
+   "lng": 7.341129,
+   "website": "https://www.gelatoh.de",
+   "phone": "+49 6841 97299925",
+   "opening_hours": "Mo-Su 11:00-19:00",
+   "outdoor_seating": "yes",
+   "description": "Ice-cream café in the pedestrian zone with about 50 indoor seats and a large terrace; also serves coffee and cake. Winter hours may be shorter.",
+   "osm_type": "node",
+   "osm_id": 1734403245,
+   "sources": [
+    "https://www.openstreetmap.org/node/1734403245",
+    "https://saargastronomie.de/homburg/eisdiele/gelat-oh",
+    "https://www.homburg.de/leben-in-homburg/touristisches/hotellerie-gastronomie/gastronomie/",
+    "https://www.gelatoh.de"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "chez-nous-homburg",
+   "name": "Chez Nous",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Marktplatz 5, 66424 Homburg",
+   "lat": 49.321599,
+   "lng": 7.340501,
+   "website": "https://cheznous-cafe.com",
+   "phone": "+49 6841 9769480",
+   "opening_hours": "Tu-Sa 10:00-19:00; Su 11:00-18:00",
+   "description": "Café, chocolaterie and pâtisserie on the market square with French cakes, tarts and coffee. Open into the evening on weekdays, closed Mondays.",
+   "sources": [
+    "https://saargastronomie.de/homburg/cafe-bistro/chez-nous",
+    "https://www.homburg.de/leben-in-homburg/touristisches/hotellerie-gastronomie/gastronomie/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cash-cafe-bar-brasserie-homburg",
+   "name": "CASH Café Bar Brasserie",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Talstraße 30, 66424 Homburg",
+   "lat": 49.322741,
+   "lng": 7.339673,
+   "website": "https://cash-homburg.de",
+   "phone": "+49 6841 9934050",
+   "opening_hours": "Mo-Sa 09:00-24:00; Su,PH 10:00-24:00",
+   "description": "Café-bar-brasserie on the Talstraße with a large glass-fronted room and a terrace. Breakfast is served until 11:30 (Sundays 12:00), followed by coffee and cake in the afternoon; it becomes a bar in the evening.",
+   "sources": [
+    "https://cash-homburg.de/",
+    "https://cash-homburg.de/unser-fruehstueck/",
+    "https://saargastronomie.de/homburg/cafe-bistro/cash-cafe-bar-brasserie"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "barbarossa-backerei-talstrasse-homburg",
+   "name": "Barbarossa Bäckerei Talstraße",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Talstraße 33, 66424 Homburg",
+   "lat": 49.321571,
+   "lng": 7.338765,
+   "website": "https://www.barbarossa-baeckerei.de",
+   "phone": "+49 6841 8096660",
+   "opening_hours": "Mo-Sa 07:00-18:00; Su 08:00-18:00",
+   "description": "Barbarossa bakery-café in the pedestrian zone with a café area. Open seven days a week, including Sunday afternoons.",
+   "osm_type": "node",
+   "osm_id": 3218660266,
+   "sources": [
+    "https://www.barbarossa-baeckerei.de/filialen/",
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/barbarossa-baeckerei-talstrasse",
+    "https://www.openstreetmap.org/node/3218660266"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "brot-und-sinne-homburg-vorstadt",
+   "name": "Brot und Sinne Homburg Vorstadt",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Untere Allee 29, 66424 Homburg",
+   "lat": 49.317377,
+   "lng": 7.341959,
+   "website": "https://www.brotundsinne.de",
+   "phone": "+49 6841 9688725",
+   "opening_hours": "Mo-Fr 06:00-18:00",
+   "description": "Artisan bakery with a small seating corner for coffee and a pastry. Best for a short stop, not a long work session.",
+   "osm_type": "node",
+   "osm_id": 11725348370,
+   "sources": [
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/brot-und-sinne-homburg-vorstadt",
+    "https://www.openstreetmap.org/node/11725348370"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-gillen-ringstrasse-homburg",
+   "name": "Bäckerei Gillen Ringstraße",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Ringstraße 8-10, 66424 Homburg",
+   "lat": 49.312307,
+   "lng": 7.336103,
+   "website": "https://www.baeckerei-gillen.de",
+   "phone": "+49 6841 12780",
+   "opening_hours": "Mo-Sa 06:00-18:00; Su 07:30-17:00",
+   "outdoor_seating": "yes",
+   "description": "Large Gillen bakery-café with indoor and outdoor seating, open every day. Popular with students who come to study.",
+   "osm_type": "node",
+   "osm_id": 6775546203,
+   "sources": [
+    "https://www.baeckerei-gillen.de/fachgeschaefte",
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/baeckerei-gillen-ringstrasse",
+    "https://exa.ai/library/place/jdkw0my5vd4",
+    "https://www.openstreetmap.org/node/6775546203"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-gillen-bahnhofsplatz-homburg",
+   "name": "Bäckerei Gillen Bahnhofsplatz",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Bahnhofsplatz 1, 66424 Homburg",
+   "lat": 49.327236,
+   "lng": 7.338054,
+   "website": "https://www.baeckerei-gillen.de",
+   "opening_hours": "Mo-Sa 05:00-18:00; Su 07:00-17:00",
+   "outdoor_seating": "yes",
+   "description": "Gillen bakery at the main station with seats inside and outside, open every day from early morning. Gets crowded at commuter times.",
+   "osm_type": "node",
+   "osm_id": 1907942015,
+   "sources": [
+    "https://www.openstreetmap.org/node/1907942015",
+    "https://exa.ai/library/places?ids=jdkw0my5vd4",
+    "https://www.baeckerei-gillen.de/"
+   ],
+   "confidence": "low"
+  },
+  {
+   "slug": "balkan-backerei-homburg",
+   "name": "Balkan Bäckerei Homburg",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Bahnhofsplatz 1, 66424 Homburg",
+   "lat": 49.327236,
+   "lng": 7.338054,
+   "phone": "+49 6841 8185032",
+   "opening_hours": "Mo-Sa 06:00-20:00; Su 08:00-18:00",
+   "outdoor_seating": "yes",
+   "description": "Balkan bakery at the station with burek, baklava and coffee that can be eaten on site. Open late, until 20:00 Monday to Saturday.",
+   "osm_type": "node",
+   "osm_id": 6788924181,
+   "sources": [
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/balkan-baeckerei-homburg",
+    "https://www.openstreetmap.org/node/6788924181"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "eiscafe-amore-homburg",
+   "name": "Eiscafé Amore",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Ringstraße 4, 66424 Homburg",
+   "lat": 49.3124,
+   "lng": 7.335651,
+   "phone": "+49 177 6519058",
+   "opening_hours": "Mo-Su 12:00-19:00",
+   "outdoor_seating": "yes",
+   "description": "Ice-cream parlour with an indoor salon and a few outdoor tables; also serves espresso and cappuccino. It may close in winter.",
+   "osm_type": "node",
+   "osm_id": 3472842293,
+   "sources": [
+    "https://saargastronomie.de/homburg/eisdiele/eiscafe-amore",
+    "https://www.homburg.de/leben-in-homburg/touristisches/hotellerie-gastronomie/gastronomie/",
+    "https://www.openstreetmap.org/node/3472842293"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "tmt-ice-factory-homburg",
+   "name": "TMT Ice Factory",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Saarbrücker Straße 18, 66424 Homburg",
+   "lat": 49.320748,
+   "lng": 7.340215,
+   "phone": "+49 6841 7778490",
+   "opening_hours": "Feb-Oct Tu-Su 13:00-18:00",
+   "description": "Ice cream café on Saarbrücker Straße (formerly Eiscafé De Lazzero) making its own ice cream, open Tuesday to Sunday afternoons from February to October. In winter the room runs as the TMT Winzer Lounge on Wednesday and Friday evenings, so it is not a daytime work spot then.",
+   "osm_type": "node",
+   "osm_id": 599821650,
+   "sources": [
+    "https://saargastronomie.de/homburg/eisdiele/tmt-ice-factory",
+    "https://www.saarbruecker-zeitung.de/saarland/saar-pfalz-kreis/homburg/homburg-eis-saison-2026-diese-kreativen-sorten-bieten-eisdielen_aid-150860611",
+    "https://koomio.com/homburg/geschaefte/eiscafe/tmt-ice-factory-1190683"
+   ],
+   "confidence": "medium",
+   "season": "seasonal",
+   "season_note": "Ice cream café February to October. In winter it runs as the TMT Winzer Lounge (Wednesday and Friday evenings only)."
+  },
+  {
+   "slug": "cafe-mon-coeur-homburg",
+   "name": "Café Mon Coeur (Aroma-Bäckerei Anstadt)",
+   "category": "cafe",
+   "district": "Beeden",
+   "town": "Homburg",
+   "address": "Saarbrücker Straße 116, 66424 Homburg",
+   "lat": 49.31815,
+   "lng": 7.32442,
+   "website": "https://www.aromabaecker.de",
+   "phone": "+49 6841 1887289",
+   "opening_hours": "Mo-Sa 05:30-18:00; Su 07:30-17:00",
+   "description": "Bakery café with table service for breakfast, a weekday lunch (11:00-14:00) and cakes; there is outdoor seating as well. Open every day.",
+   "osm_type": "way",
+   "osm_id": 360776722,
+   "sources": [
+    "https://saargastronomie.de/homburg/cafe-bistro/cafe-mon-coeur",
+    "https://www.aromabaecker.de"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-lenert-beeden-homburg",
+   "name": "Bäckerei Lenert Beeden",
+   "category": "cafe",
+   "district": "Beeden",
+   "town": "Homburg",
+   "address": "Blieskasteler Straße 23, 66424 Homburg",
+   "lat": 49.309476,
+   "lng": 7.315656,
+   "website": "https://baeckerei-lenert.de/filiale/beeden/",
+   "phone": "+49 6841 2876",
+   "opening_hours": "Mo-Fr 05:00-13:00; Sa 05:00-12:00; Su 08:00-11:00",
+   "description": "Modern bakery café with a cosy seating area, toilets and two outdoor tables. Open mornings only.",
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/beeden/",
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/baeckerei-lenert-beeden"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-lenert-homburg",
+   "name": "Bäckerei Lenert Homburg (Kirrberger Straße)",
+   "category": "cafe",
+   "district": "Innenstadt",
+   "town": "Homburg",
+   "address": "Kirrberger Straße 68, 66424 Homburg",
+   "lat": 49.313042,
+   "lng": 7.344179,
+   "website": "https://baeckerei-lenert.de/filiale/homburg/",
+   "phone": "+49 6841 8183355",
+   "opening_hours": "Mo-Fr 05:00-18:00; Sa 05:00-13:00; Su 07:30-12:00",
+   "description": "Dog-friendly bakery café with about 40 seats and a terrace, on the way to the university hospital. Students get a discount.",
+   "osm_type": "node",
+   "osm_id": 6781574306,
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/homburg/",
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/baeckerei-lenert-kirrberger-strasse"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cafete-homburg",
+   "name": "Cafete Homburg (Studierendenwerk)",
+   "category": "cafe",
+   "district": "UKS campus",
+   "town": "Homburg",
+   "address": "Kirrberger Straße 100, 66421 Homburg",
+   "lat": 49.30448,
+   "lng": 7.34335,
+   "website": "https://www.stw-saarland.de/gastro/cafete-homburg/",
+   "phone": "+49 6841 1627488",
+   "opening_hours": "Mo-Fr 08:00-15:00",
+   "description": "Student café in the vaulted basement of building 74 on the medical campus, with a terrace. Serves coffee and breakfast from 08:00 on weekdays.",
+   "sources": [
+    "https://www.stw-saarland.de/gastro/cafete-homburg/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "mensa-homburg",
+   "name": "Mensa Homburg (Studierendenwerk)",
+   "category": "cafe",
+   "district": "UKS campus",
+   "town": "Homburg",
+   "address": "Kirrberger Straße 100, 66421 Homburg",
+   "lat": 49.304482,
+   "lng": 7.343483,
+   "website": "https://www.stw-saarland.de/gastro/mensa-homburg/",
+   "phone": "+49 6841 1627486",
+   "opening_hours": "Mo-Fr 11:00-14:30",
+   "description": "University canteen on the ground floor of building 74, open to students, staff and guests. Lunch is served until 14:30 in term time (14:00 otherwise).",
+   "sources": [
+    "https://www.stw-saarland.de/gastro/mensa-homburg/",
+    "https://saargastronomie.de/homburg/schnellrestaurant/mensa-homburg"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cafeteria-in-der-imed-homburg",
+   "name": "Cafeteria in der IMED (UKS)",
+   "category": "cafe",
+   "district": "UKS campus",
+   "town": "Homburg",
+   "address": "Kirrberger Straße 100, 66421 Homburg",
+   "lat": 49.306672,
+   "lng": 7.345021,
+   "phone": "+49 6841 1615387",
+   "opening_hours": "Mo-Fr 07:30-17:00; Sa,Su 11:00-16:00",
+   "description": "Bright cafeteria in the internal-medicine building (building 41) of the university hospital, open to visitors. Also open on weekend afternoons.",
+   "sources": [
+    "https://saargastronomie.de/homburg/cafe-bistro/cafeteria-in-der-imed"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-lenert-erbach-homburg",
+   "name": "Bäckerei Lenert Erbach",
+   "category": "cafe",
+   "district": "Erbach",
+   "town": "Homburg",
+   "address": "Dürerstraße 18, 66424 Homburg",
+   "lat": 49.331412,
+   "lng": 7.337328,
+   "website": "https://baeckerei-lenert.de/filiale/erbach/",
+   "phone": "+49 6841 8186366",
+   "opening_hours": "Mo-Fr 05:00-13:00; Sa 05:30-12:00; Su 08:00-12:00",
+   "description": "Neighbourhood bakery café in Erbach with indoor seating and two outdoor tables. Open mornings only.",
+   "osm_type": "node",
+   "osm_id": 2457010391,
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/erbach/",
+    "https://saargastronomie.de/homburg/baeckerei-konditorei/baeckerei-lenert-erbach"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "barbarossa-backerei-bruchhof-homburg",
+   "name": "Barbarossa Bäckerei Bruchhof",
+   "category": "cafe",
+   "district": "Bruchhof",
+   "town": "Homburg",
+   "address": "Kaiserslauterer Straße 38, 66424 Homburg",
+   "lat": 49.343232,
+   "lng": 7.359584,
+   "website": "https://www.barbarossa-baeckerei.de",
+   "phone": "+49 6841 1721275",
+   "opening_hours": "Mo-Fr 05:30-18:00; Sa 06:00-17:00; Su 07:00-17:00",
+   "description": "Bakery café in Bruchhof with indoor seating, table service and breakfast. Open every day.",
+   "osm_type": "node",
+   "osm_id": 3345545834,
+   "sources": [
+    "https://www.barbarossa-baeckerei.de/filialen/",
+    "https://www.golocal.de/homburg/baeckereien/barbarossa-baeckerei-kaiserslauterer-strasse-9wFVX/",
+    "https://www.homburg.de/leben-in-homburg/touristisches/hotellerie-gastronomie/gastronomie/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cafe-restaurant-am-schlossweiher-homburg",
+   "name": "Café Restaurant am Schlossweiher",
+   "category": "cafe",
+   "district": "Jägersburg",
+   "town": "Homburg",
+   "address": "Höcher Straße 19, 66424 Homburg",
+   "lat": 49.371475,
+   "lng": 7.321484,
+   "phone": "+49 6841 2327",
+   "opening_hours": "We-Sa 11:30-18:00; Su 09:00-18:00",
+   "description": "Café and restaurant by the Schlossweiher pond in Jägersburg, with homemade cakes and a terrace. Best for a quiet afternoon rather than a full workday.",
+   "osm_type": "node",
+   "osm_id": 12777903601,
+   "sources": [
+    "https://www.ohlio.de/cafe_am_schlossweiher",
+    "https://saargastronomie.de/homburg/cafe-bistro/cafe-restaurant-am-schlossweiher"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "barbarossa-backerei-schwarzenacker-homburg",
+   "name": "Barbarossa Bäckerei Schwarzenacker",
+   "category": "cafe",
+   "district": "Schwarzenacker",
+   "town": "Homburg",
+   "address": "Homburger Straße 39, 66424 Homburg",
+   "lat": 49.282806,
+   "lng": 7.3154,
+   "website": "https://www.barbarossa-baeckerei.de",
+   "phone": "+49 6848 730066",
+   "opening_hours": "Mo-Fr 06:00-18:00; Sa 06:00-13:00; Su 07:00-13:00",
+   "description": "Bakery café opposite the Roman Museum in Schwarzenacker, with about 25 indoor seats and a toilet. Open every day.",
+   "osm_type": "node",
+   "osm_id": 6815315603,
+   "sources": [
+    "https://www.barbarossa-baeckerei.de/filialen/",
+    "https://www.homburg.de/leben-in-homburg/touristisches/hotellerie-gastronomie/gastronomie/",
+    "https://www.openstreetmap.org/node/6815315603"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "globus-restaurant-homburg-einod",
+   "name": "Globus Restaurant Homburg-Einöd",
+   "category": "cafe",
+   "district": "Einöd",
+   "town": "Homburg",
+   "address": "Neunmorgenstraße 8-12, 66424 Homburg",
+   "lat": 49.263365,
+   "lng": 7.335243,
+   "website": "https://www.globus.de/homburg-einoed/unser-restaurant.php",
+   "phone": "+49 6848 6010",
+   "opening_hours": "Mo-Sa 08:00-17:00",
+   "description": "Self-service restaurant in the Globus hypermarket with breakfast, coffee, cake from the in-store bakery and hot lunches. A large room for a weekday stop.",
+   "sources": [
+    "https://www.globus.de/homburg-einoed/unser-restaurant.php",
+    "https://saargastronomie.de/homburg/restaurant/globus-restaurant-homburg"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-am-kreisel-kirkel",
+   "name": "Café am Kreisel",
+   "category": "cafe",
+   "district": "Neuhäusel",
+   "town": "Kirkel",
+   "address": "Neunkircher Straße 11, 66459 Kirkel",
+   "lat": 49.282612,
+   "lng": 7.222161,
+   "phone": "+49 6849 9779980",
+   "opening_hours": "We,Sa,Su,PH 14:00-18:00",
+   "description": "Afternoon café in Kirkel-Neuhäusel with homemade cakes, an indoor room and a garden. Open only on Wednesday and weekend afternoons.",
+   "osm_type": "node",
+   "osm_id": 2599246100,
+   "sources": [
+    "https://goodmorningfoodies.de/kirkel/cafe-am-kreisel/",
+    "https://saargastronomie.de/kirkel/cafe-bistro/cafe-am-kreisel"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-mischo-filiale-kirkel",
+   "name": "Bäckerei Mischo Filiale Kirkel",
+   "category": "cafe",
+   "district": "Neuhäusel",
+   "town": "Kirkel",
+   "address": "Kaiserstraße 96, 66459 Kirkel",
+   "lat": 49.283968,
+   "lng": 7.224571,
+   "website": "https://baecker-mischo.de",
+   "phone": "+49 6849 9917833",
+   "opening_hours": "Mo-Fr 06:00-13:00,15:00-18:00; Sa 06:00-13:00; Su,PH off",
+   "outdoor_seating": "no",
+   "description": "Bakery branch with a small café serving coffee, cake and snacks. Closed at midday and on Sundays.",
+   "osm_type": "node",
+   "osm_id": 1371267407,
+   "sources": [
+    "https://baecker-mischo.de/filialen",
+    "https://www.brotinstitut.de/baeckerfinder/baecker/5839-baeckerei-mischo-filiale-kirkel",
+    "https://www.touren.saarland/de/gastro/germany/baeckerei-mischo-filiale-kirkel/66435732/",
+    "https://www.openstreetmap.org/node/1371267407"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "offentliche-bucherei-kirkel",
+   "name": "Öffentliche Bücherei Kirkel",
+   "category": "library",
+   "district": "Neuhäusel",
+   "town": "Kirkel",
+   "address": "Goethestraße 9, 66459 Kirkel",
+   "lat": 49.284067,
+   "lng": 7.229474,
+   "website": "https://www.bibkat.de/kirkel-neuhaeusel/",
+   "phone": "+49 6849 315",
+   "opening_hours": "We 16:00-18:00; Fr 15:00-17:00",
+   "description": "Public library in the old town hall of Neuhäusel, run jointly by the municipality and the parish of St. Joseph. Open only two afternoons a week.",
+   "osm_type": "node",
+   "osm_id": 355534506,
+   "sources": [
+    "https://www.kirkel.de/leben-in-kirkel/kinder-jugend-bildung/buechereien",
+    "https://www.bibkat.de/kirkel-neuhaeusel/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cafe-am-mutterbach-kirkel",
+   "name": "Café am Mutterbach",
+   "category": "cafe",
+   "district": "Limbach",
+   "town": "Kirkel",
+   "address": "Kirchenstraße 11, 66459 Kirkel",
+   "lat": 49.315495,
+   "lng": 7.275913,
+   "phone": "+49 6841 984900",
+   "opening_hours": "We-Su 14:30-17:30",
+   "description": "Public afternoon café in the ASB senior centre in Limbach, serving coffee, cake and ice cream. A quiet place for a short session.",
+   "sources": [
+    "https://saargastronomie.de/kirkel/cafe-bistro/cafe-am-mutterbach"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-konditorei-leibrock-kirkel",
+   "name": "Bäckerei Konditorei Leibrock",
+   "category": "cafe",
+   "district": "Limbach",
+   "town": "Kirkel",
+   "address": "Hauptstraße 81, 66459 Kirkel",
+   "lat": 49.315281,
+   "lng": 7.271078,
+   "website": "https://www.baeckerei-leibrock.de",
+   "phone": "+49 6841 8365",
+   "opening_hours": "Mo,Tu,Th,Fr 05:30-12:00,14:30-17:00; We,Sa 05:30-12:00; Su,PH off",
+   "outdoor_seating": "no",
+   "description": "Family bakery and patisserie in Limbach with a small café serving breakfast, coffee and cake. Closed at midday.",
+   "osm_type": "node",
+   "osm_id": 6164276872,
+   "sources": [
+    "https://www.baeckerei-leibrock.de/unser-cafe-zum-schlemmen/",
+    "https://saargastronomie.de/kirkel/baeckerei-konditorei/baeckerei-konditorei-leibrock",
+    "https://www.openstreetmap.org/node/6164276872",
+    "https://www.baeckerei-leibrock.de/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-und-konditorei-hock-kirkel",
+   "name": "Bäckerei und Konditorei Hock",
+   "category": "cafe",
+   "district": "Limbach",
+   "town": "Kirkel",
+   "address": "Bahnstraße 2, 66459 Kirkel",
+   "lat": 49.312523,
+   "lng": 7.279131,
+   "phone": "+49 6841 80830",
+   "opening_hours": "Tu-Fr 06:30-12:30,14:30-18:00; Sa 07:00-12:30",
+   "description": "Bakery and patisserie near Limbach station with a small café for breakfast, coffee and cake. Closed on Mondays and at midday.",
+   "osm_type": "node",
+   "osm_id": 13417657401,
+   "sources": [
+    "https://saargastronomie.de/kirkel/baeckerei-konditorei/baeckerei-und-konditorei-hock"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "barbarossa-backerei-kirkel",
+   "name": "Barbarossa Bäckerei Kirkel",
+   "category": "cafe",
+   "district": "Limbach",
+   "town": "Kirkel",
+   "address": "Auf der Windschnorr 30a, 66459 Kirkel",
+   "lat": 49.310538,
+   "lng": 7.278789,
+   "website": "https://www.barbarossa-baeckerei.de",
+   "phone": "+49 6841 8179156",
+   "opening_hours": "Mo-Fr 06:00-18:00; Sa,Su 07:00-17:00",
+   "outdoor_seating": "yes",
+   "description": "Barbarossa bakery-café in the Limbach retail area with tables inside the shop and a breakfast menu. Open every day.",
+   "osm_type": "node",
+   "osm_id": 6186719055,
+   "sources": [
+    "https://www.barbarossa-baeckerei.de/filialen/",
+    "https://saargastronomie.de/kirkel/baeckerei-konditorei/barbarossa-baeckerei-kirkel",
+    "https://www.openstreetmap.org/node/6186719055"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "gemeindebucherei-limbach-und-altstadt-kirkel",
+   "name": "Gemeindebücherei Limbach und Altstadt",
+   "category": "library",
+   "district": "Limbach",
+   "town": "Kirkel",
+   "address": "Hauptstraße 10, 66459 Kirkel",
+   "lat": 49.317187,
+   "lng": 7.277651,
+   "website": "https://www.bibkat.de/kirkel/",
+   "phone": "+49 6841 809843",
+   "opening_hours": "Tu 14:30-18:00; Th 14:30-17:00",
+   "description": "Municipal library in the Limbach town hall building. Open two afternoons a week.",
+   "sources": [
+    "https://www.kirkel.de/leben-in-kirkel/kinder-jugend-bildung/buechereien",
+    "https://www.bibkat.de/kirkel/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "tanchi-coffee-cream-more-blieskastel",
+   "name": "TANCHI – Coffee, Cream & More",
+   "category": "cafe",
+   "district": "Blieskastel-Mitte (Altstadt)",
+   "town": "Blieskastel",
+   "address": "Alte Marktstraße 1, 66440 Blieskastel",
+   "lat": 49.2378548,
+   "lng": 7.2593672,
+   "website": "https://tanchi.de/",
+   "phone": "+49 6842 7086159",
+   "opening_hours": "Mo,We-Su 10:00-17:00; Tu off",
+   "description": "Small Southeast-Asian-inspired café in the old town, opened in 2025, serving barista coffee, matcha drinks, croffles and brunch dishes. Tables can be reserved, so it works for a coffee-and-laptop session during daytime hours.",
+   "sources": [
+    "https://tanchi.de/",
+    "https://tanchi.de/reservierung/",
+    "https://www.sr-mediathek.de/index.php?id=165513&seite=7"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "blieskasteler-eiscafe",
+   "name": "Blieskasteler Eiscafé",
+   "category": "cafe",
+   "district": "Blieskastel-Mitte (Altstadt)",
+   "town": "Blieskastel",
+   "address": "Kardinal-Wendel-Straße 34, 66440 Blieskastel",
+   "lat": 49.2382631,
+   "lng": 7.258435,
+   "phone": "+49 6842 537070",
+   "opening_hours": "Mo-Sa 09:30-19:30; Su 11:00-19:30",
+   "outdoor_seating": "yes",
+   "description": "Long-standing Italian ice cream café at the Schlangenbrunnen in the old town, also serving coffee specialities and waffles. Opens in the morning, so it can serve as a daytime coffee stop; Sunday opening times differ between listings.",
+   "osm_type": "node",
+   "osm_id": 7117868892,
+   "sources": [
+    "https://www.sellwerk.de/firmenprofil/blieskasteler-eiscafe",
+    "https://www.blieskastel-online.de/leben/essen-und-trinken/eiscafe/",
+    "https://www.openstreetmap.org/node/7117868892"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-mischo-blieskastel",
+   "name": "Bäckerei Mischo (REWE Blieskastel)",
+   "category": "cafe",
+   "district": "Blieskastel-Mitte",
+   "town": "Blieskastel",
+   "address": "Blickweilerstraße 11, 66440 Blieskastel",
+   "lat": 49.2339554,
+   "lng": 7.2583963,
+   "website": "https://baecker-mischo.de/filialen",
+   "phone": "+49 6842 9610851",
+   "opening_hours": "Mo-Sa 07:00-20:00",
+   "description": "Bakery branch inside the REWE market with a coffee area and a small terrace, offering coffee, cakes and snacks. Long opening hours Monday to Saturday make it a practical fallback work spot.",
+   "sources": [
+    "https://baecker-mischo.de/filialen",
+    "https://baecker-mischo.de/neue-filiale-in-blieskastel"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "emi-s-cafe-blieskastel",
+   "name": "Emi's Café",
+   "category": "cafe",
+   "district": "Niederwürzbach",
+   "town": "Blieskastel",
+   "address": "Bezirksstraße 36, 66440 Blieskastel",
+   "lat": 49.2432194,
+   "lng": 7.1945994,
+   "website": "https://emis.cafe/",
+   "phone": "+49 155 66070004",
+   "opening_hours": "Mo 09:00-13:00; Tu 09:00-17:00; We off; Th 09:00-17:00; Fr,Sa 09:00-13:00; Su 09:00-17:00",
+   "description": "Village café near the Würzbacher Weiher serving breakfast and pancakes until 12:30, then cakes. Closed on Wednesdays.",
+   "osm_type": "node",
+   "osm_id": 4787817331,
+   "sources": [
+    "https://emis.cafe/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-am-see-blieskastel",
+   "name": "Café am See",
+   "category": "cafe",
+   "district": "Niederwürzbach",
+   "town": "Blieskastel",
+   "address": "Marxstraße 83, 66440 Blieskastel",
+   "lat": 49.2462001,
+   "lng": 7.193649,
+   "phone": "+49 6842 7049",
+   "opening_hours": "Fr-Su 14:00-18:00",
+   "description": "Café directly on the Würzbacher Weiher with a café room, a conservatory and a lake terrace, serving coffee, cake, ice cream and small dishes. Afternoon-only opening; some sources also list Wednesday.",
+   "osm_type": "node",
+   "osm_id": 1148641517,
+   "sources": [
+    "https://www.touren.saarland/de/gastro/saarpfalz-kreis/cafe-am-see/23949398/",
+    "https://www.urlaub.saarland/gastronomie/cafe-am-see-1e6cf9f965",
+    "https://www.niederwuerzbach.com/gastronomie-in-niederwuerzbach.htm"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-chili-lakeside-blieskastel",
+   "name": "Café Chili Lakeside",
+   "category": "cafe",
+   "district": "Niederwürzbach",
+   "town": "Blieskastel",
+   "address": "Bezirksstraße 31, 66440 Blieskastel",
+   "lat": 49.2435517,
+   "lng": 7.1954191,
+   "phone": "+49 1520 3186696",
+   "opening_hours": "We-Su 14:00-18:00",
+   "description": "Small café and ice cream parlour near the Würzbacher Weiher with hand-roasted coffee, homemade ice cream and cakes. Afternoon hours only; listings disagree on the exact days.",
+   "osm_type": "node",
+   "osm_id": 4787817727,
+   "sources": [
+    "https://goodmorningfoodies.de/blieskastel/cafe-chili-lakeside/",
+    "https://www.niederwuerzbach.com/gastronomie-in-niederwuerzbach.htm",
+    "https://www.happycow.net/reviews/cafe-chili-lakeside-blieskastel-340060"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "wasgau-frischemarkt-niederwurzbach-backerei-cafe-blieskastel",
+   "name": "WASGAU Frischemarkt Niederwürzbach – Bäckerei/Café",
+   "category": "cafe",
+   "district": "Niederwürzbach",
+   "town": "Blieskastel",
+   "address": "Bezirksstraße 43, 66440 Blieskastel",
+   "lat": 49.2433781,
+   "lng": 7.1979178,
+   "website": "https://www.wasgau.de/maerkte/wasgau-frischemarkt-niederwuerzbach/",
+   "phone": "+49 6842 96159214",
+   "opening_hours": "Mo-Sa 06:30-20:00; Su 08:00-11:00",
+   "wifi": "yes",
+   "description": "In-store bakery of the WASGAU supermarket with a café area with seating; the market lists WLAN among its services. Long weekday hours make it one of the few reliable all-day options in Niederwürzbach.",
+   "osm_type": "node",
+   "osm_id": 12456323101,
+   "sources": [
+    "https://www.wasgau.de/maerkte/wasgau-frischemarkt-niederwuerzbach/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-lenert-webenheim-blieskastel",
+   "name": "Bäckerei Lenert Webenheim (Hauptgeschäft)",
+   "category": "cafe",
+   "district": "Webenheim",
+   "town": "Blieskastel",
+   "address": "Auf Scharlen 3a, 66440 Blieskastel",
+   "lat": 49.2339609,
+   "lng": 7.2702016,
+   "website": "https://baeckerei-lenert.de/filiale/webenheim/",
+   "phone": "+49 6842 9217003",
+   "opening_hours": "Mo-Fr 05:00-18:00; Sa 05:00-13:00; Su 07:00-17:00",
+   "description": "Main shop of the regional Lenert bakery with an indoor café area and a terrace, open seven days a week. Good for an early start or a Sunday work session with coffee and cake.",
+   "osm_type": "node",
+   "osm_id": 4782653821,
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/webenheim/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-lenert-am-penny-markt-webenheim-blieskastel",
+   "name": "Bäckerei Lenert am Penny-Markt Webenheim",
+   "category": "cafe",
+   "district": "Webenheim",
+   "town": "Blieskastel",
+   "address": "Zum Gunterstal 1, 66440 Blieskastel",
+   "lat": 49.2356648,
+   "lng": 7.2708781,
+   "website": "https://baeckerei-lenert.de/filiale/webenheim-penny-markt/",
+   "phone": "+49 6842 8915202",
+   "opening_hours": "Mo-Sa 07:30-20:00",
+   "description": "Bakery café next to the Penny market with about 40 indoor seats plus outdoor seating. Open until 20:00 Monday to Saturday.",
+   "osm_type": "way",
+   "osm_id": 818040579,
+   "sources": [
+    "https://baeckerei-lenert.de/filiale/webenheim-penny-markt/",
+    "https://www.urlaub.saarland/gastronomie/baeckerei-cafe-lenert-1acf018428"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-mohr-ommersheim-mandelbachtal",
+   "name": "Bäckerei Mohr Ommersheim (Stammhaus mit Café)",
+   "category": "cafe",
+   "district": "Ommersheim",
+   "town": "Mandelbachtal",
+   "address": "Oberwürzbacher Straße 9, 66399 Mandelbachtal",
+   "lat": 49.2195795,
+   "lng": 7.1593925,
+   "website": "https://baecker-mohr.de/filialen/ommersheim/",
+   "phone": "+49 6803 533",
+   "opening_hours": "Mo-Sa 06:00-12:00; Th,Fr 06:00-12:00,15:00-18:00",
+   "description": "Original shop of the Mohr family bakery with a small café and comfortable seating for breakfast. Mostly morning hours, with afternoon opening on Thursday and Friday.",
+   "osm_type": "node",
+   "osm_id": 8369053347,
+   "sources": [
+    "https://baecker-mohr.de/filialen/ommersheim/",
+    "https://baecker-mohr.de/150-jahre/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "backerei-mohr-erfweiler-ehlingen-mandelbachtal",
+   "name": "Bäckerei Mohr Erfweiler-Ehlingen",
+   "category": "cafe",
+   "district": "Erfweiler-Ehlingen",
+   "town": "Mandelbachtal",
+   "address": "Große Heide 2, 66399 Mandelbachtal",
+   "lat": 49.2091472,
+   "lng": 7.178459,
+   "website": "https://baecker-mohr.de/filialen/erfweiler/",
+   "phone": "+49 6803 554",
+   "opening_hours": "Mo-Fr 05:00-18:00; Sa 06:00-17:00",
+   "description": "Bakery pavilion at the E-Aktiv market on the B423 with a café, indoor seats and a terrace (extended in 2018). Open all day on weekdays and Saturdays.",
+   "osm_type": "way",
+   "osm_id": 126290131,
+   "sources": [
+    "https://baecker-mohr.de/filialen/erfweiler/",
+    "https://baecker-mohr.de/150-jahre/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "backerei-mischo-gersheim",
+   "name": "Bäckerei Mischo Gersheim (REWE)",
+   "category": "cafe",
+   "district": "Gersheim",
+   "town": "Gersheim",
+   "address": "Bliesstraße 37, 66453 Gersheim",
+   "lat": 49.1427085,
+   "lng": 7.2006751,
+   "website": "https://baecker-mischo.de/filialen",
+   "phone": "+49 6843 9017150",
+   "opening_hours": "Mo-Sa 06:00-20:00; Su 07:30-10:30",
+   "description": "Branch of the Gersheim family bakery inside the REWE market with a café area for coffee, sandwiches and cake. Open until 20:00 Monday to Saturday.",
+   "osm_type": "node",
+   "osm_id": 10162803955,
+   "sources": [
+    "https://baecker-mischo.de/filialen",
+    "https://www.brotinstitut.de/baeckerfinder/baecker/5838-baecker-mischo-rewe-markt-gersheim",
+    "https://saargastronomie.de/gersheim/baeckerei-konditorei/baeckerei-mischo",
+    "https://www.touren.saarland/de/gastro/saarpfalz-kreis/baeckerei-mischo-filiale-gersheim/66435729/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "eiscafe-messina-gersheim",
+   "name": "Eiscafé Messina",
+   "category": "cafe",
+   "district": "Gersheim",
+   "town": "Gersheim",
+   "address": "Hauptstraße 4, 66453 Gersheim",
+   "lat": 49.1478926,
+   "lng": 7.206816,
+   "phone": "+49 1523 4349614",
+   "opening_hours": "Mo-Sa 13:00-19:30; Su 12:00-19:30",
+   "description": "Classic Italian ice cream parlour in the centre of Gersheim with table service, coffee and a terrace. Simple interior; afternoon and evening hours, may close in winter.",
+   "osm_type": "way",
+   "osm_id": 891998836,
+   "sources": [
+    "https://www.online-tischreservierung.de/restaurant/ohsfq3271i/eiscafe-messina",
+    "https://saargastronomie.de/gersheim/eisdiele/eiscafe-messina",
+    "https://toppizzerien.de/eiscafe-messina-gersheim/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-saisonal-gersheim",
+   "name": "Café saisonal",
+   "category": "cafe",
+   "district": "Herbitzheim",
+   "town": "Gersheim",
+   "address": "Blieskasteler Weg 5, 66453 Gersheim",
+   "lat": 49.1678803,
+   "lng": 7.2211547,
+   "website": "https://www.cafe-saisonal.de/",
+   "phone": "+49 6843 800675",
+   "opening_hours": "Sa 14:00-18:00",
+   "description": "Small café in a historic house in Herbitzheim, open year-round on Saturday afternoons with cakes and a weekly vegetarian dish. Indoor and outdoor seating; only suitable for short weekend sessions.",
+   "osm_type": "way",
+   "osm_id": 164056522,
+   "sources": [
+    "https://www.cafe-saisonal.de/",
+    "https://www.sol.de/saarland/unser-schoenes-saarland/biergaerten-im-bliesgau-das-sind-die-besten-lokale-zum-draussensitzen-v3,508635.html"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "cafe-schillerallee-nr-5-gersheim",
+   "name": "Café Schillerallee Nr. 5",
+   "category": "cafe",
+   "district": "Herbitzheim",
+   "town": "Gersheim",
+   "address": "Schillerallee 5, 66453 Gersheim",
+   "lat": 49.1669236,
+   "lng": 7.2250605,
+   "website": "https://www.cafe-schillerallee.de/",
+   "phone": "+49 6805 9984296",
+   "description": "Artfully furnished café on the Bliestal cycle path with cakes, tarts and Flammkuchen, plus seating in a historic interior and outside. Opens only on selected weekends (Sat 14-18, Sun 13-18); the 2026 season ended in late October, so check the published dates.",
+   "osm_type": "node",
+   "osm_id": 11001960545,
+   "sources": [
+    "https://www.cafe-schillerallee.de/",
+    "https://www.urlaub.saarland/gastronomie/cafe-schillerallee-nr.-5-738b465a8e"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "cafe-bistro-henry-gersheim",
+   "name": "Café Bistro Henry (DRK-Seniorenresidenz)",
+   "category": "cafe",
+   "district": "Gersheim",
+   "town": "Gersheim",
+   "address": "An der Mühle 2, 66453 Gersheim",
+   "lat": 49.1475148,
+   "lng": 7.2111759,
+   "website": "https://pflege.drk.saarland/drk-seniorenresidenz-gersheim/soziale-betreuung/cafe-bistro-henry",
+   "phone": "+49 6843 80050",
+   "opening_hours": "Th,Su 15:00-18:00",
+   "description": "Café inside the DRK senior residence that is open to outside guests, serving cakes, ice cream and hot and cold drinks. Quiet, but only open two afternoons a week.",
+   "osm_type": "node",
+   "osm_id": 13805917931,
+   "sources": [
+    "https://pflege.drk.saarland/drk-seniorenresidenz-gersheim/soziale-betreuung/cafe-bistro-henry",
+    "https://saargastronomie.de/gersheim/cafe-bistro/cafe-bistro-henry"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "taverne-im-europaischen-kulturpark-gersheim",
+   "name": "Taverne im Europäischen Kulturpark",
+   "category": "cafe",
+   "district": "Reinheim",
+   "town": "Gersheim",
+   "address": "Robert-Schuman-Straße 2, 66453 Gersheim",
+   "lat": 49.1352447,
+   "lng": 7.1833179,
+   "website": "https://www.europaeischer-kulturpark.de/besuch/gastronomie-taverne",
+   "phone": "+49 177 3798521",
+   "opening_hours": "Mo 12:00-18:00; Tu,Fr-Su 12:00-22:00",
+   "description": "Tavern at the European Archaeological Park Bliesbruck-Reinheim with homemade cakes, specialty coffee and many indoor seats alongside meals. Open year-round; best used for an afternoon coffee rather than at lunch peak.",
+   "sources": [
+    "https://www.europaeischer-kulturpark.de/besuch/gastronomie-taverne"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "dorfbackerei-ackermann-mandelbachtal",
+   "name": "Dorfbäckerei Ackermann",
+   "category": "cafe",
+   "district": "Bliesmengen-Bolchen",
+   "town": "Mandelbachtal",
+   "address": "Bliestalstraße 63, 66399 Mandelbachtal",
+   "lat": 49.1517705,
+   "lng": 7.1156208,
+   "website": "https://www.dorfbaeckerei-ackermann.de/",
+   "phone": "+49 6804 204",
+   "opening_hours": "Tu,Th,Fr 06:00-12:30,14:00-18:15; We 06:00-12:30; Sa 06:00-13:00; Su,Mo off",
+   "description": "Traditional village bakery near the French border with its own café for breakfast, coffee and cake. Popular, so expect queues at the counter in the morning.",
+   "osm_type": "node",
+   "osm_id": 352950822,
+   "sources": [
+    "https://www.dorfbaeckerei-ackermann.de/laden-baeckerei/",
+    "https://www.dorfbaeckerei-ackermann.de/baeckerei-cafe-in-der-naehe-geoeffnet/"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "altstadtcafe-x-barockburger-blieskastel",
+   "name": "Altstadtcafé x Barockburger",
+   "category": "cafe",
+   "district": "Blieskastel-Mitte (Altstadt)",
+   "town": "Blieskastel",
+   "address": "Kardinal-Wendel-Straße 31, 66440 Blieskastel",
+   "lat": 49.2380862,
+   "lng": 7.258537,
+   "opening_hours": "Mo,Tu,Th,Fr 08:30-14:00,17:00-21:30; Sa,Su 08:30-13:00,14:00-21:30; We off",
+   "description": "Old-town café that reopened in 2026 with baroque-style decor, serving breakfast until 12:00, then coffee, cake and burgers. Best for morning laptop sessions; evenings are burger service.",
+   "sources": [
+    "https://ol.wittich.de/titel/105/ausgabe/5/2026/artikel/00000000000051816189-OL-105-2026-5-5-0",
+    "https://www.restaurants10.com/DE/Blieskastel/946728528524049/Altstadt-Caf%C3%A9-%26-barockburger"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "bliescon-co-working-blieskastel",
+   "name": "bliescon Co-Working",
+   "category": "coworking",
+   "district": "Blieskastel-Mitte (Altstadt)",
+   "town": "Blieskastel",
+   "address": "Kardinal-Wendel-Straße 36, 66440 Blieskastel",
+   "lat": 49.2383526,
+   "lng": 7.2585074,
+   "website": "https://bliescon.de/co-working/",
+   "phone": "+49 6842 9310679",
+   "opening_hours": "Mo-Th 08:00-17:00; Fr 08:00-15:00",
+   "wifi": "yes",
+   "description": "Small coworking offer by a local consultancy in the old town with two bookable desks, fast WLAN and a coffee bar. Day passes from 29 EUR (half day) and 39 EUR (full day); book ahead.",
+   "sources": [
+    "https://bliescon.de/co-working/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "stadtbucherei-blieskastel-nebenstelle-wolfersheim",
+   "name": "Stadtbücherei Blieskastel – Nebenstelle Wolfersheim",
+   "category": "library",
+   "district": "Wolfersheim",
+   "town": "Blieskastel",
+   "address": "Wolfharistraße 23, 66440 Blieskastel",
+   "lat": 49.1898365,
+   "lng": 7.222954,
+   "website": "https://www.blieskastel.de/stadt/soziales-bildung-und-kultur/stadtbuecherei",
+   "opening_hours": "Mo 17:30-18:30",
+   "description": "Small branch of the municipal library on the upper floor of the village cultural house (former school). Open only one hour a week, so useful for borrowing rather than working.",
+   "sources": [
+    "https://www.blieskastel.de/stadt/soziales-bildung-und-kultur/stadtbuecherei"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "bucherei-niederwurzbach-kob-st-hubertus-blieskastel",
+   "name": "Bücherei Niederwürzbach / KÖB St. Hubertus",
+   "category": "library",
+   "district": "Niederwürzbach",
+   "town": "Blieskastel",
+   "address": "Kirkeler Straße 41a, 66440 Blieskastel",
+   "lat": 49.245486,
+   "lng": 7.2007902,
+   "website": "https://www.bibkat.de/Buecherei-Niederwuerzbach/",
+   "phone": "+49 176 51631073",
+   "opening_hours": "We,Th 16:00-18:00",
+   "description": "Catholic public library with about 4,200 media on the first floor of the primary school, run jointly with the city. Open two afternoons a week.",
+   "sources": [
+    "https://www.bibkat.de/Buecherei-Niederwuerzbach/openings/",
+    "https://www.blieskastel.de/stadt/soziales-bildung-und-kultur/stadtbuecherei"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "kob-st-sebastian-blieskastel",
+   "name": "KÖB St. Sebastian Blieskastel",
+   "category": "library",
+   "district": "Blieskastel-Mitte",
+   "town": "Blieskastel",
+   "address": "Schlossbergstraße 47, 66440 Blieskastel",
+   "lat": 49.2368955,
+   "lng": 7.2546556,
+   "website": "https://www.hl-franziskus-blieskastel.de/pfarrei-kirchen/kirchen-kirchenorte/",
+   "opening_hours": "Fr 16:30-18:30",
+   "description": "Volunteer-run Catholic public library in the St. Sebastian parish centre; the parish notes that coffee is offered during opening hours. Open one afternoon a week.",
+   "sources": [
+    "https://www.saarland.de/mbk/DE/portale/bibliothekenportal/bibliotheken/bibliothekenfinden/bib_kirchlich/bib_kirchlich",
+    "https://www.hl-franziskus-blieskastel.de/pfarrei-kirchen/kirchen-kirchenorte/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "kob-st-barbara-blickweiler-blieskastel",
+   "name": "KÖB St. Barbara Blickweiler",
+   "category": "library",
+   "district": "Blickweiler",
+   "town": "Blieskastel",
+   "address": "Blieskasteler Straße 37, 66440 Blieskastel",
+   "lat": 49.2145799,
+   "lng": 7.2532968,
+   "website": "https://www.hl-franziskus-blieskastel.de/pfarrei-kirchen/kirchen-kirchenorte/",
+   "phone": "+49 6842 4977",
+   "opening_hours": "Th 17:00-19:00",
+   "description": "Volunteer-run Catholic public library in the Blickweiler parish hall. Open one evening a week.",
+   "sources": [
+    "https://www.saarland.de/mbk/DE/portale/bibliothekenportal/bibliotheken/bibliothekenfinden/bib_kirchlich/bib_kirchlich",
+    "https://www.hl-franziskus-blieskastel.de/pfarrei-kirchen/kirchen-kirchenorte/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "bucherei-der-pfarrei-heilig-kreuz-gersheim",
+   "name": "Bücherei der Pfarrei Heilig Kreuz (Herbitzheim)",
+   "category": "library",
+   "district": "Herbitzheim",
+   "town": "Gersheim",
+   "address": "Barbarastraße 6, 66453 Gersheim",
+   "lat": 49.1662442,
+   "lng": 7.215291,
+   "website": "https://www.pfarrei-gersheim.de/angebote/buecherei/",
+   "opening_hours": "Mo 16:30-18:30",
+   "description": "Parish library with about 2,500 media and a children's reading corner in the basement of the Herbitzheim youth centre. Open Monday afternoons, closed during school holidays.",
+   "sources": [
+    "https://www.pfarrei-gersheim.de/angebote/buecherei/",
+    "https://epaper.wittich.de/frontend/catalogs/539784/1/pdf/complete.pdf"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "gemeindebucherei-walsheim-gersheim",
+   "name": "Gemeindebücherei Walsheim",
+   "category": "library",
+   "district": "Walsheim",
+   "town": "Gersheim",
+   "address": "Talweg 1, 66453 Gersheim",
+   "lat": 49.1560711,
+   "lng": 7.2333595,
+   "website": "https://gersheim.de/buch-des-monats-dezember-2026/",
+   "opening_hours": "Tu 17:00-18:00",
+   "description": "Municipal library of Gersheim in the \"Zur alten Schule\" village community house in Walsheim. Open one hour a week during school terms.",
+   "sources": [
+    "https://gersheim.de/buch-des-monats-dezember-2026/",
+    "https://epaper.wittich.de/frontend/catalogs/539784/1/pdf/complete.pdf"
+   ],
+   "confidence": "high"
+  },
+  {
+   "slug": "kob-ormesheim-mandelbachtal",
+   "name": "KÖB Ormesheim",
+   "category": "library",
+   "district": "Ormesheim",
+   "town": "Mandelbachtal",
+   "address": "Mauritiusstraße 1, 66399 Mandelbachtal",
+   "lat": 49.1965443,
+   "lng": 7.1444933,
+   "opening_hours": "Tu 16:30-18:30",
+   "description": "Catholic public library in the parish hall next to St. Mauritius church in Ormesheim. Open Tuesday afternoons, closed during school holidays.",
+   "sources": [
+    "https://pfarrei-deutschland.de/pfarrbrief/?pariCode=SWVDNWJQ",
+    "https://www.urlaub.saarland/veranstaltung/adventsfest-rund-um-die-kirche-st.-mauritius-953eed049f"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "kob-st-mauritius-erfweiler-ehlingen-mandelbachtal",
+   "name": "KÖB St. Mauritius Erfweiler-Ehlingen",
+   "category": "library",
+   "district": "Erfweiler-Ehlingen",
+   "town": "Mandelbachtal",
+   "address": "Ballweilerstraße, 66399 Mandelbachtal",
+   "lat": 49.1970667,
+   "lng": 7.1884256,
+   "website": "https://www.bibkat.de/erfweiler-ehlingen/",
+   "opening_hours": "We 16:00-18:00",
+   "description": "Small Catholic public library at St. Mauritius church on Ballweilerstraße. Open Wednesday afternoons.",
+   "sources": [
+    "https://www.bibkat.de/erfweiler-ehlingen/openings/",
+    "https://pfarrei-deutschland.de/pfarrbrief/?pariCode=SWVDNWJQ"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "slug": "kob-pralat-hartz-ommersheim-mandelbachtal",
+   "name": "KÖB Prälat Hartz Ommersheim",
+   "category": "library",
+   "district": "Ommersheim",
+   "town": "Mandelbachtal",
+   "address": "Hofstraße 4, 66399 Mandelbachtal",
+   "lat": 49.2196733,
+   "lng": 7.1567505,
+   "opening_hours": "We 17:00-19:00; Sa 10:00-12:00",
+   "description": "Catholic public library next to the church in Ommersheim, open Wednesday evenings and Saturday mornings.",
+   "osm_type": "way",
+   "osm_id": 295475611,
+   "sources": [
+    "https://www.literaturland-saar.de/orte/mandelbachtal/ommersheim/"
+   ],
+   "confidence": "low"
+  },
+  {
+   "slug": "papa-s-backstube-sankt-ingbert",
+   "name": "Papa's Backstube",
+   "category": "cafe",
+   "district": "Mitte",
+   "town": "Sankt Ingbert",
+   "address": "Ensheimer Straße 127, 66386 Sankt Ingbert",
+   "lat": 49.2674917,
+   "lng": 7.1054359,
+   "opening_hours": "Mo-Fr 06:00-14:00; Sa 07:00-13:00; Su 07:00-11:00",
+   "outdoor_seating": "no",
+   "description": "Small bakery on Ensheimer Straße with tables inside. Coffee and baked goods over the counter; open mornings until 14:00 on weekdays.",
+   "osm_type": "node",
+   "osm_id": 303705852,
+   "sources": [
+    "https://www.openstreetmap.org/node/303705852"
+   ]
+  }
+ ],
+ "archive": [
+  {
+   "slug": "kaffeehaus-ommersheim-blieskastel",
+   "reason": "Listed as permanently closed (speisekarte.de), no events announced"
+  },
+  {
+   "slug": "cafe-fraulein-ida-gersheim",
+   "reason": "No regular café service any more; events and private hire only"
+  },
+  {
+   "slug": "museumscafe-blieskastel",
+   "reason": "Römermuseum Schwarzenacker café: its own page says 'Wir haben geschlossen'"
+  }
+ ]
+}

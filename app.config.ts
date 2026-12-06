@@ -55,13 +55,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-location',
       {
         locationWhenInUsePermission:
-          'Cosurfing uses your location to show places to work near you. It is only used while you use the map.',
+          'Cosurfing uses your location to show places to work near you and to pin a place you suggest while you are there. It is only used while you use the app.',
       },
     ],
     [
       'expo-image-picker',
       {
         photosPermission: 'Cosurfing needs access to your photos to let you add photos of places.',
+        cameraPermission: 'Cosurfing uses the camera so you can take photos of a place while you are there.',
       },
     ],
   ],

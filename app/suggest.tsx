@@ -1,21 +1,35 @@
+import * as Location from 'expo-location';
+import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { CitySearch } from '@/components/CitySearch';
-import { Button, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
+import { Button, categoryLabel, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/env';
 import { normalizeWebsite } from '@/lib/format';
 import { clearSuggestionDraft, loadSuggestionDraft, saveSuggestionDraft, signUpHref, type SuggestionDraft } from '@/lib/funnel';
-import { createSuggestion, findCityByNameAndCountry, getActiveCities } from '@/lib/queries';
+import { MAX_USER_PHOTOS_PER_UPLOAD, pickImages, takePhoto, uploadPlacePhoto, uploadSuggestionPhoto } from '@/lib/photoUpload';
+import { createSuggestion, findCityByNameAndCountry, getActiveCities, nearestCityForPoint } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CitySearchResult, PlaceCategory } from '@/lib/types';
 
 type Step = 'details' | 'account';
+type LocationMode = 'gps' | 'address';
+type Position = NonNullable<SuggestionDraft['position']>;
+
+// Pinning a venue needs a fresh, precise fix. On web, expo-location spreads these over the browser
+// defaults, which would otherwise return the first fix of the page (`maximumAge: Infinity`).
+const POSITION_OPTIONS: Location.LocationOptions & PositionOptions = {
+  accuracy: Location.Accuracy.High,
+  maximumAge: 0,
+  timeout: 20000,
+};
+const LOW_ACCURACY_M = 100;
 
 export default function SuggestRoute() {
   const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
@@ -37,11 +51,23 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
   const [address, setAddress] = useState('');
   const [website, setWebsite] = useState('');
   const [notes, setNotes] = useState('');
+  const [mode, setMode] = useState<LocationMode>('gps');
+  const [position, setPosition] = useState<Position | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [noCityNearby, setNoCityNearby] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [failedPhotos, setFailedPhotos] = useState(0);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const autoSending = useRef(false);
+  const autoLocated = useRef(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -56,8 +82,12 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         setAddress(draft.address);
         setWebsite(draft.website);
         setNotes(draft.notes);
+        setMode(draft.locationMode ?? 'gps');
+        setPosition(draft.position ?? null);
+        setPhotos(draft.photos ?? []);
         setAwaitingAccount(draft.awaitingAccount);
         if (draft.awaitingAccount) setStep('account');
+        if (draft.website.trim() || draft.notes.trim()) setDetailsOpen(true);
       }
       // A search that found nothing (?name=...) starts a fresh suggestion unless one is already being written.
       if (presetName && !draft?.name.trim()) setName(presetName);
@@ -84,13 +114,68 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
 
   useEffect(() => {
     if (!hydrated || sent) return;
-    saveSuggestionDraft({ city, name, category, address, website, notes, awaitingAccount });
-  }, [hydrated, sent, city, name, category, address, website, notes, awaitingAccount]);
+    saveSuggestionDraft({ city, name, category, address, website, notes, locationMode: mode, position, photos, awaitingAccount });
+  }, [hydrated, sent, city, name, category, address, website, notes, mode, position, photos, awaitingAccount]);
+
+  const locate = useCallback(async () => {
+    setLocating(true);
+    setLocationError(null);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') {
+        setLocationError(strings.explore.locationDenied);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync(POSITION_OPTIONS);
+      const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null };
+      setPosition(next);
+      const nearest = isSupabaseConfigured ? await nearestCityForPoint(next.lat, next.lng).catch(() => null) : null;
+      setNoCityNearby(!nearest);
+      if (nearest) {
+        setCity(nearest);
+      } else {
+        setCity(null);
+        setCityCleared(true);
+      }
+    } catch {
+      setLocationError(strings.explore.locationUnavailable);
+    } finally {
+      setLocating(false);
+    }
+  }, []);
+
+  // Locate right away when the visitor already allowed it, so on site only the name is left to type.
+  useEffect(() => {
+    if (!hydrated || mode !== 'gps' || position || autoLocated.current) return;
+    autoLocated.current = true;
+    Location.getForegroundPermissionsAsync()
+      .then((perm) => {
+        if (perm.status === 'granted') locate();
+      })
+      .catch(() => undefined);
+  }, [hydrated, mode, position, locate]);
 
   const pickOtherCity = async (r: CitySearchResult) => {
     const label = `${r.name}, ${r.countryName}`;
     const existing = await findCityByNameAndCountry(r.name, r.countryCode).catch(() => null);
     setCity({ id: existing?.id ?? null, label });
+  };
+
+  const addPhotos = async (source: 'camera' | 'library') => {
+    setPhotoError(null);
+    try {
+      if (source === 'camera') {
+        const uri = await takePhoto();
+        if (uri) setPhotos((p) => [...p, uri].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
+        return;
+      }
+      const { uris } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length, () => setPhotoBusy(true));
+      setPhotos((p) => [...p, ...uris].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const validate = (): boolean => {
@@ -99,7 +184,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       return false;
     }
     if (!city || city.label.trim().length < 2) {
-      setError(strings.waitlist.missingCity);
+      setError(mode === 'gps' && !position ? strings.suggest.locate : strings.waitlist.missingCity);
       return false;
     }
     setError(null);
@@ -117,11 +202,24 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         cityText: city?.id ? null : (city?.label.trim() ?? null),
         name,
         category,
-        address: address.trim() || null,
+        address: mode === 'address' ? address.trim() || null : null,
         website: normalizeWebsite(website),
         notes: notes.trim() || null,
+        position: mode === 'gps' ? position : null,
       });
+      let failed = 0;
+      const rightsAcceptedAt = new Date().toISOString();
+      for (const [i, uri] of photos.entries()) {
+        setProgress(strings.suggest.uploadingPhotos(i + 1, photos.length));
+        try {
+          if (result.placeId) await uploadPlacePhoto(result.placeId, uri, 1000 + i, { userId: user.id, rightsAcceptedAt });
+          else await uploadSuggestionPhoto(result.suggestionId, user.id, uri);
+        } catch {
+          failed += 1;
+        }
+      }
       await clearSuggestionDraft();
+      setFailedPhotos(failed);
       setPublishedSlug(result.placeSlug);
       setSent(true);
     } catch (e) {
@@ -130,8 +228,9 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
-  }, [user, city, name, category, address, website, notes]);
+  }, [user, city, name, category, address, website, notes, mode, position, photos]);
 
   // A visitor who finished the form and just signed up gets their suggestion sent right away.
   useEffect(() => {
@@ -157,6 +256,29 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
 
   const redirect = '/suggest';
   const autoSendPending = Boolean(user && awaitingAccount && !sent);
+  const showCityPicker = mode === 'address' || noCityNearby || (!position && !locating && Boolean(locationError));
+
+  const cityPicker = (
+    <View style={[styles.field, styles.cityField]}>
+      <Text variant="smallStrong">{strings.suggest.city}</Text>
+      {city ? (
+        <View style={styles.selectedCity}>
+          <Icon name="map-pin" size={18} color={colors.accent} />
+          <Text variant="bodyStrong" style={styles.selectedCityLabel}>
+            {city.label}
+          </Text>
+          <Button title={strings.suggest.changeCity} variant="ghost" size="sm" onPress={changeCity} />
+        </View>
+      ) : (
+        <CitySearch
+          activeCities={cities.data ?? []}
+          onSelectActive={(c) => setCity({ id: c.id, label: `${c.name}, ${c.country_name}` })}
+          onSelectOther={pickOtherCity}
+          onManual={(q) => (q.length >= 2 ? setCity({ id: null, label: q }) : undefined)}
+        />
+      )}
+    </View>
+  );
 
   return (
     <Screen>
@@ -169,29 +291,33 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       {!isSupabaseConfigured ? <Notice tone="warning" body={strings.common.backendNotConfigured} /> : null}
 
       {sent ? (
-        publishedSlug ? (
-          <>
-            <Notice tone="success" body={isAdmin ? strings.suggest.published : strings.suggest.guidePublished} />
-            <Button title={strings.suggest.viewPlace} onPress={() => router.replace(`/place/${publishedSlug}`)} />
-            {isAdmin ? (
-              <Button title={strings.suggest.reviewQueue} variant="secondary" onPress={() => router.push('/admin')} />
-            ) : null}
-          </>
-        ) : isAdmin ? (
-          <>
-            <Notice tone="info" body={strings.suggest.adminNeedsCity} />
-            <Button title={strings.admin.suggestions} variant="secondary" onPress={() => router.push('/admin/suggestions')} />
-          </>
-        ) : (
-          <>
-            <Notice tone="success" body={strings.suggest.sent} />
-            <Button title={strings.common.back} variant="secondary" onPress={back} />
-          </>
-        )
+        <>
+          {publishedSlug ? (
+            <>
+              <Notice
+                tone="success"
+                body={position && mode === 'gps' ? strings.suggest.publishedHere : isAdmin ? strings.suggest.published : strings.suggest.guidePublished}
+              />
+              <Button title={strings.suggest.viewPlace} onPress={() => router.replace(`/place/${publishedSlug}`)} />
+              {isAdmin ? <Button title={strings.suggest.reviewQueue} variant="secondary" onPress={() => router.push('/admin')} /> : null}
+            </>
+          ) : isAdmin ? (
+            <>
+              <Notice tone="info" body={strings.suggest.adminNeedsCity} />
+              <Button title={strings.admin.suggestions} variant="secondary" onPress={() => router.push('/admin/suggestions')} />
+            </>
+          ) : (
+            <>
+              <Notice tone="success" body={strings.suggest.sent} />
+              <Button title={strings.common.back} variant="secondary" onPress={back} />
+            </>
+          )}
+          {failedPhotos > 0 ? <Notice tone="warning" body={strings.suggest.photosFailed(failedPhotos)} /> : null}
+        </>
       ) : !hydrated || autoSendPending ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.accent} />
-          {autoSendPending ? <Text tone="muted">{strings.suggest.sending}</Text> : null}
+          {autoSendPending ? <Text tone="muted">{progress ?? strings.suggest.sending}</Text> : null}
         </View>
       ) : (
         <>
@@ -202,7 +328,9 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
               <View style={styles.summary}>
                 <Text variant="smallStrong">{name.trim()}</Text>
                 <Text variant="small" tone="muted">
-                  {[city?.label, address.trim() || null].filter(Boolean).join(' · ')}
+                  {[city?.label, mode === 'address' ? address.trim() || null : position ? strings.suggest.located(position.accuracy) : null]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </View>
               <Notice tone="info" title={strings.suggest.accountTitle} body={strings.suggest.accountBody} />
@@ -212,63 +340,163 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
             </View>
           ) : (
             <View style={styles.form}>
+              <Input
+                label={strings.suggest.name}
+                value={name}
+                onChangeText={setName}
+                placeholder={strings.suggest.namePlaceholder}
+                maxLength={120}
+                autoCapitalize="words"
+                autoFocus={!name}
+                returnKeyType="done"
+              />
+
               <View style={styles.field}>
-                <Text variant="smallStrong">{strings.suggest.category}</Text>
+                <Text variant="smallStrong">{strings.suggest.location}</Text>
                 <View style={styles.chips}>
-                  <Chip label={strings.explore.coworking} icon="briefcase" color={colors.coworking} selected={category === 'coworking'} onPress={() => setCategory('coworking')} />
-                  <Chip label={strings.explore.cafe} icon="coffee" color={colors.cafe} selected={category === 'cafe'} onPress={() => setCategory('cafe')} />
-                  <Chip label={strings.explore.library} icon="book-open" color={colors.library} selected={category === 'library'} onPress={() => setCategory('library')} />
-                  <Chip label={strings.explore.coliving} icon="home" color={colors.coliving} selected={category === 'coliving'} onPress={() => setCategory('coliving')} />
-                  <Chip label={strings.explore.active} icon="mountain" color={colors.active} selected={category === 'active'} onPress={() => setCategory('active')} />
-                  <Chip label={strings.explore.hotel} icon="hotel" color={colors.hotel} selected={category === 'hotel'} onPress={() => setCategory('hotel')} />
+                  <Chip label={strings.suggest.modeGps} icon="crosshair" selected={mode === 'gps'} onPress={() => setMode('gps')} />
+                  <Chip label={strings.suggest.modeAddress} icon="edit-3" selected={mode === 'address'} onPress={() => setMode('address')} />
                 </View>
+                {mode === 'gps' ? (
+                  position ? (
+                    <View style={styles.locationCard}>
+                      <Icon name="map-pin" size={18} color={colors.accent} />
+                      <View style={styles.locationText}>
+                        <Text variant="bodyStrong">{city?.label ?? strings.suggest.located(null)}</Text>
+                        {city || position.accuracy !== null ? (
+                          <Text variant="small" tone="muted">
+                            {city ? strings.suggest.located(position.accuracy) : strings.suggest.accuracy(position.accuracy!)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Button title={strings.suggest.relocate} variant="ghost" size="sm" icon="refresh-cw" loading={locating} onPress={locate} />
+                    </View>
+                  ) : (
+                    <Button
+                      title={locating ? strings.suggest.locating : strings.suggest.locate}
+                      icon="crosshair"
+                      variant="secondary"
+                      fullWidth
+                      loading={locating}
+                      onPress={locate}
+                    />
+                  )
+                ) : null}
+                {mode === 'gps' && position?.accuracy && position.accuracy > LOW_ACCURACY_M ? (
+                  <Notice tone="warning" body={strings.suggest.lowAccuracy} />
+                ) : null}
+                {mode === 'gps' && locationError ? <Notice tone="warning" body={locationError} /> : null}
+                {mode === 'gps' && noCityNearby ? (
+                  <Text variant="small" tone="muted">
+                    {strings.suggest.gpsNoCity}
+                  </Text>
+                ) : null}
               </View>
 
-              <Input label={strings.suggest.name} value={name} onChangeText={setName} placeholder="e.g. Café Example" maxLength={120} autoCapitalize="words" />
+              {showCityPicker ? cityPicker : null}
+              {mode === 'address' ? (
+                <Input label={strings.suggest.address} optional value={address} onChangeText={setAddress} placeholder="Street and number" maxLength={200} />
+              ) : null}
 
-              <View style={[styles.field, styles.cityField]}>
-                <Text variant="smallStrong">{strings.suggest.city}</Text>
-                {city ? (
-                  <View style={styles.selectedCity}>
-                    <Icon name="map-pin" size={18} color={colors.accent} />
-                    <Text variant="bodyStrong" style={styles.selectedCityLabel}>
-                      {city.label}
-                    </Text>
-                    <Button title={strings.suggest.changeCity} variant="ghost" size="sm" onPress={changeCity} />
+              <View style={styles.field}>
+                <Text variant="smallStrong">
+                  {strings.suggest.photos}
+                  <Text variant="small" tone="muted">
+                    {'  '}optional
+                  </Text>
+                </Text>
+                {photos.length > 0 ? (
+                  <View style={styles.thumbs}>
+                    {photos.map((uri) => (
+                      <View key={uri} style={styles.thumb}>
+                        <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                        <Pressable
+                          onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                          disabled={busy}
+                          hitSlop={6}
+                          accessibilityRole="button"
+                          accessibilityLabel={strings.suggest.removePhoto}
+                          style={styles.thumbRemove}
+                        >
+                          <Icon name="x" size={14} color={colors.surface} />
+                        </Pressable>
+                      </View>
+                    ))}
                   </View>
                 ) : (
-                  <CitySearch
-                    activeCities={cities.data ?? []}
-                    onSelectActive={(c) => setCity({ id: c.id, label: `${c.name}, ${c.country_name}` })}
-                    onSelectOther={pickOtherCity}
-                    onManual={(q) => (q.length >= 2 ? setCity({ id: null, label: q }) : undefined)}
-                  />
+                  <Text variant="small" tone="muted">
+                    {strings.suggest.photosHint}
+                  </Text>
                 )}
+                {photoError ? <Notice tone="danger" body={photoError} /> : null}
+                {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+                  <View style={styles.chips}>
+                    {Platform.OS === 'web' ? (
+                      <Button title={strings.suggest.addPhotos} icon="camera" variant="secondary" size="sm" loading={photoBusy} onPress={() => addPhotos('library')} />
+                    ) : (
+                      <>
+                        <Button title={strings.suggest.takePhoto} icon="camera" variant="secondary" size="sm" onPress={() => addPhotos('camera')} />
+                        <Button title={strings.suggest.choosePhotos} icon="image" variant="secondary" size="sm" loading={photoBusy} onPress={() => addPhotos('library')} />
+                      </>
+                    )}
+                  </View>
+                ) : null}
               </View>
 
-              <Input label={strings.suggest.address} optional value={address} onChangeText={setAddress} placeholder="Street and number" maxLength={200} />
-              <Input
-                label={strings.suggest.website}
-                optional
-                value={website}
-                onChangeText={setWebsite}
-                placeholder="example.com"
-                autoCapitalize="none"
-                keyboardType="url"
-                maxLength={200}
-              />
-              <Input
-                label={strings.suggest.notes}
-                optional
-                value={notes}
-                onChangeText={setNotes}
-                placeholder={strings.suggest.notesPlaceholder}
-                multiline
-                maxLength={1000}
-              />
+              <View style={styles.details}>
+                <Pressable
+                  onPress={() => setDetailsOpen((o) => !o)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: detailsOpen }}
+                  style={({ pressed }) => [styles.detailsHeader, pressed && styles.detailsHeaderPressed]}
+                >
+                  <View style={styles.locationText}>
+                    <Text variant="bodyStrong">{strings.suggest.moreDetails}</Text>
+                    <Text variant="small" tone="muted">
+                      {strings.suggest.moreDetailsSummary(categoryLabel(category))}
+                    </Text>
+                  </View>
+                  <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+                </Pressable>
+                {detailsOpen ? (
+                  <View style={styles.detailsBody}>
+                    <View style={styles.field}>
+                      <Text variant="smallStrong">{strings.suggest.category}</Text>
+                      <View style={styles.chips}>
+                        <Chip label={strings.explore.coworking} icon="briefcase" color={colors.coworking} selected={category === 'coworking'} onPress={() => setCategory('coworking')} />
+                        <Chip label={strings.explore.cafe} icon="coffee" color={colors.cafe} selected={category === 'cafe'} onPress={() => setCategory('cafe')} />
+                        <Chip label={strings.explore.library} icon="book-open" color={colors.library} selected={category === 'library'} onPress={() => setCategory('library')} />
+                        <Chip label={strings.explore.coliving} icon="home" color={colors.coliving} selected={category === 'coliving'} onPress={() => setCategory('coliving')} />
+                        <Chip label={strings.explore.active} icon="mountain" color={colors.active} selected={category === 'active'} onPress={() => setCategory('active')} />
+                        <Chip label={strings.explore.hotel} icon="hotel" color={colors.hotel} selected={category === 'hotel'} onPress={() => setCategory('hotel')} />
+                      </View>
+                    </View>
+                    <Input
+                      label={strings.suggest.website}
+                      optional
+                      value={website}
+                      onChangeText={setWebsite}
+                      placeholder="example.com"
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      maxLength={200}
+                    />
+                    <Input
+                      label={strings.suggest.notes}
+                      optional
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder={strings.suggest.notesPlaceholder}
+                      multiline
+                      maxLength={1000}
+                    />
+                  </View>
+                ) : null}
+              </View>
 
               {error ? <Notice tone="danger" body={error} /> : null}
               <Text variant="small" tone="muted">
+                {strings.suggest.researchNote}{' '}
                 {isAdmin
                   ? strings.suggest.adminReviewNote
                   : isLocalGuide
@@ -277,12 +505,12 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                 {!user ? ` ${strings.suggest.draftSaved}` : ''}
               </Text>
               <Button
-                title={user ? (publishesDirectly ? strings.suggest.publish : strings.suggest.submit) : strings.suggest.continueToAccount}
+                title={progress ?? (user ? (publishesDirectly ? strings.suggest.publish : strings.suggest.submit) : strings.suggest.continueToAccount)}
                 size="lg"
                 fullWidth
                 loading={busy}
                 onPress={submit}
-                disabled={!isSupabaseConfigured}
+                disabled={!isSupabaseConfigured || locating}
               />
             </View>
           )}
@@ -379,6 +607,71 @@ const styles = StyleSheet.create({
   },
   selectedCityLabel: {
     flex: 1,
+  },
+  locationCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.sm,
+    minHeight: 56,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  locationText: {
+    flex: 1,
+    gap: 2,
+  },
+  thumbs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  thumb: {
+    width: 80,
+    height: 80,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.bgMuted,
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  thumbRemove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  details: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  detailsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  detailsHeaderPressed: {
+    backgroundColor: colors.bgSubtle,
+  },
+  detailsBody: {
+    gap: spacing.lg,
+    padding: spacing.lg,
+    paddingTop: 0,
   },
   summary: {
     gap: 2,

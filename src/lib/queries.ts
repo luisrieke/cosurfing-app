@@ -838,7 +838,8 @@ export async function createSuggestion(input: {
   address: string | null;
   website: string | null;
   notes: string | null;
-}): Promise<{ placeSlug: string | null }> {
+  position: { lat: number; lng: number; accuracy: number | null } | null;
+}): Promise<{ suggestionId: string; placeId: string | null; placeSlug: string | null }> {
   const sb = requireSupabase();
   const { data, error } = await sb
     .from('place_suggestions')
@@ -851,20 +852,32 @@ export async function createSuggestion(input: {
       address: input.address,
       website: input.website,
       notes: input.notes,
+      lat: input.position?.lat ?? null,
+      lng: input.position?.lng ?? null,
+      location_accuracy_m: input.position?.accuracy ?? null,
     })
     .select('id')
     .single();
   throwIf(error);
+  const suggestionId = data!.id as string;
   const { data: row, error: rowError } = await sb
     .from('place_suggestions')
     .select('place_id')
-    .eq('id', data!.id)
+    .eq('id', suggestionId)
     .single();
   throwIf(rowError);
-  if (!row?.place_id) return { placeSlug: null };
+  if (!row?.place_id) return { suggestionId, placeId: null, placeSlug: null };
   const { data: place, error: placeError } = await sb.from('places').select('slug').eq('id', row.place_id).maybeSingle();
   throwIf(placeError);
-  return { placeSlug: (place?.slug as string | undefined) ?? null };
+  return { suggestionId, placeId: row.place_id as string, placeSlug: (place?.slug as string | undefined) ?? null };
+}
+
+/** The Cosurfing city within 60 km of a GPS position, if there is one. */
+export async function nearestCityForPoint(lat: number, lng: number): Promise<{ id: string; label: string } | null> {
+  const { data, error } = await requireSupabase().rpc('nearest_city_for_point', { p_lat: lat, p_lng: lng });
+  throwIf(error);
+  const row = (data as { id: string; name: string; country_name: string }[] | null)?.[0];
+  return row ? { id: row.id, label: `${row.name}, ${row.country_name}` } : null;
 }
 
 export async function createReport(
