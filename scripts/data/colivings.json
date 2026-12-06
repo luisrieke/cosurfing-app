@@ -799,12 +799,13 @@
   "non_guest_work": "unknown",
   "non_guest_note": null,
   "min_stay": "7 nights",
-  "description": "Coliving in the Auberge Au Petit Vélan, in the last village before the Great St Bernard pass: 4 private and 3 shared rooms for 10 to 15 colivers, a bar and coworking room, kitchen, lounge, sauna and fireplace. Wi-Fi of about 100 Mbps per the FAQ. A twin room is CHF 400 per 7 nights outside winter, CHF 470 in winter.",
+  "description": "Coliving in the Auberge Au Petit Vélan, in the last village before the Great St Bernard pass: 4 private and 3 shared rooms for 10 to 15 colivers, a bar and coworking room, kitchen, lounge, sauna and fireplace. Wi-Fi of about 100 Mbps per the FAQ. A twin room is CHF 400 per 7 nights outside winter, CHF 470 in winter. Partner of Tursi Digital Nomads: their 10-day \"Tursi Gold\" coliving runs here from 4 to 13 December 2026, with skiing, winter hikes, shared dinners, 24/7 coworking and the Snowmad Fest in Liddes (EUR 350 per person in a shared room, booking on request, alumni first).",
   "sources": [
    "https://coliving.frilingue.ch/coliving-petitvelan",
    "https://coliving.frilingue.ch/prices-booking",
    "https://coliving.frilingue.ch/faq",
-   "https://coliving-petitvelan.ch/en"
+   "https://coliving-petitvelan.ch/en",
+   "https://tursidigitalnomads.pro/"
   ],
   "confidence": "high",
   "checked_on": "2026-12-06"
