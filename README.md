@@ -76,7 +76,7 @@ The old seeded example places have been removed from the project; if any remain 
 
 | Data | Source | License / attribution |
 | --- | --- | --- |
-| Cities, population, coordinates | [GeoNames](https://www.geonames.org) `cities500` (≥ 500,000 inhabitants) + `scripts/data/nomad-hotspots.json` | CC BY 4.0, credited in the footer |
+| Cities, population, coordinates | [GeoNames](https://www.geonames.org) `cities500` (≥ 500,000 inhabitants) + `scripts/data/nomad-hotspots.json`. Germany and France go down to 20,000 inhabitants (`--country DE` / `--country FR --min-population 20000 --dedupe-km 6`; suburbs inside a bigger city's crawl area are dropped) | CC BY 4.0, credited in the footer |
 | City cover photos | Wikimedia Commons via Wikidata (P18); infobox montages are swapped for a single photo of the city's Wikipedia article (`scripts/lib/covers.mjs`) | Per-photo license + author stored in `cities.cover_attribution` / `cover_source_url`, shown on the city page |
 | Places and their tags (Wi‑Fi, outlets, hours, website…) | OpenStreetMap via [QLever](https://qlever.cs.uni-freiburg.de) SPARQL, Overpass as fallback | ODbL, "© OpenStreetMap contributors" on every page with OSM data, plus an "edit on OSM" link |
 | Day pass, advertised Mbit/s, phone booths, 24/7, laptop policy | The venue's own public website (`enrich-places`) | Each fact is stored with the sentence and URL it came from and shown with its source |
