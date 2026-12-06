@@ -539,5 +539,6 @@
   { "name": "Penzance", "country_code": "GB", "lat": 50.1186, "lng": -5.5371, "population": 21000, "wiki": "Penzance", "timezone": "Europe/London", "region": "England" },
   { "name": "Kingston", "country_code": "CA", "lat": 44.2312, "lng": -76.486, "population": 136000, "wiki": "Kingston, Ontario", "timezone": "America/Toronto", "region": "Ontario" },
   { "name": "London", "country_code": "CA", "lat": 42.9849, "lng": -81.2453, "population": 420000, "wiki": "London, Ontario", "timezone": "America/Toronto", "region": "Ontario" },
-  { "name": "Salt Lake City", "country_code": "US", "lat": 40.7608, "lng": -111.891, "population": 200000, "wiki": "Salt Lake City", "timezone": "America/Denver", "region": "Utah" }
+  { "name": "Salt Lake City", "country_code": "US", "lat": 40.7608, "lng": -111.891, "population": 200000, "wiki": "Salt Lake City", "timezone": "America/Denver", "region": "Utah" },
+  { "name": "Reims", "country_code": "FR", "lat": 49.2583, "lng": 4.0317, "population": 180000, "wiki": "Reims", "timezone": "Europe/Paris", "region": "Grand Est" }
 ]
