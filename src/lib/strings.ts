@@ -1263,6 +1263,7 @@ export const strings = {
     notFound: 'This profile is not available.',
     signInToRead: 'Create a free account to read this review.',
     stopAutoPublish: 'Stop auto-publish',
+    openAvatar: 'Open profile photo',
     allowAutoPublish: 'Allow auto-publish',
   },
   plus: {

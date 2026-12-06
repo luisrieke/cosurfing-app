@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ImageViewer } from '@/components/ImageViewer';
 import { Stars } from '@/components/Reviews';
 import { ReportButton } from '@/components/ReportButton';
 import { LevelMark, UserAvatar } from '@/components/UserBadge';
@@ -35,7 +36,7 @@ import {
   setGuideRevoked,
   unlockReview,
 } from '@/lib/queries';
-import { previewUrl, signedPhotoUrls } from '@/lib/storage';
+import { avatarUrl, previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceCategory } from '@/lib/types';
@@ -65,6 +66,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const mapRef = useRef<MapHandle>(null);
   const [revoking, setRevoking] = useState(false);
   const [unlocking, setUnlocking] = useState<string | null>(null);
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   const markers = useMemo(
     () =>
@@ -152,7 +154,17 @@ function ProfileScreen({ userId }: { userId: string }) {
 
       <Card style={styles.header}>
         <View style={styles.identity}>
-          <UserAvatar name={person.display_name} path={person.avatar_path} size={64} />
+          {person.avatar_path ? (
+            <Pressable
+              onPress={() => setAvatarOpen(true)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={strings.profile.openAvatar}
+            >
+              <UserAvatar name={person.display_name} path={person.avatar_path} size={64} />
+            </Pressable>
+          ) : (
+            <UserAvatar name={person.display_name} path={person.avatar_path} size={64} />
+          )}
           <View style={styles.identityText}>
             <Text variant="title">{person.display_name}</Text>
             <LevelMark points={person.points} pending={person.points_pending} guide={person.is_guide} />
@@ -191,6 +203,10 @@ function ProfileScreen({ userId }: { userId: string }) {
         ) : null}
         {!own ? <ReportButton type="profile" id={person.id} label /> : null}
       </Card>
+      <ImageViewer
+        uri={avatarOpen && person.avatar_path ? avatarUrl(person.avatar_path) : null}
+        onClose={() => setAvatarOpen(false)}
+      />
 
       <Section title={strings.profile.places}>
         {places.loading && !places.data ? (

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ImageViewer } from '@/components/ImageViewer';
 import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
@@ -775,25 +776,6 @@ export function MenuGallery({
   );
 }
 
-function ImageViewer({ uri, onClose }: { uri: string | null; onClose: () => void }) {
-  return (
-    <Modal visible={uri !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.viewer}>
-        {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" /> : null}
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={strings.costs.closeMenu}
-          hitSlop={12}
-          style={styles.viewerClose}
-        >
-          <Icon name="x" size={22} color="#fff" />
-        </Pressable>
-      </View>
-    </Modal>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Wi-Fi notes (members only)
 // ---------------------------------------------------------------------------
@@ -1267,18 +1249,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.xs,
-  },
-  viewer: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
-  },
-  viewerClose: {
-    position: 'absolute',
-    top: spacing.xl,
-    right: spacing.lg,
-    padding: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   distribution: {
     flexDirection: 'row',
