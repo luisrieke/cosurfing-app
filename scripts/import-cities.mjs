@@ -118,6 +118,11 @@ function zoomFor(radiusKm) {
 
 // Feature codes that are not cities in their own right (sections, abandoned, historical, ...).
 const EXCLUDED_CODES = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH', 'PPLR', 'STLMT']);
+// GeoNames rows that are not a town of their own or carry another town's data.
+const EXCLUDED_GEONAMES_IDS = new Set([
+  7284896, // Marseille 15 (an arrondissement of Marseille)
+  2978771, // Saint-Leu, FR: La Réunion's population on a point in Burgundy
+]);
 
 async function loadGeoNames(minPopulation) {
   const zip = await download('https://download.geonames.org/export/dump/cities15000.zip', 'cities15000.zip');
@@ -144,6 +149,7 @@ async function loadGeoNames(minPopulation) {
     const c = line.split('\t');
     const population = Number(c[14]);
     if (c[6] !== 'P' || EXCLUDED_CODES.has(c[7]) || !(population >= minPopulation)) continue;
+    if (EXCLUDED_GEONAMES_IDS.has(Number(c[0]))) continue;
     if (COUNTRY && c[8] !== COUNTRY) continue;
     const country = countries.get(c[8]);
     if (!country) continue;
