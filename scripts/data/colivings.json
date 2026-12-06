@@ -786,26 +786,28 @@
  },
  {
   "name": "Frilingue Coliving Petit Vélan",
-  "website": "https://coliving.frilingue.ch/coliving-petitvelan2",
+  "website": "https://coliving.frilingue.ch/coliving-petitvelan",
   "country_code": "CH",
   "town": "Bourg-Saint-Pierre",
   "region": "Valais",
   "address": "Rue du Bourg 26, 1946 Bourg-Saint-Pierre",
-  "lat": 45.95021,
-  "lng": 7.20792,
+  "lat": 45.95016,
+  "lng": 7.20788,
   "coords_precision": "address",
   "season": "year_round",
   "season_note": null,
   "non_guest_work": "unknown",
   "non_guest_note": null,
-  "min_stay": null,
-  "description": "Small coliving and coworking house in the last village before the Great St Bernard pass, with seven rooms, a bar-coworking room and community dinners.",
+  "min_stay": "7 nights",
+  "description": "Coliving in the Auberge Au Petit Vélan, in the last village before the Great St Bernard pass: 4 private and 3 shared rooms for 10 to 15 colivers, a bar and coworking room, kitchen, lounge, sauna and fireplace. Wi-Fi of about 100 Mbps per the FAQ. A twin room is CHF 400 per 7 nights outside winter, CHF 470 in winter.",
   "sources": [
-   "https://coliving.frilingue.ch/coliving-petitvelan2",
-   "https://coliving.frilingue.ch/faq"
+   "https://coliving.frilingue.ch/coliving-petitvelan",
+   "https://coliving.frilingue.ch/prices-booking",
+   "https://coliving.frilingue.ch/faq",
+   "https://coliving-petitvelan.ch/en"
   ],
-  "confidence": "medium",
-  "checked_on": "2026-11-06"
+  "confidence": "high",
+  "checked_on": "2026-12-06"
  },
  {
   "name": "Frilingue Coliving Adrenalin Braunwald",
@@ -854,6 +856,30 @@
   "checked_on": "2026-11-06"
  },
  {
+  "name": "SoHome Le Châble",
+  "website": "https://sohomeliving.co/le-chable",
+  "country_code": "CH",
+  "town": "Le Châble",
+  "region": "Valais",
+  "address": "La Vieille Rue 1-3, 1934 Le Châble",
+  "lat": 46.080092,
+  "lng": 7.211483,
+  "coords_precision": "address",
+  "season": "year_round",
+  "season_note": null,
+  "non_guest_work": "yes",
+  "non_guest_note": "Coworking open to non-guests: CHF 25 per day, CHF 220 for 10 days, CHF 260 per month",
+  "min_stay": null,
+  "description": "Village house in Le Châble's old centre, a short walk from the Verbier gondola and the station, with five rooms (from CHF 90 per room per night), a shared kitchen, living room, terrace and a coworking room with fibre Wi-Fi, monitors and a printer.",
+  "sources": [
+   "https://sohomeliving.co/le-chable",
+   "https://www.verbier.ch (SoHome listing 4715271)",
+   "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/"
+  ],
+  "confidence": "high",
+  "checked_on": "2026-12-06"
+ },
+ {
   "name": "Hubs Workation Lenk",
   "website": "https://www.hubs.travel/destinations/swiss-alps-lenk",
   "country_code": "CH",
@@ -900,26 +926,50 @@
  },
  {
   "name": "Swiss Alps Coliving (Auberge des Alpes)",
-  "website": "https://coliving.frilingue.ch/aubergedesalpes",
+  "website": "https://swissalpscoliving.com/",
   "country_code": "CH",
   "town": "Liddes",
   "region": "Valais",
-  "address": null,
-  "lat": 45.9917,
-  "lng": 7.18652,
-  "coords_precision": "town",
+  "address": "Rue du Fond de Ville 9, 1945 Liddes",
+  "lat": 45.99279,
+  "lng": 7.184944,
+  "coords_precision": "address",
   "season": "year_round",
   "season_note": null,
   "non_guest_work": "unknown",
   "non_guest_note": null,
   "min_stay": null,
-  "description": "Crowdfunded coliving in a converted old hotel at 1,346 m in the Entremont valley, with 10 rooms for about 22 colivers, a mountain-view workspace and a shared kitchen.",
+  "description": "Crowdfunded coliving in the converted Auberge des Alpes at 1,346 m in the Entremont valley, with 10 rooms for about 22 colivers, a mountain-view workspace and a shared kitchen. A shared room is CHF 275 and a twin or double CHF 588 per 7 nights; 28-night stays cost CHF 700 or CHF 1,500.",
   "sources": [
+   "https://swissalpscoliving.com/",
    "https://coliving.frilingue.ch/aubergedesalpes",
-   "https://coliving.frilingue.ch/faq"
+   "https://www.saint-bernard.ch (Swiss Alps Coliving listing 50353)"
+  ],
+  "confidence": "high",
+  "checked_on": "2026-12-06"
+ },
+ {
+  "name": "Frilingue Coliving Relais de Dranse",
+  "website": "https://coliving.frilingue.ch/coliving-relais",
+  "country_code": "CH",
+  "town": "Liddes",
+  "region": "Valais",
+  "address": "Route de la Dranse 2, 1945 Liddes",
+  "lat": 45.987358,
+  "lng": 7.183807,
+  "coords_precision": "address",
+  "season": "seasonal",
+  "season_note": "Open April to June and August to December; beds are booked only through events such as Swiss Nomad Fest and Nomad Workations",
+  "non_guest_work": "unknown",
+  "non_guest_note": null,
+  "min_stay": null,
+  "description": "Frilingue's event house in the Café de Dranse building below Liddes, with 9 shared rooms for up to 40 people, a workspace, garden, billiards and sauna. It hosts Swiss Nomad Fest (30 August to 6 September 2026) and Nomad Workations rather than open bookings.",
+  "sources": [
+   "https://coliving.frilingue.ch/coliving-relais",
+   "https://coliving.frilingue.ch/prices-booking"
   ],
   "confidence": "medium",
-  "checked_on": "2026-11-06"
+  "checked_on": "2026-12-06"
  },
  {
   "name": "Outsite Bogotá - Parque 93",
