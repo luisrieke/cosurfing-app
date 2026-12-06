@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clusterCities, type MapCluster, type MapHandle, type MapViewport, PlacesMap } from '@/components/map';
@@ -147,6 +147,30 @@ export default function HomeScreen() {
       else next.add(category);
       return next.size === PLACE_CATEGORIES.length ? new Set() : next;
     });
+
+  // On web the address bar follows the camera, so a copied or shared link opens the same view.
+  // The start view is left out of the address: writing the default view would make a reload skip
+  // "show me what is around me".
+  const onMoveEnd = useCallback(
+    (v: MapViewport) => {
+      setViewport(v);
+      if (Platform.OS !== 'web' || typeof window === 'undefined' || window.location.pathname !== '/') return;
+      const lat = v.center.lat.toFixed(5);
+      const lng = v.center.lng.toFixed(5);
+      const zoom = String(Math.round(v.zoom * 100) / 100);
+      const atStart =
+        lat === initial.center.lat.toFixed(5) &&
+        lng === initial.center.lng.toFixed(5) &&
+        zoom === String(Math.round(initial.zoom * 100) / 100);
+      if (atStart) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('lat', lat);
+      url.searchParams.set('lng', lng);
+      url.searchParams.set('zoom', zoom);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    },
+    [initial],
+  );
 
   const zoomedIn = viewport !== null && viewport.zoom >= MIN_ZOOM;
 
@@ -304,7 +328,7 @@ export default function HomeScreen() {
         onSelect={setSelectedId}
         onClusterPress={openCluster}
         userLocation={location.location}
-        onMoveEnd={setViewport}
+        onMoveEnd={onMoveEnd}
         showControls={isDesktop}
         style={StyleSheet.absoluteFill}
       />
