@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 
 import { AdSlot } from '@/components/AdSlot';
-import { type MapHandle, PlacesMap } from '@/components/map';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SearchField } from '@/components/SearchField';
 import { Shade } from '@/components/Shade';
@@ -32,7 +31,6 @@ import { usePaged } from '@/hooks/usePaged';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
-import { useUserLocation } from '@/hooks/useUserLocation';
 import { useAuth } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { formatMbps } from '@/lib/format';
@@ -105,12 +103,8 @@ export function CityRankingScreen({
   const [openNow, setOpenNow] = useState(false);
   const [workNow, setWorkNow] = useState(false);
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'list' | 'map'>('list');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [interstitial, setInterstitial] = useState(false);
   const q = useDebounced(query.trim(), 250);
-  const mapRef = useRef<MapHandle | null>(null);
-  const location = useUserLocation();
 
   const now = useNow();
   const timeFilter = openNow || workNow;
@@ -154,19 +148,21 @@ export function CityRankingScreen({
         : ranking.items,
     [ranking.items, timeFilter, localMinute, openNow, workNow],
   );
-  const markers = useMemo(
-    () => items.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, category: p.category, name: p.name })),
-    [items],
-  );
-  const selected = items.find((p) => p.id === selectedId) ?? null;
   const compact = width < 640;
   const sideBySide = width >= 1024;
   const suggestTarget: SuggestTarget = { city: city.slug, name: q || null };
 
-  const locateOnMap = async () => {
-    const here = await location.request();
-    if (here) mapRef.current?.flyTo(here, 15);
-  };
+  // The home map only loads places from zoom 9 on, so a city never opens zoomed out further than that.
+  const openMap = () =>
+    router.push({
+      pathname: '/',
+      params: {
+        lat: String(city.lat),
+        lng: String(city.lng),
+        zoom: String(Math.max(city.zoom || 12, 10)),
+        ...(reviewed ? { reviewed: '1' } : null),
+      },
+    });
 
   const loadMore = async () => {
     if (!user && (await canShowInterstitial())) {
@@ -177,7 +173,7 @@ export function CityRankingScreen({
   };
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (view !== 'list' || !user) return;
+    if (!user) return;
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
     if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 1200) ranking.loadMore();
   };
@@ -406,13 +402,7 @@ export function CityRankingScreen({
                   placeholder={strings.city.searchPlaceholder}
                   style={styles.search}
                 />
-                <Button
-                  title={view === 'list' ? strings.city.showMap : strings.city.showList}
-                  icon={view === 'list' ? 'map' : 'list'}
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => setView(view === 'list' ? 'map' : 'list')}
-                />
+                <Button title={strings.city.showMap} icon="map" variant="secondary" size="sm" onPress={openMap} />
               </View>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -494,60 +484,6 @@ export function CityRankingScreen({
                     onAction={() => router.push(suggestRoute(suggestTarget))}
                   />
                 )
-              ) : view === 'map' ? (
-                <View style={styles.mapWrap}>
-                  <View style={styles.mapActions}>
-                    <Button
-                      title={strings.city.nearMe}
-                      icon="navigation"
-                      variant="secondary"
-                      size="sm"
-                      loading={location.status === 'loading'}
-                      onPress={() => void locateOnMap()}
-                    />
-                    <Button
-                      title={strings.city.fullMap}
-                      icon="maximize-2"
-                      variant="secondary"
-                      size="sm"
-                      onPress={() =>
-                        router.push({
-                          pathname: '/',
-                          params: {
-                            lat: String(city.lat),
-                            lng: String(city.lng),
-                            zoom: String(city.zoom),
-                            ...(reviewed ? { reviewed: '1' } : null),
-                          },
-                        })
-                      }
-                    />
-                  </View>
-                  {location.message ? <Notice tone="warning" body={location.message} /> : null}
-                  <PlacesMap
-                    ref={mapRef}
-                    center={{ lat: city.lat, lng: city.lng }}
-                    zoom={city.zoom}
-                    markers={markers}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    userLocation={location.location}
-                    showControls={isDesktop}
-                    style={compact ? styles.mapCompact : styles.map}
-                  />
-                  {selected ? (
-                    <RankedPlaceRow
-                      place={selected}
-                      rank={items.indexOf(selected) + 1}
-                      signedIn={Boolean(user)}
-                      compact={compact}
-                      timezone={city.timezone}
-                      now={now}
-                      showWork={workNow}
-                      onPress={() => router.push(`/place/${selected.slug}`)}
-                    />
-                  ) : null}
-                </View>
               ) : (
                 list
               )}
@@ -706,24 +642,6 @@ const styles = StyleSheet.create({
   },
   gate: {
     marginVertical: spacing.lg,
-  },
-  mapWrap: {
-    gap: spacing.sm,
-  },
-  mapActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  map: {
-    height: 560,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-  },
-  mapCompact: {
-    height: 340,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
   },
   more: {
     marginVertical: spacing.lg,
