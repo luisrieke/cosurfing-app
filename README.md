@@ -42,6 +42,7 @@ scripts/
   import-cities.mjs      GeoNames ≥500k + nomad hotspots + Wikimedia cover photos → cities + crawl queue
   import-colivings.mjs   scripts/data/colivings.json → idempotent SQL upsert (nearest city within 40 km)
   import-founder-hubs.mjs      scripts/data/founder-hubs.json → idempotent SQL upsert of startup campuses / founder communities (coworking, access "members")
+  import-db-lounges.mjs        scripts/data/db-lounges.json → idempotent SQL upsert of every Deutsche Bahn DB Lounge (coworking, access "members")
   replace-collage-covers.mjs   Finds collage covers of imported cities and writes SQL that swaps in single photos
   import-discoveries.mjs scripts/data/discovery/*.json (curated active spaces / hotel lobbies with evidence) → SQL for discovery_import_curated
 supabase/
@@ -76,6 +77,7 @@ The old seeded example places have been removed from the project; if any remain 
 | Day pass, advertised Mbit/s, phone booths, 24/7, laptop policy | The venue's own public website (`enrich-places`) | Each fact is stored with the sentence and URL it came from and shown with its source |
 | Colivings | Researched by hand from each operator's own website: `scripts/data/colivings.json` (with the pages checked in `sources`), imported with `scripts/import-colivings.mjs` | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
 | Founder hubs (STATION F, J floor, Founders House, The Sandbox) | Researched by hand from each hub's own pages: `scripts/data/founder-hubs.json` (with the pages checked in `sources`), imported with `scripts/import-founder-hubs.mjs`. Listed as coworking with access "members", or "application" for hubs you can only join by applying (The Sandbox) | Coordinates geocoded with OSM Nominatim (ODbL); descriptions are our own words |
+| DB Lounges (Deutsche Bahn) | Locations, hours, access rules and amenities from [bahn.de/service/zug/db-lounge](https://www.bahn.de/service/zug/db-lounge): `scripts/data/db-lounges.json`, imported with `scripts/import-db-lounges.mjs`. Listed as coworking with access "members" (1st class Flexpreis, BahnCard 100 1st class or BahnBonus status); lounges already crawled from OSM are updated in place and their fields locked | Coordinates from OpenStreetMap (ODbL), Köln Hbf from OSM Nominatim; descriptions are our own words |
 | Active spaces, hotel lobbies | OpenStreetMap via QLever/Overpass (`discover-places`), then the venue's own website (`verify-places`); hand-checked lists in `scripts/data/discovery/` | Every claim is stored as a quote with its URL in `discovery_evidence` and shown on the place page ("Why it is on Cosurfing") |
 | Reviews, detail ratings, speed tests | Users | Speed tests use Cloudflare's public speed endpoints. `submit_speed_test` checks GPS distance, accuracy and network type on the server; only tests confirmed on site count toward a place's medians |
 
