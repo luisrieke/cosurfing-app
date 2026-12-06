@@ -7,6 +7,7 @@
  *
  *   node scripts/import-colivings.mjs > /tmp/colivings.sql
  *   node scripts/import-colivings.mjs --status draft > /tmp/colivings.sql   # import unpublished
+ *   node scripts/import-colivings.mjs --country CH > /tmp/colivings.sql     # only one country
  *
  * Each coliving goes to the nearest active city within MAX_CITY_KM. Entries without such a city
  * are skipped and listed in the `skipped` column of the result: add their town to
@@ -21,6 +22,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const statusArg = args.indexOf('--status');
 const STATUS = statusArg >= 0 ? args[statusArg + 1] : 'published';
+const countryArg = args.indexOf('--country');
+const COUNTRY = countryArg >= 0 ? args[countryArg + 1]?.toUpperCase() : null;
 const MAX_CITY_KM = 40;
 
 if (!['published', 'draft'].includes(STATUS)) throw new Error('--status must be published or draft');
@@ -50,6 +53,7 @@ const items = entries.map((e) => {
   seen.add(slug);
   if (!Number.isFinite(e.lat) || !Number.isFinite(e.lng)) throw new Error(`${e.name}: no coordinates`);
   if (!SEASONS.has(e.season) || !ACCESS.has(e.non_guest_work)) throw new Error(`${e.name}: bad season or access value`);
+  if (COUNTRY && e.country_code !== COUNTRY) return null;
   return {
     slug,
     name: e.name.slice(0, 120),
@@ -65,7 +69,7 @@ const items = entries.map((e) => {
     min_stay: e.min_stay ?? null,
     checked_on: e.checked_on,
   };
-});
+}).filter(Boolean);
 
 const json = JSON.stringify(items).replace(/'/g, "''");
 

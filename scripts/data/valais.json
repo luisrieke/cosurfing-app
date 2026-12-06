@@ -1,0 +1,489 @@
+{
+  "towns": [
+    {
+      "name": "Verbier",
+      "slug": "verbier",
+      "geonames_id": 2658168,
+      "lat": 46.096101,
+      "lng": 7.228677,
+      "population": 3296,
+      "cover_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Verbier%2C_Switzerland%2C_in_2011.jpg/1280px-Verbier%2C_Switzerland%2C_in_2011.jpg",
+      "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Verbier%2C_Switzerland%2C_in_2011.jpg/500px-Verbier%2C_Switzerland%2C_in_2011.jpg",
+      "cover_attribution": "Photo: Leo-setä, CC BY 2.0, via Wikimedia Commons",
+      "cover_source_url": "https://commons.wikimedia.org/wiki/File:Verbier,_Switzerland,_in_2011.jpg"
+    },
+    {
+      "name": "Le Châble",
+      "slug": "le-chable",
+      "geonames_id": 2659979,
+      "lat": 46.080146,
+      "lng": 7.212503,
+      "population": null,
+      "cover_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Eglise_du_Chable.jpg/1280px-Eglise_du_Chable.jpg",
+      "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Eglise_du_Chable.jpg/500px-Eglise_du_Chable.jpg",
+      "cover_attribution": "Photo: Olivier Bruchez, CC BY-SA 2.0, via Wikimedia Commons",
+      "cover_source_url": "https://commons.wikimedia.org/wiki/File:Eglise_du_Chable.jpg"
+    },
+    {
+      "name": "Orsières",
+      "slug": "orsieres",
+      "geonames_id": 2659281,
+      "lat": 46.030068,
+      "lng": 7.145363,
+      "population": 2630,
+      "cover_url": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Orsieres-Village.jpg",
+      "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Orsieres-Village.jpg/500px-Orsieres-Village.jpg",
+      "cover_attribution": "Photo: Roland Zumbuehl, CC BY 3.0, via Wikimedia Commons",
+      "cover_source_url": "https://commons.wikimedia.org/wiki/File:Orsieres-Village.jpg"
+    },
+    {
+      "name": "Liddes",
+      "slug": "liddes",
+      "geonames_id": 2659897,
+      "lat": 45.991701,
+      "lng": 7.186525,
+      "population": 659,
+      "cover_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Liddes_village.jpg/1280px-Liddes_village.jpg",
+      "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Liddes_village.jpg/500px-Liddes_village.jpg",
+      "cover_attribution": "Photo: Dodoïste, CC0, via Wikimedia Commons",
+      "cover_source_url": "https://commons.wikimedia.org/wiki/File:Liddes_village.jpg"
+    },
+    {
+      "name": "Bourg-Saint-Pierre",
+      "slug": "bourg-saint-pierre",
+      "geonames_id": 2661428,
+      "lat": 45.948925,
+      "lng": 7.208827,
+      "population": 212,
+      "cover_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Bourg-Saint-Pierre.JPG/1280px-Bourg-Saint-Pierre.JPG",
+      "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Bourg-Saint-Pierre.JPG/500px-Bourg-Saint-Pierre.JPG",
+      "cover_attribution": "Photo: ChristiaanPR, CC0, via Wikimedia Commons",
+      "cover_source_url": "https://commons.wikimedia.org/wiki/File:Bourg-Saint-Pierre.JPG"
+    }
+  ],
+  "crawl": [
+    { "slug": "verbier", "radius_km": 2.5, "covers": "Verbier station, Médran, Place Blanche, Plan Pra" },
+    { "slug": "le-chable", "radius_km": 1.5, "covers": "Le Châble, Villette, Cotterg, Montagnier" },
+    { "slug": "orsieres", "radius_km": 2, "covers": "Orsières village and station" },
+    { "slug": "liddes", "radius_km": 2, "covers": "Liddes, Fond de Ville, Dranse" },
+    { "slug": "bourg-saint-pierre", "radius_km": 1.5, "covers": "Bourg-Saint-Pierre village" }
+  ],
+  "places": [
+    {
+      "slug": "gotham-martigny",
+      "name": "Gotham Martigny",
+      "category": "coworking",
+      "town": "Martigny",
+      "address": "Avenue de la Gare 46b, 1920 Martigny",
+      "lat": 46.1044139,
+      "lng": 7.0778936,
+      "website": "https://gothamco.com/nos-espaces/martigny/",
+      "phone": "+41 27 617 00 54",
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Desk CHF 48 per day or CHF 27 per half day; monthly desks from CHF 325.",
+      "description": "Coworking space of the Gotham network on Avenue de la Gare, a few minutes from Martigny station, with day and half-day desks, monthly memberships, meeting rooms and high-speed Wi-Fi. Reception hours differ between listings (Mon-Fri 08:00-12:00 and 13:00-17:00 on martigny.com, Mon-Fri 09:00-18:00 on workin.space), so check before going.",
+      "sources": [
+        "https://gothamco.com/nos-espaces/martigny/",
+        "https://www.martigny.com (Gotham Martigny listing)",
+        "https://workin.space (Gotham Martigny listing)"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "le-bivouac-verbier",
+      "name": "Le Bivouac",
+      "category": "coworking",
+      "town": "Verbier",
+      "address": "Immeuble Pastourelle, Route de Verbier Station 45, 1936 Verbier",
+      "lat": 46.096904,
+      "lng": 7.22434,
+      "website": "https://www.lebivouac.ch",
+      "phone": "+41 27 771 65 66",
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Shared desk CHF 80 per day or CHF 50 per half day, private office CHF 130 per day (excl. VAT). Book ahead.",
+      "description": "Coworking space in Verbier station recommended by the Verbier tourist office for workations: shared desks, private offices, meeting rooms, phone booths, a shared kitchen, a reception and high-speed internet. The tourist office lists it as open every day, 24 hours.",
+      "sources": [
+        "https://www.lebivouac.ch",
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Le Bivouac listing 4715267)"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "sohome-coworking-le-chable",
+      "name": "SoHome Coworking",
+      "category": "coworking",
+      "town": "Le Châble",
+      "address": "La Vieille Rue 1-3, 1934 Le Châble",
+      "lat": 46.080092,
+      "lng": 7.211483,
+      "website": "https://sohomeliving.co/le-chable",
+      "phone": "+41 78 669 36 26",
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Open to non-guests: CHF 25 per day, CHF 220 for a 10-day pass, CHF 260 per month (VAT incl.). Book on the website.",
+      "season": "year_round",
+      "description": "Coworking room in the SoHome village house in Le Châble's old centre, a short walk from the Verbier gondola and the station. Open to everyone, guest or not, with fibre Wi-Fi, monitors, a free printer and scanner, and free coffee and tea. The house is also a five-room coliving.",
+      "sources": [
+        "https://sohomeliving.co/le-chable",
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (SoHome listing 4715271)"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "arctic-juice-cafe-verbier",
+      "name": "Arctic Juice & Café",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Rue de Médran 70, 1936 Verbier",
+      "lat": 46.092957,
+      "lng": 7.233023,
+      "website": "https://arcticjuicecafe.com/",
+      "phone": "+41 76 220 15 29",
+      "opening_hours": "Mo-Su 08:00-17:00",
+      "season": "year_round",
+      "description": "Juice bar and café on Rue de Médran near the Médran lifts, listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 2564936920,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Arctic Juice & Café listing 6759598)",
+        "https://www.openstreetmap.org/node/2564936920"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "milk-bar-verbier",
+      "name": "Milk Bar",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Rue de Médran 2, 1936 Verbier",
+      "lat": 46.095561,
+      "lng": 7.229651,
+      "website": "https://milk-bar.ch",
+      "phone": "+41 27 771 67 77",
+      "opening_hours": "Mo-Su 09:00-19:00",
+      "wifi": "yes",
+      "season": "year_round",
+      "description": "Café and tea room at the bottom of Rue de Médran near Place Centrale, with Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 1126573275,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Milk Bar listing 6759600)",
+        "https://www.openstreetmap.org/node/1126573275"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "medran-cafe-verbier",
+      "name": "Médran Café",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Rue de Médran 41, 1936 Verbier",
+      "lat": 46.093657,
+      "lng": 7.233686,
+      "phone": "+41 27 775 25 86",
+      "opening_hours": "Mo-Su 08:00-17:00",
+      "wifi": "yes",
+      "season": "seasonal",
+      "season_note": "Open 20 June to 25 October and 7 November to 25 April (tourist office listing).",
+      "description": "Café on Rue de Médran by the Médran lift station, with free Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 1628235262,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Médran Café listing 6759604)",
+        "https://www.openstreetmap.org/node/1628235262"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "offshore-cafe-verbier",
+      "name": "Offshore Café",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Rue de Médran 27, 1936 Verbier",
+      "lat": 46.093931,
+      "lng": 7.232878,
+      "website": "https://www.offshorecafe.com",
+      "phone": "+41 27 565 21 37",
+      "wifi": "yes",
+      "description": "Café and snack bar on Rue de Médran; its own website advertises free Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop. Winter hours per the tourist office: daily 08:00-20:00.",
+      "osm_type": "node",
+      "osm_id": 317472731,
+      "sources": [
+        "https://www.offshorecafe.com",
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Offshore Café listing 2788138)"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "mountain-air-cafe-verbier",
+      "name": "Mountain Air Cafe",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Place Blanche, Rue de Médran 77, 1936 Verbier",
+      "lat": 46.092234,
+      "lng": 7.233727,
+      "phone": "+41 27 775 44 03",
+      "opening_hours": "Mo-Su 08:30-18:45",
+      "wifi": "yes",
+      "season": "year_round",
+      "description": "Café on Place Blanche at the top of Rue de Médran, with Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Mountain Air Cafe listing 6759602)"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "the-chocolate-gallery-verbier",
+      "name": "The Chocolate Gallery",
+      "category": "cafe",
+      "town": "Verbier",
+      "address": "Route de Verbier Station 65, 1936 Verbier",
+      "lat": 46.096126,
+      "lng": 7.228134,
+      "phone": "+41 27 565 46 46",
+      "opening_hours": "Mo-Fr 09:00-12:30,14:00-18:00; Sa 09:30-18:00; Su 09:30-17:30",
+      "wifi": "yes",
+      "description": "Chocolate shop and café of La Chocolaterie de Verbier near Place Centrale, with free Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 1651613494,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (The Chocolate Gallery listing 2788331)",
+        "https://www.openstreetmap.org/node/1651613494"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "intenso-verbier",
+      "name": "Intenso",
+      "category": "cafe",
+      "town": "Verbier",
+      "lat": 46.09589,
+      "lng": 7.228619,
+      "website": "https://intensoitalianfood.ch",
+      "phone": "+41 27 565 69 05",
+      "wifi": "yes",
+      "description": "Italian restaurant, coffee and cocktail bar in Verbier station with Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop. Hours change with the season; check the tourist office listing.",
+      "osm_type": "node",
+      "osm_id": 8270256707,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Intenso Restaurant & Cocktail Bar listing 2906756)"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "le-koti-le-chable",
+      "name": "Le Koti",
+      "category": "cafe",
+      "town": "Le Châble",
+      "address": "Route de Verbier 11, 1934 Le Châble",
+      "lat": 46.081337,
+      "lng": 7.213317,
+      "website": "https://www.lekoti.ch/",
+      "phone": "+41 27 565 05 45",
+      "opening_hours": "Mo-Su 10:00-24:00",
+      "wifi": "yes",
+      "description": "Café-restaurant and bar opposite the Le Châble gondola and station, with free Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 317468948,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Le Koti listing 4391929)",
+        "https://www.openstreetmap.org/node/317468948"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "l-escale-by-l-authentique-le-chable",
+      "name": "L'Escale by l'Authentique",
+      "category": "cafe",
+      "town": "Le Châble",
+      "address": "Route de Verbier 22, 1934 Le Châble",
+      "lat": 46.081169,
+      "lng": 7.214646,
+      "website": "https://www.hotel-lescale.ch",
+      "phone": "+41 27 776 27 07",
+      "opening_hours": "Mo-Fr 06:30-23:00; Sa 08:00-23:00; Su 08:00-12:00",
+      "description": "Café-restaurant of the Hôtel L'Escale near the Le Châble gondola, open from early morning. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 1014498846,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (L'Escale by l'Authentique listing 2788577)",
+        "https://www.openstreetmap.org/node/1014498846"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "cafe-magnin-le-chable",
+      "name": "Café Magnin & Cie",
+      "category": "cafe",
+      "town": "Le Châble",
+      "address": "Route de Verbier 50, 1934 Cotterg",
+      "lat": 46.085024,
+      "lng": 7.210261,
+      "phone": "+41 27 776 29 98",
+      "opening_hours": "We-Sa 07:00-19:00; Su 10:00-19:00",
+      "wifi": "yes",
+      "description": "Café on the road between Le Châble and Cotterg, with Wi-Fi. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 1137945402,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Café Magnin & Cie listing 2788512)",
+        "https://www.openstreetmap.org/node/1137945402"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "cafe-de-montagnier-le-chable",
+      "name": "Café de Montagnier",
+      "category": "cafe",
+      "town": "Le Châble",
+      "address": "Rue des Fontaines 38, 1934 Montagnier",
+      "lat": 46.073987,
+      "lng": 7.223269,
+      "phone": "+41 27 776 13 35",
+      "opening_hours": "Mo,We-Sa 09:00-23:00; Su 11:00-23:00",
+      "description": "Village café in Montagnier above Le Châble. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "sources": [
+        "https://www.verbier.ch/fr/pratique/stay-hebergements-et-workation/workation/",
+        "https://www.verbier.ch (Café de Montagnier listing 2802162)"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "le-probe-le-chable",
+      "name": "Le Probé",
+      "category": "cafe",
+      "town": "Le Châble",
+      "address": "Route de Montagnier 53, 1934 Le Châble",
+      "lat": 46.07635,
+      "lng": 7.222226,
+      "phone": "+41 27 565 22 59",
+      "opening_hours": "Tu-Su 08:30-20:00",
+      "description": "Café-restaurant on the road from Le Châble to Montagnier. Listed by the Verbier tourist office among the coffee shops where you can work with a laptop.",
+      "osm_type": "node",
+      "osm_id": 838253864,
+      "sources": [
+        "https://www.verbier.ch/en/practice/stay-accommodation-and-workation/workation/",
+        "https://www.verbier.ch (Le Probé listing 2802159)",
+        "https://www.openstreetmap.org/node/838253864"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "slug": "papillon-blanc-martigny",
+      "name": "Papillon Blanc",
+      "category": "cafe",
+      "town": "Martigny",
+      "address": "Rue Marc Morand 9, 1920 Martigny",
+      "lat": 46.1025947,
+      "lng": 7.0726534,
+      "website": "https://papillon-blanc-martigny.ch/",
+      "phone": "+41 27 721 78 91",
+      "opening_hours": "Mo-Sa 07:00-22:00; Su 07:00-14:00",
+      "wifi": "yes",
+      "description": "Café, snack bar and bar in Martigny's old town, open from 07:00 every day. Its own website advertises free Wi-Fi and an air-conditioned room.",
+      "sources": ["https://papillon-blanc-martigny.ch/"],
+      "confidence": "medium"
+    },
+    {
+      "slug": "bibliotheque-de-bagnes-verbier",
+      "name": "Bibliothèque de Bagnes - Verbier",
+      "category": "library",
+      "town": "Verbier",
+      "address": "Chalet Montfleury, Route de Verbier-Station 90, 1936 Verbier",
+      "lat": 46.095681,
+      "lng": 7.225669,
+      "website": "https://www.valdebagnes.ch/services-et-sections/23510",
+      "phone": "+41 27 564 66 50",
+      "opening_hours": "Tu-Su 14:00-18:00",
+      "wifi": "yes",
+      "access": "open",
+      "description": "Municipal library in the centre of Verbier station, open to everyone, with 6 work places, Wi-Fi, a public computer, a multifunction printer and a reading room. Sunday hours vary during the high season.",
+      "osm_type": "node",
+      "osm_id": 1650227369,
+      "sources": [
+        "https://bibliovalais.ch/trouver-une-bibliotheque/verbier-bibliotheque-de-bagnes/",
+        "https://www.valdebagnes.ch/services-et-sections/23510"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "bibliotheque-de-bagnes-le-chable",
+      "name": "Bibliothèque de Bagnes - Le Châble",
+      "category": "library",
+      "town": "Le Châble",
+      "address": "Chemin du Collège 17, 1934 Le Châble",
+      "lat": 46.078459,
+      "lng": 7.21264,
+      "website": "https://www.valdebagnes.ch/services-et-sections/23510",
+      "phone": "+41 27 777 11 19",
+      "opening_hours": "Tu 14:00-18:00; We 10:00-12:00,14:00-18:00; Th 14:00-18:00; Fr 14:00-19:00; Sa 09:00-12:00",
+      "wifi": "yes",
+      "access": "open",
+      "description": "Main branch of the Bagnes library, in the Le Châble secondary school building, open to everyone, with 14 work places, Wi-Fi and public internet computers.",
+      "osm_type": "node",
+      "osm_id": 1175530224,
+      "sources": [
+        "https://bibliovalais.ch/trouver-une-bibliotheque/le-chable-bibliotheque-de-bagnes/",
+        "https://www.valdebagnes.ch/services-et-sections/23510"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "bibliotheque-communale-orsieres",
+      "name": "Bibliothèque communale d'Orsières",
+      "category": "library",
+      "town": "Orsières",
+      "address": "Route des Ecoles 23, 1937 Orsières",
+      "lat": 46.023588,
+      "lng": 7.143308,
+      "website": "https://orsieres.ch/bibliotheque-et-ludotheque/bibliotheque/",
+      "phone": "+41 27 782 62 85",
+      "opening_hours": "Tu 16:00-18:00; We 16:00-19:00; Th 16:00-18:00; Sa 09:00-11:00",
+      "access": "open",
+      "description": "Municipal and school library of Orsières with 15 work places. Short afternoon opening hours; during school holidays hours may change.",
+      "osm_type": "node",
+      "osm_id": 2904165482,
+      "sources": [
+        "https://bibliovalais.ch/trouver-une-bibliotheque/orsieres/",
+        "https://orsieres.ch/bibliotheque-et-ludotheque/bibliotheque/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "slug": "mediatheque-valais-martigny-martigny",
+      "name": "Médiathèque Valais - Martigny",
+      "category": "library",
+      "town": "Martigny",
+      "address": "Avenue de la Gare 15, 1920 Martigny",
+      "lat": 46.10314,
+      "lng": 7.07505,
+      "website": "https://www.mediatheque.ch/fr/martigny-257.html",
+      "phone": "+41 27 607 15 40",
+      "opening_hours": "Mo,Tu,We,Fr 13:00-18:00; Th 10:00-18:00; Sa 13:00-17:00",
+      "wifi": "yes",
+      "access": "open",
+      "description": "Martigny site of the cantonal library on Avenue de la Gare. All Médiathèque Valais buildings have public Wi-Fi (network 13-guest, eduroam for students), plus internet computers, printers and scanners.",
+      "osm_type": "node",
+      "osm_id": 1009076878,
+      "sources": [
+        "https://www.mediatheque.ch/fr/martigny-257.html",
+        "https://www.mediatheque.ch/fr/informatique-113.html"
+      ],
+      "confidence": "high"
+    }
+  ]
+}
