@@ -93,7 +93,7 @@ The old seeded example places have been removed from the project; if any remain 
 
 **Pipeline.** `scripts/import-cities.mjs` writes the cities and queues one crawl job per city. pg_cron then runs:
 
-- `cosurfing-crawl-city` every minute: `crawl-city` claims the next jobs by priority and upserts places. Cafés come in only when OpenStreetMap tags them with Wi‑Fi, except in cities with `cities.crawl_all_cafes` (Paris, Berlin, Hamburg, Reims, …), which import every named café. Fields an admin edited are listed in `places.locked_fields` and never overwritten.
+- `cosurfing-crawl-city` every minute: `crawl-city` claims the next jobs by priority and upserts places. Cafés come in only when OpenStreetMap tags them with Wi‑Fi, except in cities with `cities.crawl_all_cafes` (Paris, Berlin, Hamburg, Reims, every Swiss city, …), which import every named café. Fields an admin edited are listed in `places.locked_fields` and never overwritten.
 - `cosurfing-enrich-places` every 2 minutes: `enrich-places` reads the venue websites (honours robots.txt, SSRF-guarded, size and time limits, 90-day refresh).
 - `cosurfing-enqueue-due` daily: re-queues cities older than 30 days and prunes old jobs.
 
