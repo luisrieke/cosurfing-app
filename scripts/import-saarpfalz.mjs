@@ -18,6 +18,8 @@
  * venue's own pages and listings (`sources`). A place that is on the map already (same slug, same OSM
  * object, or the same name within 150 m) is updated in place; the rest is added with source "admin"
  * in the nearest city. Every field set here is locked so the crawler no longer overwrites it.
+ * Crawled places in `archive` (closed, or no longer a café) are archived with their status locked,
+ * because the crawler would otherwise publish them again while they are still in OSM.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -153,24 +155,28 @@ function placesSql() {
 norm as (
   select i.*, regexp_replace(lower(extensions.unaccent(i.name)), '[^a-z0-9]+', '', 'g') as key from items i
 ),
-matched as (
-  select distinct on (i.slug) i.slug, p.id
+candidates as (
+  select i.slug, p.id, 0 as rank, 0::double precision as km
+    from norm i join public.places p on p.slug = i.slug
+  union all
+  select i.slug, p.id, 1, 0
+    from norm i join public.places p on p.osm_type = i.osm_type and p.osm_id = i.osm_id
+   where i.osm_id is not null
+  union all
+  select i.slug, p.id, 2, public.approx_distance_km(p.lat, p.lng, i.lat, i.lng)
     from norm i
     join public.places p
-      on p.slug = i.slug
-      or (i.osm_id is not null and p.osm_type = i.osm_type and p.osm_id = i.osm_id)
-      or (
-        p.status <> 'archived'
-        and public.approx_distance_km(p.lat, p.lng, i.lat, i.lng) < 0.15
-        and (
-          strpos(regexp_replace(lower(extensions.unaccent(p.name)), '[^a-z0-9]+', '', 'g'), i.key) > 0
-          or strpos(i.key, regexp_replace(lower(extensions.unaccent(p.name)), '[^a-z0-9]+', '', 'g')) > 0
-        )
-      )
-   order by i.slug,
-            (p.slug = i.slug) desc,
-            (i.osm_id is not null and p.osm_type = i.osm_type and p.osm_id = i.osm_id) desc,
-            public.approx_distance_km(p.lat, p.lng, i.lat, i.lng)
+      on p.lat between i.lat - 0.0015 and i.lat + 0.0015
+     and p.lng between i.lng - 0.0025 and i.lng + 0.0025
+   where p.status <> 'archived'
+     and public.approx_distance_km(p.lat, p.lng, i.lat, i.lng) < 0.15
+     and (
+       strpos(regexp_replace(lower(extensions.unaccent(p.name)), '[^a-z0-9]+', '', 'g'), i.key) > 0
+       or strpos(i.key, regexp_replace(lower(extensions.unaccent(p.name)), '[^a-z0-9]+', '', 'g')) > 0
+     )
+),
+matched as (
+  select distinct on (slug) slug, id from candidates order by slug, rank, km
 ),
 updated as (
   update public.places p
@@ -223,6 +229,14 @@ inserted as (
 )
 select (select coalesce(json_agg(u.slug order by u.slug), '[]'::json) from updated u) as updated,
        (select coalesce(json_agg(n.slug order by n.slug), '[]'::json) from inserted n) as inserted;
+
+update public.places p
+   set status = 'archived',
+       locked_fields = array(select distinct unnest(p.locked_fields || array['status']) order by 1)
+  from jsonb_to_recordset(${lit(data.archive ?? [])}) as x(slug text)
+ where p.slug = x.slug
+   and p.status <> 'archived'
+   and p.review_count = 0;
 `;
 }
 
