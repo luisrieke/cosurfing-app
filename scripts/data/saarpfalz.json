@@ -1,0 +1,98 @@
+{
+ "towns": [
+  {
+   "name": "Bexbach",
+   "slug": "bexbach",
+   "geonames_id": 6550581,
+   "lat": 49.349444,
+   "lng": 7.259444,
+   "population": 17730,
+   "cover_url": "https://upload.wikimedia.org/wikipedia/commons/4/47/Bexbachaussicht.jpg",
+   "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/4/47/Bexbachaussicht.jpg",
+   "cover_attribution": "Photo: Xocolatl, Public domain, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Bexbachaussicht.jpg"
+  },
+  {
+   "name": "Kirkel",
+   "slug": "kirkel",
+   "geonames_id": 2890321,
+   "lat": 49.283333,
+   "lng": 7.233333,
+   "population": 10104,
+   "cover_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Burgruine_von_Kirkel.jpg",
+   "cover_thumb_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Burgruine_von_Kirkel.jpg",
+   "cover_attribution": "Photo: Christian Bohr at de.wikipedia, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Burgruine_von_Kirkel.jpg"
+  },
+  {
+   "name": "Mandelbachtal",
+   "slug": "mandelbachtal",
+   "geonames_id": 3207558,
+   "lat": 49.197061,
+   "lng": 7.142742,
+   "population": 10719,
+   "cover_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Ormesheim_Rathaus.JPG/1280px-Ormesheim_Rathaus.JPG",
+   "cover_thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Ormesheim_Rathaus.JPG/500px-Ormesheim_Rathaus.JPG",
+   "cover_attribution": "Photo: Fotoman2012, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Ormesheim_Rathaus.JPG"
+  },
+  {
+   "name": "Gersheim",
+   "slug": "gersheim",
+   "geonames_id": 6547532,
+   "lat": 49.146667,
+   "lng": 7.21,
+   "population": 6191,
+   "cover_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Gersheim_Pfarrkirche_St._Alban_03.JPG/1280px-Gersheim_Pfarrkirche_St._Alban_03.JPG",
+   "cover_thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Gersheim_Pfarrkirche_St._Alban_03.JPG/500px-Gersheim_Pfarrkirche_St._Alban_03.JPG",
+   "cover_attribution": "Photo: atreyu, CC BY-SA 3.0, via Wikimedia Commons",
+   "cover_source_url": "https://commons.wikimedia.org/wiki/File:Gersheim_Pfarrkirche_St._Alban_03.JPG"
+  }
+ ],
+ "crawl": [
+  {
+   "slug": "homburg",
+   "radius_km": 7.5,
+   "covers": "Innenstadt, Erbach, Beeden, Bruchhof, Sanddorf, Jägersburg, Kirrberg, Schwarzenacker, Uniklinikum"
+  },
+  {
+   "slug": "bexbach",
+   "radius_km": 5.5,
+   "covers": "Bexbach, Frankenholz, Höchen, Oberbexbach, Kleinottweiler, Niederbexbach"
+  },
+  {
+   "slug": "kirkel",
+   "radius_km": 4.5,
+   "covers": "Kirkel-Neuhäusel, Limbach, Altstadt"
+  },
+  {
+   "slug": "blieskastel",
+   "radius_km": 8,
+   "covers": "Kernstadt, Lautzkirchen, Niederwürzbach, Webenheim, Mimbach, Breitfurt, Blickweiler, Alschbach, Biesingen"
+  },
+  {
+   "slug": "mandelbachtal",
+   "radius_km": 5.5,
+   "covers": "Ormesheim, Ommersheim, Heckendalheim, Bebelsheim, Wittersheim, Erfweiler-Ehlingen"
+  },
+  {
+   "slug": "gersheim",
+   "radius_km": 6.5,
+   "covers": "Gersheim, Reinheim, Walsheim, Medelsheim, Herbitzheim, Rubenheim, Bliesdalheim"
+  },
+  {
+   "slug": "sankt-ingbert",
+   "radius_km": 6,
+   "covers": "Innenstadt, Rohrbach, Hassel, Oberwürzbach, Rentrisch, Alte Schmelz"
+  }
+ ],
+ "osm_links": [
+  {
+   "slug": "wasgau-backerei-kirkel-neuhaeusel",
+   "osm_type": "node",
+   "osm_id": 4999255123,
+   "note": "OSM amenity=cafe 'WASGAU' in the Frischemarkt, Goethestraße 66c"
+  }
+ ],
+ "places": []
+}
