@@ -455,6 +455,13 @@ export async function getPlaceContacts(placeId: string): Promise<PlaceContacts |
   return (data as PlaceContacts | null) ?? null;
 }
 
+/** Whether a published place has a phone number; open to visitors, the number itself is not. */
+export async function placeHasPhone(placeId: string): Promise<boolean> {
+  const { data, error } = await requireSupabase().rpc('place_has_phone', { p_place_id: placeId });
+  throwIf(error);
+  return Boolean(data);
+}
+
 export async function getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
   const { data, error } = await requireSupabase().rpc('get_place_photos', { p_place_id: placeId });
   throwIf(error);

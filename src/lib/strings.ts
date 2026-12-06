@@ -27,6 +27,7 @@ export const strings = {
     done: 'Done',
     openWebsite: 'Open website',
     directions: 'Directions',
+    call: 'Call',
     share: 'Share',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',
@@ -1217,6 +1218,12 @@ export const strings = {
     legalRights: ', including that Cosurfing may use the photos and reviews you post. We will send you account emails. How we handle your data: ',
     privacyLink: 'Privacy Policy',
     noAccount: 'There is no account with this email yet. Create a free account instead.',
+    reasons: {
+      call: {
+        title: 'Call places with one tap',
+        body: 'Phone numbers are for members. With a free account you can call any place straight from its page, to ask about day passes, seats or opening hours.',
+      },
+    },
   },
   account: {
     title: 'Your account',

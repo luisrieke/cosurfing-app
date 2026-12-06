@@ -5,7 +5,7 @@ import { Button, Icon, type IconName, Section, Skeleton, Text } from '@/componen
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { env } from '@/lib/env';
-import { hostFromUrl, liveWebsite } from '@/lib/format';
+import { hostFromUrl, liveWebsite, telUrl } from '@/lib/format';
 import { getPlaceContacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { placeFormParams, tallyUrl } from '@/lib/tally';
@@ -23,7 +23,7 @@ interface ContactRow {
 function contactRows(place: Place, c: PlaceContacts | null): ContactRow[] {
   const s = strings.contact;
   const rows: ContactRow[] = [];
-  if (c?.phone) rows.push({ key: 'phone', icon: 'phone', label: s.phone, value: c.phone, url: `tel:${c.phone.replace(/[^\d+]/g, '')}` });
+  if (c?.phone) rows.push({ key: 'phone', icon: 'phone', label: s.phone, value: c.phone, url: telUrl(c.phone) });
   if (c?.email) rows.push({ key: 'email', icon: 'mail', label: s.email, value: c.email, url: `mailto:${c.email}` });
   const website = liveWebsite(place);
   if (website) rows.push({ key: 'website', icon: 'globe', label: s.website, value: hostFromUrl(website), url: website });

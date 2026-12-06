@@ -11,10 +11,13 @@ const INTERSTITIAL_PAUSE_MS = 3 * 24 * 60 * 60 * 1000;
 let bannerDismissedThisSession = false;
 let interstitialShownThisSession = false;
 
-export function signUpHref(redirect?: string, mode: 'signup' | 'login' = 'signup'): Href {
+/** Account-only features that can send visitors to sign-up; the screen explains what they unlock. */
+export type SignUpReason = 'call';
+
+export function signUpHref(redirect?: string, mode: 'signup' | 'login' = 'signup', reason?: SignUpReason): Href {
   return {
     pathname: '/auth/sign-in',
-    params: { ...(redirect ? { redirect } : {}), ...(mode === 'login' ? { mode } : {}) },
+    params: { ...(redirect ? { redirect } : {}), ...(mode === 'login' ? { mode } : {}), ...(reason ? { reason } : {}) },
   } as Href;
 }
 

@@ -93,6 +93,10 @@ export function liveWebsite(place: { website: string | null; web_crawl_status?: 
   return place.web_crawl_status === 'dead' ? null : place.website;
 }
 
+export function telUrl(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
+
 export function hostFromUrl(url: string): string {
   try {
     return new URL(url).host.replace(/^www\./, '');
