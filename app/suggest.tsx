@@ -363,9 +363,11 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                       <Icon name="map-pin" size={18} color={colors.accent} />
                       <View style={styles.locationText}>
                         <Text variant="bodyStrong">{city?.label ?? strings.suggest.located(null)}</Text>
-                        <Text variant="small" tone="muted">
-                          {strings.suggest.located(position.accuracy)}
-                        </Text>
+                        {city || position.accuracy !== null ? (
+                          <Text variant="small" tone="muted">
+                            {city ? strings.suggest.located(position.accuracy) : strings.suggest.accuracy(position.accuracy!)}
+                          </Text>
+                        ) : null}
                       </View>
                       <Button title={strings.suggest.relocate} variant="ghost" size="sm" icon="refresh-cw" loading={locating} onPress={locate} />
                     </View>
