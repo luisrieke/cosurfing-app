@@ -59,6 +59,15 @@ export async function pickImages(limit: number, onSelected?: (count: number) => 
   return { uris, skipped: result.assets.length - uris.length };
 }
 
+/** Opens the camera on iOS/Android. On web the file picker already offers the camera on phones. */
+export async function takePhoto(): Promise<string | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) throw new Error('Camera access was denied.');
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+  if (result.canceled) return null;
+  return result.assets[0]?.uri ?? null;
+}
+
 /**
  * Own file input instead of expo-image-picker on web: its `image/*` filter hides .heic files on
  * some systems and it rejects files the browser reports without an image MIME type.
@@ -177,6 +186,34 @@ export async function uploadPlacePhoto(
     throw new Error(error.message);
   }
   return data as UploadedPhoto;
+}
+
+/**
+ * Photo of a suggestion that waits for review: suggestions/{user}/{suggestion}/… in the photo and
+ * preview buckets, attached to the place when an admin publishes it.
+ */
+export async function uploadSuggestionPhoto(suggestionId: string, userId: string, sourceUri: string): Promise<void> {
+  const sb = requireSupabase();
+  const [fullUri, previewUri] = await Promise.all([
+    resizeToJpeg(sourceUri, FULL_WIDTH, 0.82),
+    resizeToJpeg(sourceUri, PREVIEW_WIDTH, 0.6),
+  ]);
+  const [fullBytes, previewBytes] = await Promise.all([readBytes(fullUri), readBytes(previewUri)]);
+  const path = `suggestions/${userId}/${suggestionId}/${randomId()}.jpg`;
+  const remove = () => Promise.all([sb.storage.from(PHOTO_BUCKET).remove([path]), sb.storage.from(PREVIEW_BUCKET).remove([path])]);
+
+  const full = await sb.storage.from(PHOTO_BUCKET).upload(path, fullBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (full.error) throw new Error(full.error.message);
+  const preview = await sb.storage.from(PREVIEW_BUCKET).upload(path, previewBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (preview.error) {
+    await remove();
+    throw new Error(preview.error.message);
+  }
+  const { error } = await sb.rpc('add_suggestion_photo', { p_suggestion: suggestionId, p_path: path, p_terms_version: TERMS_VERSION });
+  if (error) {
+    await remove();
+    throw new Error(error.message);
+  }
 }
 
 /** Center-crops to a square, uploads to avatars/{user}/… and returns the storage path. */

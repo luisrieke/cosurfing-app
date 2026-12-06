@@ -117,6 +117,11 @@ export interface SuggestionDraft {
   address: string;
   website: string;
   notes: string;
+  /** Where the place is: the phone's GPS position, or a typed city and address. */
+  locationMode?: 'gps' | 'address';
+  position?: { lat: number; lng: number; accuracy: number | null } | null;
+  /** Local photo URIs, uploaded once the suggestion is sent. */
+  photos?: string[];
   /** Set when a visitor finished the form and went to create an account to send it. */
   awaitingAccount: boolean;
 }
