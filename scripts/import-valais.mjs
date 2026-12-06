@@ -10,8 +10,8 @@
  * towns: adds the five villages as cities (import_cities) with a crawl radius that covers the village
  * and its hamlets, queues a crawl of each, and queues hotel and active discovery tiles over the same
  * box so the discovery pipeline looks for hotel lobbies and climbing gyms there. crawl_all_cafes stays
- * off: in these villages only cafés tagged with Wi-Fi in OSM are imported automatically, and the ones
- * known to welcome laptops are added by hand below.
+ * off; the crawler still widens to every named café when a Wi-Fi-only crawl finds almost nothing,
+ * which is the case in these villages. The cafés known to welcome laptops are added by hand below.
  *
  * places: workspaces researched by hand from the venue's own pages, the Verbier tourist office's
  * workation page and listings, BiblioValais and the municipalities (`sources`). A place that is on the
