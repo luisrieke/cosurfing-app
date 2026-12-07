@@ -49,6 +49,9 @@ const seen = new Set();
 const items = entries.map((e) => {
   if (!CHAINS[e.chain]) throw new Error(`${e.name}: unknown chain ${e.chain}`);
   if (!Number.isFinite(e.lat) || !Number.isFinite(e.lng)) throw new Error(`${e.name}: no coordinates`);
+  if (new RegExp(`^\\s*${CHAINS[e.chain].name_re}\\s*$`, 'i').test(e.name)) {
+    throw new Error(`${e.name}: name the location, not just the chain`);
+  }
   const slug = slugify(e.name);
   if (seen.has(slug)) throw new Error(`Duplicate slug ${slug}`);
   seen.add(slug);
