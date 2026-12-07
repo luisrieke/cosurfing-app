@@ -1,3 +1,4 @@
+import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
 import { requireSupabase } from './supabase';
@@ -167,6 +168,41 @@ export async function getCityContributors(cityId: string, limit = 5): Promise<Ci
     points_pending: Number(c.points_pending ?? 0),
     is_guide: Boolean(c.is_guide),
   }));
+}
+
+export async function getLeaderboard(period: LeaderboardPeriod, limit = 50): Promise<LeaderboardEntry[]> {
+  const { data, error } = await requireSupabase().rpc('get_leaderboard', { p_period: period, p_limit: limit });
+  throwIf(error);
+  return ((data ?? []) as LeaderboardEntry[]).map((e) => ({
+    ...e,
+    rank: Number(e.rank),
+    points: Number(e.points),
+    total_points: Number(e.total_points),
+    points_pending: Number(e.points_pending ?? 0),
+    is_guide: Boolean(e.is_guide),
+    streak_weeks: Number(e.streak_weeks ?? 0),
+    is_me: Boolean(e.is_me),
+  }));
+}
+
+export async function getMyProgress(): Promise<MyProgress | null> {
+  const { data, error } = await requireSupabase().rpc('get_my_progress');
+  throwIf(error);
+  const row = ((data ?? []) as MyProgress[])[0];
+  if (!row) return null;
+  const num = (v: number | null) => (v === null || v === undefined ? null : Number(v));
+  return {
+    ...row,
+    streak_weeks: Number(row.streak_weeks),
+    best_streak: Number(row.best_streak),
+    week_points: Number(row.week_points),
+    week_rank: num(row.week_rank),
+    week_gap: num(row.week_gap),
+    week_players: Number(row.week_players),
+    all_rank: num(row.all_rank),
+    all_gap: num(row.all_gap),
+    all_players: Number(row.all_players),
+  };
 }
 
 export async function requestCityCrawl(cityId: string): Promise<void> {

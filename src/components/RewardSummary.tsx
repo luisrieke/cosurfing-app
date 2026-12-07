@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Icon, type IconName, Text } from '@/components/ui';
+import { StreakCard } from '@/components/StreakCard';
 import { UserAvatar } from '@/components/UserBadge';
 import { levelFor } from '@/lib/levels';
 import type { RewardKey, RewardLine } from '@/lib/points';
@@ -98,6 +99,8 @@ export function RewardSummary({
           </Text>
         ) : null}
       </View>
+
+      <StreakCard compact />
 
       {note ? (
         <Text variant="caption" tone="muted" align="center">
