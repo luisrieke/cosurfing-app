@@ -8,7 +8,7 @@
  *   node scripts/import-flex-offices.mjs some-other-list.json > /tmp/flex-offices.sql
  *
  * A location that is already on the map (a place within 250 m whose name looks like the chain, or
- * with the same street address) is left alone. The rest is added as a published coworking space
+ * with the same street address a few km around) is left alone. The rest is added as a published coworking space
  * with access "members", in the nearest active city within MAX_CITY_KM. Entries without such a
  * city are listed in the `skipped` column of the result. Re-running never changes places that
  * exist already.
@@ -29,6 +29,22 @@ const CHAINS = {
   wework: {
     name_re: '(we ?work)',
     note: 'Memberships, day passes and offices are booked through WeWork. Check the app or website before you come.',
+  },
+  industrious: {
+    name_re: '(industrious|indy by industrious)',
+    note: 'Memberships, day passes and offices are booked with Industrious. Check the location page before you come.',
+  },
+  expansive: {
+    name_re: '(expansive|novel coworking)',
+    note: 'Coworking memberships, offices and meeting rooms are booked with Expansive. Check the location page before you come.',
+  },
+  'serendipity-labs': {
+    name_re: '(serendipity labs)',
+    note: 'Memberships, day passes and offices are booked with Serendipity Labs. Check the location page before you come.',
+  },
+  'iq-offices': {
+    name_re: '(iq offices)',
+    note: 'Offices, coworking memberships and meeting rooms are booked with iQ Offices. Check the location page before you come.',
   },
 };
 
@@ -86,7 +102,9 @@ fresh as (
   select i.* from items i
    where not exists (
      select 1 from public.places p
-      where p.name ~* ('^' || i.chain_re)
+      where p.lat between i.lat - 0.05 and i.lat + 0.05
+        and p.lng between i.lng - 0.08 and i.lng + 0.08
+        and p.name ~* ('^' || i.chain_re)
         and (
           public.approx_distance_km(p.lat, p.lng, i.lat, i.lng) <= 0.25
           or regexp_replace(replace(lower(extensions.unaccent(coalesce(p.address, ''))), 'ß', 'ss'), '[^a-z0-9]', '', 'g') like '%' || i.street_key || '%'
@@ -99,6 +117,8 @@ located as (
     left join lateral (
       select c.id from public.cities c
        where c.status = 'active'
+         and c.lat between f.lat - 0.4 and f.lat + 0.4
+         and c.lng between f.lng - 0.8 and f.lng + 0.8
          and public.approx_distance_km(c.lat, c.lng, f.lat, f.lng) <= ${MAX_CITY_KM}
        order by public.approx_distance_km(c.lat, c.lng, f.lat, f.lng)
        limit 1
