@@ -10,6 +10,7 @@
  *   node scripts/import-cities.mjs --country DE --min-population 20000 --dedupe-km 6   # one country, small towns
  *   node scripts/import-cities.mjs --country CH --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes   # every village
  *   node scripts/import-cities.mjs --country ES --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes --merge-districts
+ *   node scripts/import-cities.mjs --country US --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes --drop-neighbourhoods
  *   node scripts/import-cities.mjs --hotspots-only                # only the curated hotspots
  *
  * Below 15,000 inhabitants the import reads GeoNames cities1000, below 1,000 cities500.
@@ -53,6 +54,8 @@ const KEEP_NAMESAKES = args.includes('--keep-namesakes');
 // With --keep-suburbs: a place in the same municipality as a bigger one, inside its
 // crawl area, is a district (Chamartín in Madrid, Son Rapinya in Palma) and stays part of that city.
 const MERGE_DISTRICTS = args.includes('--merge-districts');
+// With --keep-suburbs: drop neighbourhoods, boroughs, stations, bases, ... by their Wikidata type (P31).
+const DROP_NEIGHBOURHOODS = args.includes('--drop-neighbourhoods');
 const HOTSPOT_MERGE_KM = 3;
 // A GeoNames city with the hotspot's name counts as the same place only within this distance.
 const SAME_NAME_KM = 25;
@@ -134,6 +137,12 @@ const EXCLUDED_GEONAMES_IDS = new Set([
   7284896, // Marseille 15 (an arrondissement of Marseille)
   2978771, // Saint-Leu, FR: La Réunion's population on a point in Burgundy
   3372707, // Ribeira Grande, PT: the São Miguel municipality's population on a point on Faial
+  // Parts of Canadian cities without a Wikidata link (--drop-neighbourhoods cannot tell).
+  5950268, // Etobicoke (Toronto)
+  6094835, // Ottawa South
+  6138671, // Saint-Louis-de-Terrebonne (Terrebonne)
+  5954556, // Fleetwood (Surrey)
+  6165683, // Thornhill (Vaughan / Markham)
 ]);
 // GeoNames uses English or other-language names for a few places; these are the local ones.
 const NAME_OVERRIDES = new Map([
@@ -147,6 +156,87 @@ function localName(geonamesId, name, countryCode) {
   // Swiss places are written "St. Gallen", GeoNames spells them "Sankt Gallen".
   if (countryCode === 'CH') return name.replace(/^Sankt /, 'St. ');
   return name;
+}
+
+// GeoNames admin1 codes of Canadian provinces are numbers; namesakes get the postal abbreviation.
+const CA_PROVINCES = {
+  '01': 'AB', '02': 'BC', '03': 'MB', '04': 'NB', '05': 'NL', '07': 'NS', '08': 'ON',
+  '09': 'PE', '10': 'QC', '11': 'SK', '12': 'YT', '13': 'NT', '14': 'NU',
+};
+
+/** "Buchs SG" in Switzerland, "Springfield, IL" and "Richmond, BC" in North America. */
+function namesakeName(k) {
+  if (k.country_code === 'US' && /^[A-Z]{2}$/.test(k.admin1_code)) return `${k.name}, ${k.admin1_code}`;
+  if (k.country_code === 'CA' && CA_PROVINCES[k.admin1_code]) return `${k.name}, ${CA_PROVINCES[k.admin1_code]}`;
+  return /^[A-Z]{2,3}$/.test(k.admin1_code) ? `${k.name} ${k.admin1_code}` : `${k.name} (${k.region})`;
+}
+
+// Wikidata classes (P31) of GeoNames "populated places" that are part of another town or no town at all.
+const NOT_A_TOWN = new Set([
+  'Q123705', // neighborhood
+  'Q12063697', // neighborhood of Washington, D.C.
+  'Q3413329', // neighborhood in Boston
+  'Q188509', // suburb
+  'Q2983893', // quarter
+  'Q15243209', // historic district
+  'Q748198', // gay village
+  'Q28203007', // administrative sector
+  'Q408804', // borough of New York City
+  'Q55488', // railway station
+  'Q928830', // metro station
+  'Q22808403', // underground station
+  'Q88397339', // railway point in Canada
+  'Q245016', // military base
+  'Q695850', // airbase
+  'Q74047', // ghost town
+  'Q19730508', // former municipality
+  'Q106071744', // former town
+  'Q131463097', // former municipality of the United States
+  'Q19953632', // former administrative territorial entity
+  'Q17362920', // Wikimedia duplicated page
+  'Q618123', // geographical feature
+]);
+
+/** GeoNames id -> Wikidata P31 classes, for the rows that have a Wikidata item. */
+async function wikidataClasses(rows) {
+  const classes = new Map();
+  for (let i = 0; i < rows.length; i += 300) {
+    const values = rows
+      .slice(i, i + 300)
+      .map((r) => `"${r.geonames_id}"`)
+      .join(' ');
+    const result = await sparql(`SELECT ?gn ?t WHERE { VALUES ?gn { ${values} } ?item wdt:P1566 ?gn. OPTIONAL { ?item wdt:P31 ?t } }`);
+    for (const r of result) {
+      const list = classes.get(Number(r.gn.value)) ?? [];
+      if (r.t) list.push(r.t.value.split('/').pop());
+      classes.set(Number(r.gn.value), list);
+    }
+    process.stdout.write(`\rWikidata classes: ${Math.min(i + 300, rows.length)}/${rows.length}`);
+  }
+  process.stdout.write('\n');
+  return classes;
+}
+
+/**
+ * Drops rows Wikidata calls a neighbourhood, borough, station, base, ... Rows without a Wikidata item
+ * are marked `unverified`; the dedupe treats them like suburbs. Montréal's arrondissements (PPLA4 in
+ * Canada) have no Wikidata link at all.
+ */
+async function dropNeighbourhoods(rows) {
+  const classes = await wikidataClasses(rows);
+  const out = [];
+  let dropped = 0;
+  for (const row of rows) {
+    const list = classes.get(row.geonames_id);
+    if (list?.some((t) => NOT_A_TOWN.has(t)) || (!list && row.country_code === 'CA' && row.feature_code === 'PPLA4')) {
+      dropped += 1;
+      continue;
+    }
+    if (!list) row.unverified = true;
+    out.push(row);
+  }
+  console.log(`Wikidata: ${dropped} neighbourhoods, boroughs and other non-towns dropped, ${out.filter((r) => r.unverified).length} rows without an item`);
+  return out;
 }
 
 /** The smallest GeoNames extract that still has every place down to the threshold. */
@@ -199,6 +289,7 @@ async function loadGeoNames(minPopulation) {
       admin1_code: c[10],
       // GeoNames keeps the municipality in admin3 (ES: INE code), Portugal in admin2 (concelho; admin3 is the parish).
       municipality_code: c[8] === 'PT' ? c[11] : c[12],
+      feature_code: c[7],
       country_code: c[8],
       country_name: country.name,
       continent: country.continent,
@@ -292,7 +383,9 @@ async function checkHotspotCoordinates(allHotspots) {
 }
 
 async function main() {
-  const { rows, countries } = await loadGeoNames(HOTSPOTS_ONLY ? 0 : MIN_POPULATION);
+  const loaded = await loadGeoNames(HOTSPOTS_ONLY ? 0 : MIN_POPULATION);
+  const { countries } = loaded;
+  const rows = DROP_NEIGHBOURHOODS && !HOTSPOTS_ONLY ? await dropNeighbourhoods(loaded.rows) : loaded.rows;
   rows.sort((a, b) => b.population - a.population);
 
   // Drop boroughs/suburbs that GeoNames lists as separate places (e.g. Brooklyn next to New York):
@@ -300,11 +393,12 @@ async function main() {
   const kept = [];
   if (!HOTSPOTS_ONLY) {
     const nameKeys = new Set();
-    const minDistanceKm = (k) => (KEEP_SUBURBS ? DEDUPE_KM : Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population)));
+    const suburbKm = (k) => Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population));
+    const minDistanceKm = (k, row) => (KEEP_SUBURBS && !row.unverified ? DEDUPE_KM : suburbKm(k));
     for (const row of rows) {
       const key = `${row.name.toLowerCase()}|${row.country_code}`;
       if (nameKeys.has(key) && !KEEP_NAMESAKES) continue;
-      if (kept.some((k) => distanceKm(k, row) < minDistanceKm(k))) continue;
+      if (kept.some((k) => distanceKm(k, row) < minDistanceKm(k, row))) continue;
       const isDistrict = (k) =>
         k.municipality_code === row.municipality_code && distanceKm(k, row) < 0.8 * crawlRadiusKm(k.population);
       if (MERGE_DISTRICTS && row.municipality_code && kept.some(isDistrict)) continue;
@@ -318,8 +412,7 @@ async function main() {
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
       const namesakes = kept.filter((k) => counts.get(`${k.name.toLowerCase()}|${k.country_code}`) > 1);
-      const regionLabel = (k) =>
-        /^[A-Z]{2,3}$/.test(k.admin1_code) ? `${k.name} ${k.admin1_code}` : `${k.name} (${k.region})`;
+      const regionLabel = namesakeName;
       const labelCounts = new Map();
       for (const k of namesakes) labelCounts.set(regionLabel(k), (labelCounts.get(regionLabel(k)) ?? 0) + 1);
       for (const k of namesakes) {
@@ -448,7 +541,16 @@ async function main() {
   console.log(`Covers: ${covers.size}/${kept.length} (${replacements.size} collages replaced)`);
 
   const out = kept.map(
-    ({ wiki: _w, radius_km: _r, admin1_code: _a1, admin2_name: _a2, municipality_code: _m, ...c }) => c,
+    ({
+      wiki: _w,
+      radius_km: _r,
+      admin1_code: _a1,
+      admin2_name: _a2,
+      municipality_code: _m,
+      feature_code: _f,
+      unverified: _u,
+      ...c
+    }) => c,
   );
   const suffix = `${HOTSPOTS_ONLY ? '.hotspots' : ''}${COUNTRY ? `.${COUNTRY.toLowerCase()}` : ''}`;
   const outFile = path.join(root, `scripts/data/cities${suffix}.generated.json`);
