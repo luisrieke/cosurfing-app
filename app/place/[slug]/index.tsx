@@ -49,7 +49,7 @@ import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
-import { formatDate, formatRating, hostFromUrl, liveWebsite, telUrl } from '@/lib/format';
+import { displayAddress, formatDate, formatRating, hostFromUrl, liveWebsite, telUrl } from '@/lib/format';
 import {
   canShowInterstitial,
   dismissInterstitial,
@@ -599,7 +599,7 @@ export default function PlaceScreen() {
               )}
               <Text variant="small" tone="muted">
                 {forbidden ? '' : '· '}
-                {place.address ?? `${strings.place.address}: ${strings.common.unknown}`}
+                {displayAddress(place) ?? `${strings.place.address}: ${strings.common.unknown}`}
               </Text>
             </View>
           </View>

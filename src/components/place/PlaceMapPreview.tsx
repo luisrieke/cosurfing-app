@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PlacesMap, type MapMarker } from '@/components/map';
 import { Button, Icon, Text } from '@/components/ui';
+import { displayAddress } from '@/lib/format';
 import { workForbidden } from '@/lib/hours';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -13,7 +14,7 @@ const PREVIEW_ZOOM = 15;
 
 interface PlaceMapPreviewProps {
   place: Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lng' | 'address'> &
-    Partial<Pick<Place, 'laptop_hours' | 'laptop_source'>>;
+    Partial<Pick<Place, 'laptop_hours' | 'laptop_source' | 'address_source'>>;
   height?: number;
   /** Opens the correction form for the pin position; hidden when not given. */
   onWrongPin?: () => void;
@@ -55,7 +56,7 @@ export function PlaceMapPreview({ place, height = 200, onWrongPin }: PlaceMapPre
           <View style={styles.addressRow}>
             <Icon name="map-pin" size={14} color={colors.textMuted} />
             <Text variant="small" style={styles.flex}>
-              {place.address}
+              {displayAddress(place)}
             </Text>
           </View>
         ) : null}

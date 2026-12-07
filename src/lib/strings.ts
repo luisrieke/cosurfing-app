@@ -256,6 +256,7 @@ export const strings = {
     about: 'About',
     facts: 'Working here',
     address: 'Address',
+    addressNear: (address: string) => `Near ${address}`,
     website: 'Website',
     openingHours: 'Opening hours',
     price: 'Price',

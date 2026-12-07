@@ -299,6 +299,8 @@ export interface Place {
   access_note: string | null;
   /** The address comes from registers or press, not from the place itself: the page warns visitors. */
   address_unconfirmed: boolean;
+  /** Set when the address was derived from OSM around the pin; null when the place itself carries it. */
+  address_source: 'osm_building' | 'osm_nearby' | null;
 }
 
 /** Row of `list_cities`. */
