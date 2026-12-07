@@ -3,7 +3,7 @@
 // and its contact details (phone, email, social accounts), which go to the signed-in-only place_contacts table.
 // Every fact is stored with the sentence it came from and the page URL, so the app can show its source.
 // Respects robots.txt, only fetches public http(s) hosts, caps size and time per page.
-// Parked (domain for sale) and dead websites are reported as such; save_web_facts hides those places for review.
+// Parked (domain for sale) and dead websites are reported as such; save_web_facts drops the website and keeps the place.
 // Called every 2 minutes by pg_cron (public.invoke_crawler). Deployed with verify_jwt = false.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
