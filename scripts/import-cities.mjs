@@ -143,6 +143,8 @@ const EXCLUDED_GEONAMES_IDS = new Set([
   6138671, // Saint-Louis-de-Terrebonne (Terrebonne)
   5954556, // Fleetwood (Surrey)
   6165683, // Thornhill (Vaughan / Markham)
+  4297999, // Lexington-Fayette, KY (second row for Lexington)
+  7289169, // Tri-Cities, WA (a region)
 ]);
 // GeoNames uses English or other-language names for a few places; these are the local ones.
 const NAME_OVERRIDES = new Map([
@@ -197,45 +199,65 @@ const NOT_A_TOWN = new Set([
   'Q618123', // geographical feature
 ]);
 
-/** GeoNames id -> Wikidata P31 classes, for the rows that have a Wikidata item. */
-async function wikidataClasses(rows) {
-  const classes = new Map();
+/** GeoNames id -> { classes: Wikidata P31, population: highest P1082 }, for rows with a Wikidata item. */
+async function wikidataFacts(rows) {
+  const facts = new Map();
   for (let i = 0; i < rows.length; i += 300) {
     const values = rows
       .slice(i, i + 300)
       .map((r) => `"${r.geonames_id}"`)
       .join(' ');
-    const result = await sparql(`SELECT ?gn ?t WHERE { VALUES ?gn { ${values} } ?item wdt:P1566 ?gn. OPTIONAL { ?item wdt:P31 ?t } }`);
+    const result = await sparql(
+      `SELECT ?gn (GROUP_CONCAT(DISTINCT STRAFTER(STR(?t), "entity/"); separator=" ") AS ?types) (MAX(?p) AS ?pop) WHERE { VALUES ?gn { ${values} } ?item wdt:P1566 ?gn. OPTIONAL { ?item wdt:P31 ?t } OPTIONAL { ?item wdt:P1082 ?p } } GROUP BY ?gn`,
+    );
     for (const r of result) {
-      const list = classes.get(Number(r.gn.value)) ?? [];
-      if (r.t) list.push(r.t.value.split('/').pop());
-      classes.set(Number(r.gn.value), list);
+      facts.set(Number(r.gn.value), {
+        classes: (r.types?.value ?? '').split(' ').filter(Boolean),
+        population: r.pop ? Number(r.pop.value) : null,
+      });
     }
     process.stdout.write(`\rWikidata classes: ${Math.min(i + 300, rows.length)}/${rows.length}`);
   }
   process.stdout.write('\n');
-  return classes;
+  return facts;
 }
 
+// Above this, an unverified population (see dropNeighbourhoods) does not widen the crawl radius.
+const UNVERIFIED_RADIUS_POPULATION = 15_000;
+const TRUSTED_CODES = new Set(['PPLC', 'PPLA', 'PPLA2']);
+
 /**
- * Drops rows Wikidata calls a neighbourhood, borough, station, base, ... Rows without a Wikidata item
- * are marked `unverified`; the dedupe treats them like suburbs. Montréal's arrondissements (PPLA4 in
- * Canada) have no Wikidata link at all.
+ * Drops rows Wikidata calls a neighbourhood, borough, station, base, ... Montréal's arrondissements
+ * (PPLA4 in Canada) have no Wikidata link at all. GeoNames gives some neighbourhood points the
+ * population of the whole city (Tempe Junction, Meads KY): a population more than three times
+ * Wikidata's is replaced by Wikidata's, and rows with no Wikidata population (except capitals and
+ * county seats) are marked `unverified`: the dedupe treats them like suburbs and their crawl
+ * radius stays that of a small town.
  */
 async function dropNeighbourhoods(rows) {
-  const classes = await wikidataClasses(rows);
+  const facts = await wikidataFacts(rows);
   const out = [];
   let dropped = 0;
+  let corrected = 0;
   for (const row of rows) {
-    const list = classes.get(row.geonames_id);
-    if (list?.some((t) => NOT_A_TOWN.has(t)) || (!list && row.country_code === 'CA' && row.feature_code === 'PPLA4')) {
+    const f = facts.get(row.geonames_id);
+    if (f?.classes.some((t) => NOT_A_TOWN.has(t)) || (!f && row.country_code === 'CA' && row.feature_code === 'PPLA4')) {
       dropped += 1;
       continue;
     }
-    if (!list) row.unverified = true;
+    if (f?.population && row.population > 3 * f.population) {
+      row.population = f.population;
+      corrected += 1;
+    }
+    if (!f?.population && !TRUSTED_CODES.has(row.feature_code)) {
+      row.unverified = true;
+      row.radius_population = Math.min(row.population, UNVERIFIED_RADIUS_POPULATION);
+    }
     out.push(row);
   }
-  console.log(`Wikidata: ${dropped} neighbourhoods, boroughs and other non-towns dropped, ${out.filter((r) => r.unverified).length} rows without an item`);
+  console.log(
+    `Wikidata: ${dropped} neighbourhoods, boroughs and other non-towns dropped, ${corrected} populations corrected, ${out.filter((r) => r.unverified).length} rows without a confirmed population`,
+  );
   return out;
 }
 
@@ -393,7 +415,7 @@ async function main() {
   const kept = [];
   if (!HOTSPOTS_ONLY) {
     const nameKeys = new Set();
-    const suburbKm = (k) => Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population));
+    const suburbKm = (k) => Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.radius_population ?? k.population));
     const minDistanceKm = (k, row) => (KEEP_SUBURBS && !row.unverified ? DEDUPE_KM : suburbKm(k));
     for (const row of rows) {
       const key = `${row.name.toLowerCase()}|${row.country_code}`;
@@ -507,7 +529,7 @@ async function main() {
     if (slugs.has(slug)) slug = `${slug}-${c.geonames_id ?? slugs.size}`;
     slugs.add(slug);
     c.slug = slug;
-    c.crawl_radius_km = c.radius_km ?? crawlRadiusKm(c.population);
+    c.crawl_radius_km = c.radius_km ?? crawlRadiusKm(c.radius_population ?? c.population);
     c.zoom = zoomFor(c.crawl_radius_km);
   }
 
@@ -549,6 +571,7 @@ async function main() {
       municipality_code: _m,
       feature_code: _f,
       unverified: _u,
+      radius_population: _p,
       ...c
     }) => c,
   );
