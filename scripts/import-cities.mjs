@@ -8,7 +8,11 @@
  *   node scripts/import-cities.mjs --dry-run                      # only write scripts/data/cities.generated.json
  *   node scripts/import-cities.mjs --min-population 300000        # different threshold
  *   node scripts/import-cities.mjs --country DE --min-population 20000 --dedupe-km 6   # one country, small towns
+ *   node scripts/import-cities.mjs --country CH --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes   # every village
+ *   node scripts/import-cities.mjs --country ES --min-population 1 --dedupe-km 1.5 --keep-suburbs --keep-namesakes --merge-districts
  *   node scripts/import-cities.mjs --hotspots-only                # only the curated hotspots
+ *
+ * Below 15,000 inhabitants the import reads GeoNames cities1000, below 1,000 cities500.
  *
  * Hotspots are only merged into a GeoNames city with the same name or within HOTSPOT_MERGE_KM, so small
  * nomad towns next to big cities (Canggu next to Denpasar) stay separate. An optional `radius_km` in the
@@ -42,6 +46,13 @@ const COUNTRY = countryArg >= 0 ? args[countryArg + 1].toUpperCase() : null;
 const dedupeArg = args.indexOf('--dedupe-km');
 const DEDUPE_KM = dedupeArg >= 0 ? Number(args[dedupeArg + 1]) : 12;
 const HOTSPOTS_ONLY = args.includes('--hotspots-only');
+// Villages next to a bigger town stay separate cities (only --dedupe-km applies, not the crawl radius).
+const KEEP_SUBURBS = args.includes('--keep-suburbs');
+// Places sharing a name in one country become "Buchs SG", "Buchs AG", ... instead of keeping only the biggest.
+const KEEP_NAMESAKES = args.includes('--keep-namesakes');
+// With --keep-suburbs: a place in the same municipality as a bigger one, inside its
+// crawl area, is a district (Chamartín in Madrid, Son Rapinya in Palma) and stays part of that city.
+const MERGE_DISTRICTS = args.includes('--merge-districts');
 const HOTSPOT_MERGE_KM = 3;
 // A GeoNames city with the hotspot's name counts as the same place only within this distance.
 const SAME_NAME_KM = 25;
@@ -122,10 +133,32 @@ const EXCLUDED_CODES = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH', 'PPLR',
 const EXCLUDED_GEONAMES_IDS = new Set([
   7284896, // Marseille 15 (an arrondissement of Marseille)
   2978771, // Saint-Leu, FR: La Réunion's population on a point in Burgundy
+  3372707, // Ribeira Grande, PT: the São Miguel municipality's population on a point on Faial
+]);
+// GeoNames uses English or other-language names for a few places; these are the local ones.
+const NAME_OVERRIDES = new Map([
+  [2660646, 'Genève'],
+  [2658576, 'Sion'],
 ]);
 
+function localName(geonamesId, name, countryCode) {
+  const override = NAME_OVERRIDES.get(geonamesId);
+  if (override) return override;
+  // Swiss places are written "St. Gallen", GeoNames spells them "Sankt Gallen".
+  if (countryCode === 'CH') return name.replace(/^Sankt /, 'St. ');
+  return name;
+}
+
+/** The smallest GeoNames extract that still has every place down to the threshold. */
+function geoNamesExtract(minPopulation) {
+  if (minPopulation < 1000) return 'cities500';
+  if (minPopulation < 15000) return 'cities1000';
+  return 'cities15000';
+}
+
 async function loadGeoNames(minPopulation) {
-  const zip = await download('https://download.geonames.org/export/dump/cities15000.zip', 'cities15000.zip');
+  const extract = geoNamesExtract(minPopulation);
+  const zip = await download(`https://download.geonames.org/export/dump/${extract}.zip`, `${extract}.zip`);
   const countryFile = await download('https://download.geonames.org/export/dump/countryInfo.txt', 'countryInfo.txt');
   const admin1File = await download('https://download.geonames.org/export/dump/admin1CodesASCII.txt', 'admin1.txt');
 
@@ -141,8 +174,15 @@ async function loadGeoNames(minPopulation) {
     const c = line.split('\t');
     admin1.set(c[0], c[1]);
   }
+  const admin2File = await download('https://download.geonames.org/export/dump/admin2Codes.txt', 'admin2.txt');
+  const admin2 = new Map();
+  for (const line of readFileSync(admin2File, 'utf8').split('\n')) {
+    if (!line) continue;
+    const c = line.split('\t');
+    admin2.set(c[0], c[1].replace(/^Provincia de /, ''));
+  }
 
-  const text = execFileSync('unzip', ['-p', zip, 'cities15000.txt'], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
+  const text = execFileSync('unzip', ['-p', zip, `${extract}.txt`], { maxBuffer: 256 * 1024 * 1024 }).toString('utf8');
   const rows = [];
   for (const line of text.split('\n')) {
     if (!line) continue;
@@ -155,11 +195,15 @@ async function loadGeoNames(minPopulation) {
     if (!country) continue;
     rows.push({
       geonames_id: Number(c[0]),
-      name: c[1],
+      name: localName(Number(c[0]), c[1], c[8]),
+      admin1_code: c[10],
+      // GeoNames keeps the municipality in admin3 (ES: INE code), Portugal in admin2 (concelho; admin3 is the parish).
+      municipality_code: c[8] === 'PT' ? c[11] : c[12],
       country_code: c[8],
       country_name: country.name,
       continent: country.continent,
       region: admin1.get(`${c[8]}.${c[10]}`) ?? null,
+      admin2_name: admin2.get(`${c[8]}.${c[10]}.${c[11]}`) ?? null,
       lat: Number(c[4]),
       lng: Number(c[5]),
       population,
@@ -200,11 +244,13 @@ async function findImages(cities) {
     const batch = byWiki.slice(i, i + 50);
     const values = batch.map((c) => `"${c.wiki.replace(/"/g, '\\"')}"@en`).join(' ');
     const rows = await sparql(
-      `SELECT ?title ?item ?img WHERE { VALUES ?title { ${values} } ?article schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title. ?item wdt:P18 ?img. }`,
+      `SELECT ?title ?item ?img ?coord WHERE { VALUES ?title { ${values} } ?article schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title. ?item wdt:P18 ?img. OPTIONAL { ?item wdt:P625 ?coord } }`,
     );
     for (const r of rows) {
       const key = `wiki:${r.title.value}`;
-      if (!images.has(key)) images.set(key, { file: fileNameFromCommonsUrl(r.img.value), qid: qidOf(r) });
+      const m = r.coord?.value.match(/Point\(([-\d.e]+) ([-\d.e]+)\)/i);
+      const coord = m ? { lat: Number(m[2]), lng: Number(m[1]) } : null;
+      if (!images.has(key)) images.set(key, { file: fileNameFromCommonsUrl(r.img.value), qid: qidOf(r), coord });
     }
   }
   return images;
@@ -254,12 +300,43 @@ async function main() {
   const kept = [];
   if (!HOTSPOTS_ONLY) {
     const nameKeys = new Set();
+    const minDistanceKm = (k) => (KEEP_SUBURBS ? DEDUPE_KM : Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population)));
     for (const row of rows) {
       const key = `${row.name.toLowerCase()}|${row.country_code}`;
-      if (nameKeys.has(key)) continue;
-      if (kept.some((k) => distanceKm(k, row) < Math.max(DEDUPE_KM, 0.8 * crawlRadiusKm(k.population)))) continue;
+      if (nameKeys.has(key) && !KEEP_NAMESAKES) continue;
+      if (kept.some((k) => distanceKm(k, row) < minDistanceKm(k))) continue;
+      const isDistrict = (k) =>
+        k.municipality_code === row.municipality_code && distanceKm(k, row) < 0.8 * crawlRadiusKm(k.population);
+      if (MERGE_DISTRICTS && row.municipality_code && kept.some(isDistrict)) continue;
       kept.push(row);
       nameKeys.add(key);
+    }
+    if (KEEP_NAMESAKES) {
+      const counts = new Map();
+      for (const k of kept) {
+        const key = `${k.name.toLowerCase()}|${k.country_code}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const namesakes = kept.filter((k) => counts.get(`${k.name.toLowerCase()}|${k.country_code}`) > 1);
+      const regionLabel = (k) =>
+        /^[A-Z]{2,3}$/.test(k.admin1_code) ? `${k.name} ${k.admin1_code}` : `${k.name} (${k.region})`;
+      const labelCounts = new Map();
+      for (const k of namesakes) labelCounts.set(regionLabel(k), (labelCounts.get(regionLabel(k)) ?? 0) + 1);
+      for (const k of namesakes) {
+        const label = regionLabel(k);
+        // Namesakes in one region get their province or municipality instead ("Madalena (Lajes do Pico)").
+        const local = k.admin2_name && k.admin2_name !== k.name && !/^[A-Z]{2,3}$/.test(k.admin1_code);
+        // A capital named like its region stays "Évora", not "Évora (Évora)".
+        if (k.region === k.name && labelCounts.get(label) === 1) continue;
+        k.name = labelCounts.get(label) > 1 && local ? `${k.name} (${k.admin2_name})` : label;
+      }
+      // Namesakes that still collide; rows are sorted by population, so the bigger one stays.
+      const seen = new Set();
+      for (let i = 0; i < kept.length; i += 1) {
+        const key = `${kept[i].name.toLowerCase()}|${kept[i].country_code}`;
+        if (seen.has(key)) kept.splice(i--, 1);
+        else seen.add(key);
+      }
     }
     console.log(`GeoNames: ${rows.length} places >= ${MIN_POPULATION}, ${kept.length} after removing duplicates and suburbs`);
   }
@@ -301,7 +378,8 @@ async function main() {
         (k) =>
           k.country_code === h.country_code &&
           !claimedIds.has(k.geonames_id) &&
-          distanceKm(k, h) < HOTSPOT_MERGE_KM,
+          // Among villages, a town 2 km away (Quarteira next to Vilamoura) is a place of its own.
+          distanceKm(k, h) < (KEEP_SUBURBS ? Math.min(DEDUPE_KM, HOTSPOT_MERGE_KM) : HOTSPOT_MERGE_KM),
       )
       .sort((a, b) => distanceKm(a, h) - distanceKm(b, h))[0];
     if (nearby) {
@@ -349,13 +427,17 @@ async function main() {
   const collages = [];
   for (const c of kept) {
     // Hotspots borrow GeoNames ids of nearby places, so their own Wikipedia article picks the photo.
-    const wikiImage = c.wiki ? images.get(`wiki:${c.wiki}`) : undefined;
+    let wikiImage = c.wiki ? images.get(`wiki:${c.wiki}`) : undefined;
+    // A non-hotspot only has its own name to look up, which can be a namesake elsewhere (Villahermosa, MX).
+    if (wikiImage && !c.is_hotspot && !(wikiImage.coord && distanceKm(wikiImage.coord, c) < SAME_NAME_KM)) {
+      wikiImage = undefined;
+    }
     const gnImage = images.get(`gn:${c.geonames_id}`);
     const image = c.is_hotspot ? (wikiImage ?? gnImage) : (gnImage ?? wikiImage);
     const cover = image ? info.get(image.file) : undefined;
     if (cover) covers.set(c, cover);
     if (isCollage(cover)) {
-      collages.push({ key: c, label: `${c.name} (${c.country_code})`, name: c.name, qid: image.qid, wiki: c.wiki ?? undefined });
+      collages.push({ key: c, label: `${c.name} (${c.country_code})`, name: c.name, qid: image.qid, wiki: c.is_hotspot ? c.wiki : undefined });
     }
   }
   // A collage without a usable single photo stays as the cover.
@@ -365,7 +447,9 @@ async function main() {
   for (const [c, cover] of covers) Object.assign(c, coverFields(cover));
   console.log(`Covers: ${covers.size}/${kept.length} (${replacements.size} collages replaced)`);
 
-  const out = kept.map(({ wiki: _wiki, radius_km: _radius, ...c }) => c);
+  const out = kept.map(
+    ({ wiki: _w, radius_km: _r, admin1_code: _a1, admin2_name: _a2, municipality_code: _m, ...c }) => c,
+  );
   const suffix = `${HOTSPOTS_ONLY ? '.hotspots' : ''}${COUNTRY ? `.${COUNTRY.toLowerCase()}` : ''}`;
   const outFile = path.join(root, `scripts/data/cities${suffix}.generated.json`);
   writeFileSync(outFile, JSON.stringify(out, null, 1));
