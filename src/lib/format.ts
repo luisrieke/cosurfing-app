@@ -93,6 +93,12 @@ export function liveWebsite(place: { website: string | null; web_crawl_status?: 
   return place.web_crawl_status === 'dead' ? null : place.website;
 }
 
+/** The address as shown to visitors: a house number found next to the pin is only "near" the place. */
+export function displayAddress(place: { address: string | null; address_source?: string | null }): string | null {
+  if (!place.address) return null;
+  return place.address_source === 'osm_nearby' ? strings.place.addressNear(place.address) : place.address;
+}
+
 export function telUrl(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`;
 }
