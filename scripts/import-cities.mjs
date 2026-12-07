@@ -326,6 +326,8 @@ async function main() {
         const label = regionLabel(k);
         // Namesakes in one region get their province or municipality instead ("Madalena (Lajes do Pico)").
         const local = k.admin2_name && k.admin2_name !== k.name && !/^[A-Z]{2,3}$/.test(k.admin1_code);
+        // A capital named like its region stays "Évora", not "Évora (Évora)".
+        if (k.region === k.name && labelCounts.get(label) === 1) continue;
         k.name = labelCounts.get(label) > 1 && local ? `${k.name} (${k.admin2_name})` : label;
       }
       // Namesakes that still collide; rows are sorted by population, so the bigger one stays.
