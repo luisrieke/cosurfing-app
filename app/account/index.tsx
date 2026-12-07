@@ -8,6 +8,7 @@ import { CoffeeAccountCard } from '@/components/coffee/CoffeeAccountCard';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
+import { StreakCard } from '@/components/StreakCard';
 import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
@@ -152,6 +153,8 @@ function AccountScreen() {
           />
         ) : null}
       </Card>
+
+      <StreakCard />
 
       {ownedPlaceIds.size > 0 ? (
         <Section title={strings.owner.areaTitle}>

@@ -50,6 +50,8 @@ export const colors = {
   /** Sunny yellow highlight (cluster rings, glows, soft accent backgrounds). */
   sunny: '#F7CB45',
   star: '#F5B82E',
+  streak: '#E8662A',
+  streakSoft: '#FFE6D6',
   glass: 'rgba(255, 254, 248, 0.74)',
   glassStrong: 'rgba(255, 254, 248, 0.88)',
   glassBorder: 'rgba(255, 255, 255, 0.85)',

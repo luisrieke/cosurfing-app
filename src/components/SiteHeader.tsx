@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Glass, Icon, IconButton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useMyProgress } from '@/hooks/useMyProgress';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { signUpHref } from '@/lib/funnel';
@@ -42,10 +43,13 @@ export function SiteHeader({ back }: { back?: boolean }) {
   const { isDesktop, width } = useBreakpoint();
   const { user, profile, isPlus, isAdmin } = useAuth();
   const counts = useQuery(`header-admin-counts:${user?.id}`, adminGetCounts, isAdmin);
-  const narrow = width < 420;
+  const narrow = width < (user ? 480 : 420);
   const points = profile?.points ?? 0;
   const pending = profile?.points_pending ?? 0;
   const openAdmin = (counts.data?.reports ?? 0) + (counts.data?.toVerify ?? 0) + (counts.data?.contributions ?? 0);
+  const progress = useMyProgress();
+  const streakWeeks = progress.data?.streak_weeks ?? 0;
+  const streakActive = progress.data?.active_this_week ?? false;
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -75,6 +79,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
               <NavLink label={strings.nav.map} active={pathname === '/'} onPress={() => router.push('/')} />
               <NavLink label={strings.nav.cities} active={pathname === '/cities' || pathname.startsWith('/rankings')} onPress={() => router.push('/cities')} />
               <NavLink label={strings.nav.suggest} active={pathname === '/suggest'} onPress={() => router.push('/suggest')} />
+              <NavLink label={strings.nav.leaderboard} active={pathname === '/leaderboard'} onPress={() => router.push('/leaderboard')} />
               {!isPlus ? (
                 <NavLink label={strings.nav.plus} active={pathname.startsWith('/plus')} onPress={() => router.push('/plus')} />
               ) : null}
@@ -96,6 +101,14 @@ export function SiteHeader({ back }: { back?: boolean }) {
                 icon="plus-circle"
                 accessibilityLabel={strings.nav.suggest}
                 onPress={() => router.push('/suggest')}
+                size={40}
+                background="transparent"
+                style={styles.noBorder}
+              />
+              <IconButton
+                icon="trophy"
+                accessibilityLabel={strings.nav.leaderboard}
+                onPress={() => router.push('/leaderboard')}
                 size={40}
                 background="transparent"
                 style={styles.noBorder}
@@ -135,6 +148,14 @@ export function SiteHeader({ back }: { back?: boolean }) {
               accessibilityLabel={strings.nav.account}
               style={({ pressed }) => [styles.accountPill, pressed && { backgroundColor: colors.glassStrong }]}
             >
+              {streakWeeks > 0 ? (
+                <View style={styles.streak}>
+                  <Icon name="flame" size={16} color={streakActive ? colors.streak : colors.textFaint} />
+                  <Text variant="smallStrong" style={{ color: streakActive ? colors.streak : colors.textMuted }}>
+                    {streakWeeks}
+                  </Text>
+                </View>
+              ) : null}
               <Icon name="award" size={16} color={colors.accent} />
               <Text variant="smallStrong">{points}</Text>
               {isDesktop ? (
@@ -288,6 +309,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.glassBorder,
+  },
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginRight: 2,
   },
   avatar: {
     width: 28,
