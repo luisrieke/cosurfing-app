@@ -50,6 +50,7 @@ scripts/
   import-reims.mjs             scripts/data/reims.json → SQL in two steps: Reims as a city with an all-café crawl, then hand-checked places
   replace-collage-covers.mjs   Finds collage covers of imported cities and writes SQL that swaps in single photos
   import-discoveries.mjs scripts/data/discovery/*.json (curated active spaces / hotel lobbies with evidence) → SQL for discovery_import_curated
+  import-discovery-towns.mjs   Discovery candidates in "No city yet" → their GeoNames town as a new city (+ cover, hotel tile), then publishes them
 supabase/
   migrations/            Schema, RLS, RPCs, crawler schedule (applied to the project)
   functions/             crawl-city, enrich-places, discover-places, verify-places, import-cities, waitlist, billing,
