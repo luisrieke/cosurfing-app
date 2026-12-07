@@ -1,7 +1,7 @@
 // Finds a street address for places whose OSM element carries none, with one Overpass request per batch:
 // 1. the element's own current tags (OSM may have gained an address since the crawl),
-// 2. an addressed building or site the point lies in ('osm_building'),
-// 3. otherwise the nearest object with a house number within NEARBY_M ('osm_nearby').
+// 2. an addressed building or site the point lies in, or an address point within AT_PIN_M ('osm_building'),
+// 3. otherwise the nearest object with a house number within NEARBY_M ('osm_nearby', shown as "Near …").
 // Also used by scripts/backfill-addresses.ts for the one-off backfill.
 //
 // Data: © OpenStreetMap contributors, ODbL 1.0.
@@ -13,6 +13,8 @@ export const OVERPASS_ENDPOINTS = [
 ];
 const USER_AGENT = 'CosurfingBot/1.0 (+https://cosurfing.app; luis@cosurfing.app)';
 const SEARCH_M = 40;
+// An address point this close is the venue's own entrance in practice.
+const AT_PIN_M = 10;
 const NEARBY_M = 25;
 
 export interface Target {
@@ -181,7 +183,9 @@ export function pickAddresses(targets: Target[], own: Map<string, Element>, cand
       if (tags['addr:housenumber'] && (!nearest || m.d < nearest.d)) nearest = { addr, d: m.d };
     }
     if (building) out.push({ id: t.id, address: building.addr, source: 'osm_building', distance_m: 0 });
-    else if (nearest && nearest.d <= NEARBY_M) {
+    else if (nearest && nearest.d <= AT_PIN_M) {
+      out.push({ id: t.id, address: nearest.addr, source: 'osm_building', distance_m: Math.round(nearest.d) });
+    } else if (nearest && nearest.d <= NEARBY_M) {
       out.push({ id: t.id, address: nearest.addr, source: 'osm_nearby', distance_m: Math.round(nearest.d) });
     }
   }

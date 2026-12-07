@@ -1,7 +1,7 @@
 #!/usr/bin/env -S deno run -A
 /**
  * One-off backfill of street addresses for places without one, with the same lookup as the
- * lookup-addresses Edge Function (which then keeps new places covered), but in large batches with two
+ * lookup-addresses Edge Function (which then keeps new places covered), but in large batches with
  * parallel Overpass requests, so tens of thousands of places take a few hours instead of days.
  *
  * 1. Export the places (Supabase SQL editor or MCP), save the JSON array as /tmp/addr/targets.json:
@@ -19,7 +19,7 @@
  */
 import { dirname, join } from 'node:path';
 
-import { lookupAddresses, type Target } from '../supabase/functions/lookup-addresses/lookup.ts';
+import { lookupAddresses, OVERPASS_ENDPOINTS, type Target } from '../supabase/functions/lookup-addresses/lookup.ts';
 
 const BATCH = 300;
 
@@ -47,13 +47,15 @@ async function lookup(targetsPath: string, outPath: string) {
   let checked = 0;
   const started = Date.now();
 
-  // The overpass-api.de hosts (the main name, lz4., z.) share one queue that allows two requests per client.
-  const hosts = ['https://overpass-api.de/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter'];
-  let attempt = 0;
-  let failuresInRow = 0;
+  // The overpass-api.de hosts (the main name, lz4., z.) share one queue that allows two requests per
+  // client; the mirrors are separate servers that come and go.
+  const main = ['https://overpass-api.de/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter'];
+  const mirrors = OVERPASS_ENDPOINTS.filter((e) => !e.includes('overpass-api.de'));
 
-  async function worker() {
-    while (next < batches.length && failuresInRow < 30) {
+  async function worker(hosts: string[], maxFailuresInRow: number) {
+    let attempt = 0;
+    let failuresInRow = 0;
+    while (next < batches.length && failuresInRow < maxFailuresInRow) {
       const batch = batches[next++]!;
       const endpoint = hosts[attempt++ % hosts.length]!;
       try {
@@ -74,7 +76,7 @@ async function lookup(targetsPath: string, outPath: string) {
     }
   }
 
-  await Promise.all([worker(), worker()]);
+  await Promise.all([worker(main, 30), worker(main, 30), ...mirrors.map((m) => worker([m], 8))]);
   out.close();
   doneFile.close();
   console.log(`done: ${checked} checked, ${found} found`);

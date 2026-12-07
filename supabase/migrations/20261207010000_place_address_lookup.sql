@@ -9,7 +9,7 @@ alter table public.places
     check (address_source in ('osm_building', 'osm_nearby'));
 
 comment on column public.places.address_source is
-  'null: entered or tagged on the place itself; osm_building: the addressed building the pin lies in; osm_nearby: nearest house number (within 25 m).';
+  'null: entered or tagged on the place itself; osm_building: the addressed building the pin lies in, or an address point within 10 m; osm_nearby: nearest house number within 25 m.';
 
 -- Whoever writes the address next (crawler, admin, research) owns it.
 create or replace function public.places_reset_address_source()
