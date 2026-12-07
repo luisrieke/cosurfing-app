@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clusterCities, type MapCluster, type MapHandle, type MapViewport, PlacesMap } from '@/components/map';
@@ -34,6 +34,11 @@ const MIN_ZOOM = 9;
 // 300 filled up in central Paris before the neighbourhood cafés (no reviews yet) could appear.
 const LIMIT = 500;
 const NEAR_ME_ZOOM = 14;
+/** In dense areas "Near me" zooms in further, up to this level, until about NEAR_ME_TARGET places are in view. */
+const NEAR_ME_MAX_ZOOM = 16;
+const NEAR_ME_TARGET = 80;
+// MapLibre (web) uses 512px tiles, react-native-maps' zoom maths 256px.
+const TILE_SIZE = Platform.OS === 'web' ? 512 : 256;
 const PLACE_ZOOM = 16;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
@@ -49,6 +54,17 @@ function parseNumber(value: string | undefined): number | null {
   if (value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+function viewBounds(center: LatLng, zoom: number, width: number, height: number) {
+  const lngSpan = (360 * width) / (TILE_SIZE * 2 ** zoom);
+  const latSpan = lngSpan * (height / width) * Math.cos((center.lat * Math.PI) / 180);
+  return {
+    north: center.lat + latSpan / 2,
+    south: center.lat - latSpan / 2,
+    east: center.lng + lngSpan / 2,
+    west: center.lng - lngSpan / 2,
+  };
 }
 
 function mostCommonCity(places: MapPlace[]): MapPlace['city'] {
@@ -293,10 +309,38 @@ export default function HomeScreen() {
     mapRef.current?.flyTo({ lat: p.lat, lng: p.lng }, PLACE_ZOOM, PLACE_OFFSET);
   };
 
+  const { width, height } = useWindowDimensions();
+  const nearMeFilters = useRef({ shownCategories, reviewed, openNow, workNow, width, height });
+  nearMeFilters.current = { shownCategories, reviewed, openNow, workNow, width, height };
+  const flyNearMe = useCallback(async (here: LatLng) => {
+    const f = nearMeFilters.current;
+    let zoom = NEAR_ME_ZOOM;
+    if (isSupabaseConfigured) {
+      try {
+        // A full page of results only says "at least LIMIT", so look at a smaller area until the count is complete.
+        let found: MapPlace[] = [];
+        let fetchedAt = NEAR_ME_ZOOM;
+        for (; fetchedAt <= NEAR_ME_MAX_ZOOM; fetchedAt++) {
+          found = await getPlacesInBounds(viewBounds(here, fetchedAt, f.width, f.height), f.shownCategories, LIMIT, f);
+          if (found.length < LIMIT) break;
+        }
+        const inView = (z: number) => {
+          const b = viewBounds(here, z, f.width, f.height);
+          return found.filter((p) => p.lat <= b.north && p.lat >= b.south && p.lng <= b.east && p.lng >= b.west).length;
+        };
+        zoom = Math.min(fetchedAt, NEAR_ME_MAX_ZOOM);
+        while (zoom < NEAR_ME_MAX_ZOOM && inView(zoom) > NEAR_ME_TARGET) zoom += 0.5;
+      } catch {
+        zoom = NEAR_ME_ZOOM;
+      }
+    }
+    mapRef.current?.flyTo(here, zoom);
+  }, []);
+
   const requestLocation = location.request;
   const locate = async () => {
     const here = await requestLocation();
-    if (here) mapRef.current?.flyTo(here, NEAR_ME_ZOOM);
+    if (here) await flyNearMe(here);
   };
 
   // Opening the map without a place to look at means "show me what is around me".
@@ -305,9 +349,9 @@ export default function HomeScreen() {
     if (initial.preset || autoLocated.current) return;
     autoLocated.current = true;
     requestLocation().then((here: LatLng | null) => {
-      if (here) mapRef.current?.flyTo(here, NEAR_ME_ZOOM);
+      if (here) void flyNearMe(here);
     });
-  }, [initial.preset, requestLocation]);
+  }, [initial.preset, requestLocation, flyNearMe]);
 
   const status = !isSupabaseConfigured
     ? strings.common.backendNotConfigured
