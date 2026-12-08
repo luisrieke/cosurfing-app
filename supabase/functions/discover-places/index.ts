@@ -23,7 +23,9 @@ const START_BUDGET_MS = 60_000;
 const QLEVER_ENDPOINT = 'https://qlever.dev/api/osm-planet';
 const OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const KEY_PREFIX = 'https://www.openstreetmap.org/wiki/Key:';
-const UPSERT_CHUNK = 400;
+// Each item looks up its nearest city and possible duplicates; 100 per call stays well under the
+// statement timeout on dense tiles.
+const UPSERT_CHUNK = 100;
 
 type Category = 'active' | 'hotel' | 'campus';
 
