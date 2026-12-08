@@ -1,0 +1,822 @@
+[
+ {
+  "name": "Africa Nomads",
+  "kind": "retreat",
+  "website": "https://www.africanomads.co",
+  "regions": "Botswana, Ethiopia, Kenya, Malawi, Rwanda, Tanzania and Zambia",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "AfricaNomads Nairobi (already listed)",
+  "listed_on": "https://coworkations.com/africa-nomads"
+ },
+ {
+  "name": "Alicante Nomad Summit",
+  "kind": "festival",
+  "website": "https://alicantenomadsummit.com",
+  "regions": "Spain",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/alicante-nomad-summit"
+ },
+ {
+  "name": "Among",
+  "kind": "retreat",
+  "website": "https://liveamong.co",
+  "regions": "Croatia",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/among"
+ },
+ {
+  "name": "Aperanti Agrotourism & Coliving",
+  "kind": "coliving",
+  "website": "https://www.aperantiagrotourism.com",
+  "regions": "Cyprus",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "aperanti-agrotourism-coliving-pera-orinis",
+  "listed_on": "https://coworkations.com/aperanti-agrotourism-and-coliving"
+ },
+ {
+  "name": "Armonia",
+  "kind": "retreat",
+  "website": "https://www.armoniaretreats.com/2025-retreat",
+  "regions": "Cyprus and Greece",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/armonia"
+ },
+ {
+  "name": "Avnea",
+  "kind": "retreat",
+  "website": "https://www.avnea.com",
+  "regions": "Asia, Europe and North America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/avnea"
+ },
+ {
+  "name": "Awake Siargao",
+  "kind": "retreat",
+  "website": "https://www.awakesiargao.com",
+  "regions": "Philippines",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/awake-siargao"
+ },
+ {
+  "name": "Bansko Nomad Fest",
+  "kind": "festival",
+  "website": "https://banskonomadfest.com",
+  "regions": "Bulgaria",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/bansko-nomad-fest"
+ },
+ {
+  "name": "Casa Basilico",
+  "kind": "retreat",
+  "website": "https://casabasilico.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/casa-basilico"
+ },
+ {
+  "name": "China Digital Nomads",
+  "kind": "retreat",
+  "website": "https://chinadigitalnomads.com",
+  "regions": "China",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/china-digital-nomads"
+ },
+ {
+  "name": "Château Coliving",
+  "kind": "coliving",
+  "website": "https://www.chateaucoliving.com",
+  "regions": "France",
+  "verification": "closed",
+  "note": "Several sources say coliving ended in August 2026; business and estate are for sale.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/chateau-coliving"
+ },
+ {
+  "name": "Colive Fukuoka",
+  "kind": "festival",
+  "website": "https://www.colivefukuoka.com",
+  "regions": "Japan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/colive-fukuoka"
+ },
+ {
+  "name": "CoLivers",
+  "kind": "retreat",
+  "website": "https://colivers.it",
+  "regions": "Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/colivers"
+ },
+ {
+  "name": "Coliving Frilingue",
+  "kind": "retreat",
+  "website": "https://coliving.frilingue.ch",
+  "regions": "Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "Frilingue places (already listed)",
+  "listed_on": "https://coworkations.com/coliving-frilingue"
+ },
+ {
+  "name": "Community Majlis",
+  "kind": "retreat",
+  "website": "https://communitymajlis.com",
+  "regions": "Africa and Middle East",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/community-majlis"
+ },
+ {
+  "name": "Compa Life",
+  "kind": "retreat",
+  "website": "https://www.compa-life.com",
+  "regions": "North America and South America",
+  "verification": "verified",
+  "note": "Own site and Pangea partner listing; little independent coverage.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/compa-life"
+ },
+ {
+  "name": "Coworking Safari",
+  "kind": "retreat",
+  "website": "https://www.coworkingsafari.com",
+  "regions": "South Africa",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/coworking-safari"
+ },
+ {
+  "name": "Da Nang Nomad Fest",
+  "kind": "festival",
+  "website": "https://www.danangnomadfest.com",
+  "regions": "Vietnam",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/da-nang-nomad-fest"
+ },
+ {
+  "name": "Digital Nomads Colombia",
+  "kind": "community",
+  "website": "https://digitalnomadsassociationcolombia.com",
+  "regions": "Colombia",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/digital-nomads-colombia"
+ },
+ {
+  "name": "Ditch Your Desk",
+  "kind": "retreat",
+  "website": "https://ditchyourdesk.com",
+  "regions": "Indonesia",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/ditch-your-desk"
+ },
+ {
+  "name": "Diving Nomads",
+  "kind": "community",
+  "website": "https://divingnomads.club",
+  "regions": "Europe and Middle East",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/diving-nomads"
+ },
+ {
+  "name": "ESCAPE",
+  "kind": "coliving",
+  "website": "https://www.ourescape.co",
+  "regions": "Greece and Switzerland",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "swiss-escape / greek-escape (already listed)",
+  "listed_on": "https://coworkations.com/escape"
+ },
+ {
+  "name": "Far Far Away Workation Festival",
+  "kind": "festival",
+  "website": "https://www.launcher.com.tw",
+  "regions": "Taiwan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/far-far-away-workation-festival"
+ },
+ {
+  "name": "Feel.Travel",
+  "kind": "retreat",
+  "website": "https://feel.travel",
+  "regions": "Africa, Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/feel-travel"
+ },
+ {
+  "name": "FUTRWORKS",
+  "kind": "coworking",
+  "website": "https://futrworks.com",
+  "regions": "Japan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "already listed as coworking",
+  "listed_on": "https://coworkations.com/futrworks"
+ },
+ {
+  "name": "Go Places Now",
+  "kind": "retreat",
+  "website": "https://goplacesnow.com",
+  "regions": "Mexico",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/go-places-now"
+ },
+ {
+  "name": "goldenweeks Retreats",
+  "kind": "retreat",
+  "website": "https://goldenweeks.co",
+  "regions": "Tanzania",
+  "verification": "verified",
+  "note": "Own site plus Founders Today and Retreat Guru listings.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/goldenweeks-retreats"
+ },
+ {
+  "name": "Hello Mira",
+  "kind": "retreat",
+  "website": "https://www.hello-mira.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/hello-mira"
+ },
+ {
+  "name": "Hoppin",
+  "kind": "retreat",
+  "website": "https://www.hoppin.life/hoppinworkation/busan2025",
+  "regions": "South Korea",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/hoppin"
+ },
+ {
+  "name": "Hubs",
+  "kind": "retreat",
+  "website": "https://hubs.travel",
+  "regions": "Africa and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "Hubs Workation places (already listed)",
+  "listed_on": "https://coworkations.com/hubs"
+ },
+ {
+  "name": "Inesto",
+  "kind": "retreat",
+  "website": "https://www.inesto.it",
+  "regions": "Africa and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/inesto"
+ },
+ {
+  "name": "Innate",
+  "kind": "retreat",
+  "website": "https://www.innate.global",
+  "regions": "Europe and South America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/innate"
+ },
+ {
+  "name": "iSlow Coliving",
+  "kind": "coliving",
+  "website": "https://www.islowcoliving.com",
+  "regions": "Spain",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "islow-coliving-laxe (already listed)",
+  "listed_on": "https://coworkations.com/islow-coliving"
+ },
+ {
+  "name": "Italia Nomad Fest",
+  "kind": "festival",
+  "website": "https://italianomadfest.com",
+  "regions": "Italy",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/italia-nomad-fest"
+ },
+ {
+  "name": "Jussara Cultural",
+  "kind": "coliving",
+  "website": "https://jussaracultural.com",
+  "regions": "Brazil",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "jussara-cultural-joinville-coliving",
+  "listed_on": "https://coworkations.com/jussara-cultural"
+ },
+ {
+  "name": "Linnas Kanazawa",
+  "kind": "coliving",
+  "website": "https://www.digitalnomadskanazawa.com",
+  "regions": "Japan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "linnas-kanazawa-coliving (waits for Kanazawa city)",
+  "listed_on": "https://coworkations.com/linnas-kanazawa"
+ },
+ {
+  "name": "Match Me If You Can",
+  "kind": "retreat",
+  "website": "https://www.notion.so/Match-Me-If-You-can-Essaouira-243648a7467780fdb502c90fd9826d9c",
+  "regions": "Africa and Asia",
+  "verification": "unverified",
+  "note": "Website is a Notion page; no independent source found.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/match-me-if-you-can"
+ },
+ {
+  "name": "Mate",
+  "kind": "retreat",
+  "website": "https://matecoliving.com",
+  "regions": "Africa, Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "Mate Coliving (already listed)",
+  "listed_on": "https://coworkations.com/mate"
+ },
+ {
+  "name": "Minoma",
+  "kind": "retreat",
+  "website": "https://www.minoma.co",
+  "regions": "Morocco",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/minoma"
+ },
+ {
+  "name": "Noma Collective",
+  "kind": "retreat",
+  "website": "https://www.noma-collective.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/noma-collective"
+ },
+ {
+  "name": "Noma Tribe",
+  "kind": "retreat",
+  "website": "https://www.nomatribe.co",
+  "regions": "Europe, North America and South America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/noma-tribe"
+ },
+ {
+  "name": "Nomad Book Club",
+  "kind": "retreat",
+  "website": "https://pagetraveller.com/literary-reading-retreats",
+  "regions": "Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-book-club"
+ },
+ {
+  "name": "Nomad Cruise",
+  "kind": "retreat",
+  "website": "https://www.nomadcruise.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-cruise"
+ },
+ {
+  "name": "Nomad Excel",
+  "kind": "retreat",
+  "website": "https://nomadexcel.co",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-excel"
+ },
+ {
+  "name": "Nomad Experience",
+  "kind": "retreat",
+  "website": "https://nomadnia.net/nomadexp",
+  "regions": "Japan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-experience"
+ },
+ {
+  "name": "Nomad Home",
+  "kind": "retreat",
+  "website": "https://www.nomad-home.com",
+  "regions": "Africa, Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-home"
+ },
+ {
+  "name": "Nomad Summer Camp",
+  "kind": "retreat",
+  "website": "https://nomadsummercamp.com",
+  "regions": "Africa, Europe and North America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-summer-camp"
+ },
+ {
+  "name": "Nomad Summit",
+  "kind": "festival",
+  "website": "https://www.nomadsummit.com",
+  "regions": "Asia, Europe and North America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-summit"
+ },
+ {
+  "name": "Nomad Train",
+  "kind": "retreat",
+  "website": "https://nomadtrain.co",
+  "regions": "Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomad-train"
+ },
+ {
+  "name": "Nomada Festival",
+  "kind": "festival",
+  "website": "https://nomadafestival.com",
+  "regions": "Argentina, Brazil, Colombia and Peru",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomada-festival"
+ },
+ {
+  "name": "Nomadbase",
+  "kind": "community",
+  "website": "https://nomadbase.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomadbase"
+ },
+ {
+  "name": "Nomadize",
+  "kind": "retreat",
+  "website": "https://www.nomadize.com",
+  "regions": "Africa and Asia",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomadize"
+ },
+ {
+  "name": "Nomads in Paradise",
+  "kind": "festival",
+  "website": "https://nomads-in-paradise.com",
+  "regions": "Philippines",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomads-in-paradise"
+ },
+ {
+  "name": "Nomads in Wonderlands",
+  "kind": "retreat",
+  "website": "https://nomadsinwonderlands.com",
+  "regions": "Africa, Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomads-in-wonderlands"
+ },
+ {
+  "name": "NomadX",
+  "kind": "community",
+  "website": "https://www.nomadx.com",
+  "regions": "Europe, North America and South America",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/nomadx"
+ },
+ {
+  "name": "OurHaven",
+  "kind": "retreat",
+  "website": "https://ourhaven.co",
+  "regions": "Italy and Switzerland",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/ourhaven"
+ },
+ {
+  "name": "Out of Office Travel",
+  "kind": "travel_agent",
+  "website": "https://outofofficetravel.net",
+  "regions": "United States",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/out-of-office-travel"
+ },
+ {
+  "name": "Pangea",
+  "kind": "community",
+  "website": "https://www.pangeatrips.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": "pangeatrips.com not indexed; Pangea Trips is run by the Pangea app (thepangea.app).",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/pangea"
+ },
+ {
+  "name": "REBOOT: body & mind fitness",
+  "kind": "retreat",
+  "website": "https://pushup.guru/reboot",
+  "regions": "Malaysia",
+  "verification": "verified",
+  "note": "Listed on BookRetreats; held at Network School, Forest City.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/reboot-body-and-mind-fitness"
+ },
+ {
+  "name": "Remote 9",
+  "kind": "retreat",
+  "website": "https://www.remote9.com",
+  "regions": "Asia, Europe and Oceania",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/remote-9"
+ },
+ {
+  "name": "RemotePunks",
+  "kind": "retreat",
+  "website": "https://www.remotepunks.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/remotepunks"
+ },
+ {
+  "name": "Reset Retreat Mallorca",
+  "kind": "retreat",
+  "website": "https://resetretreatmallorca.com",
+  "regions": "Spain",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/reset-retreat-mallorca"
+ },
+ {
+  "name": "Resonancia",
+  "kind": "coliving",
+  "website": "https://resonancia.community",
+  "regions": "Africa and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "resonancia-community-yator-coliving",
+  "listed_on": "https://coworkations.com/resonancia"
+ },
+ {
+  "name": "Shine Together",
+  "kind": "retreat",
+  "website": "https://shinetogether.gr",
+  "regions": "Greece",
+  "verification": "verified",
+  "note": "Only its own website.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/shine-together"
+ },
+ {
+  "name": "Soul & Surf",
+  "kind": "retreat",
+  "website": "https://www.soulandsurf.com",
+  "regions": "Asia and Europe",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/soul-and-surf"
+ },
+ {
+  "name": "Tadaima Shimoda",
+  "kind": "retreat",
+  "website": "https://tadaima-japan.jp",
+  "regions": "Japan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/tadaima-shimoda"
+ },
+ {
+  "name": "Taiwan Digital Fest",
+  "kind": "festival",
+  "website": "https://www.taiwandigitalfest.com/2027",
+  "regions": "Taiwan",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/taiwan-digital-fest"
+ },
+ {
+  "name": "Taste Remote",
+  "kind": "community",
+  "website": "https://www.tasteremote.com",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/taste-remote"
+ },
+ {
+  "name": "The Better Neighbors",
+  "kind": "retreat",
+  "website": "https://www.thebetterneighbors.com",
+  "regions": "Romania and Spain",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "The Better Neighbors Sinaia (already listed)",
+  "listed_on": "https://coworkations.com/the-better-neighbors"
+ },
+ {
+  "name": "The Curious Nomad House",
+  "kind": "retreat",
+  "website": "https://thecuriousnomadhouse.com",
+  "regions": "Morocco",
+  "verification": "verified",
+  "note": "Only its own website; hosted stays in Sidi Kaouki.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/the-curious-nomad-house"
+ },
+ {
+  "name": "The Hybrid Tours",
+  "kind": "retreat",
+  "website": "https://thehybridtours.com",
+  "regions": "Asia, Europe and Middle East",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/the-hybrid-tours"
+ },
+ {
+  "name": "The Nomad Escape",
+  "kind": "festival",
+  "website": "https://thenomadescape.com",
+  "regions": "Portugal",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/the-nomad-escape"
+ },
+ {
+  "name": "The Unbound Collective",
+  "kind": "retreat",
+  "website": "https://unboundcollective.world",
+  "regions": "Africa, Asia and Europe",
+  "verification": "verified",
+  "note": "Only its own website.",
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/the-unbound-collective"
+ },
+ {
+  "name": "Trame Living",
+  "kind": "retreat",
+  "website": "https://www.trameliving.com",
+  "regions": "Italy",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/trame-living"
+ },
+ {
+  "name": "Tursi Digital Nomads",
+  "kind": "retreat",
+  "website": "https://tursidigitalnomads.pro",
+  "regions": "Greece, Italy and Spain",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": "Tursi Digital Nomads (already listed)",
+  "listed_on": "https://coworkations.com/tursi-digital-nomads"
+ },
+ {
+  "name": "Unsettled",
+  "kind": "retreat",
+  "website": "https://beunsettled.co",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/unsettled"
+ },
+ {
+  "name": "Venture Within",
+  "kind": "retreat",
+  "website": "https://venture-within.com",
+  "regions": "Costa Rica, Mexico and Nicaragua",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/venture-within"
+ },
+ {
+  "name": "Vixi Travel",
+  "kind": "retreat",
+  "website": "https://vixitravel.ru",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/vixi-travel"
+ },
+ {
+  "name": "WiFi Tribe",
+  "kind": "retreat",
+  "website": "https://wifitribe.co",
+  "regions": "the world",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/wifi-tribe"
+ },
+ {
+  "name": "Wild Workation",
+  "kind": "retreat",
+  "website": "https://wildworkation.com/en/shared-offsites",
+  "regions": "Turkey",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/wild-workation"
+ },
+ {
+  "name": "Work Wanderers",
+  "kind": "community",
+  "website": "https://workwanderers.com",
+  "regions": "Africa, Asia and Middle East",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/work-wanderers"
+ },
+ {
+  "name": "Work Well Retreats",
+  "kind": "retreat",
+  "website": "https://workwellretreat.com",
+  "regions": "Chile",
+  "verification": "verified",
+  "note": null,
+  "in_cosurfing": null,
+  "listed_on": "https://coworkations.com/work-well-retreats"
+ }
+]
