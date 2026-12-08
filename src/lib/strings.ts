@@ -223,6 +223,9 @@ export const strings = {
     coliving: 'Coliving',
     active: 'Active space',
     hotel: 'Hotel lobby',
+    campus: 'Campus',
+    academic_library: 'University library',
+    study_space: 'Study space',
     wifi: 'Wi‑Fi',
     power: 'Power outlets',
     calls: 'Calls OK',
@@ -321,6 +324,12 @@ export const strings = {
     activeBodyUnknown:
       'A sports venue with a place to work. We do not know yet whether you can work here without a ticket or membership: ask at reception.',
     hotelTitle: 'Working from a hotel lobby',
+    campusTitle: 'On a university campus',
+    campusBody: {
+      open: 'Visitors can usually walk in and work here. During exams, seats may be kept for students.',
+      registration: 'Visitors need a library card or a day pass from the front desk. Bring an ID.',
+      unknown: 'We could not confirm that visitors are let in. Check the library website before you go.',
+    } as Record<'open' | 'registration' | 'unknown', string>,
     hotelBodyYes: (note: string | null) =>
       `People who are not staying can work in the lobby or common areas.${note ? ` ${note}` : ''} Be a good guest and order something now and then.`,
     hotelBodyNo: (note: string | null) => `Only hotel guests can work here.${note ? ` ${note}` : ''}`,

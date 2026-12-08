@@ -2,6 +2,8 @@ import type { HoursFlag, HoursSource, HoursStatus, LaptopHours, LaptopSource, We
 
 export type CityStatus = 'active' | 'waitlist';
 export type PlaceCategory = 'coworking' | 'cafe' | 'library' | 'coliving' | 'active' | 'hotel';
+/** Kind of library: a university or college library, or a study space on a campus. Null for public libraries and other categories. */
+export type PlaceSubtype = 'academic_library' | 'study_space';
 
 /** What the signed-in user left at a place: photos only, a review, or a review plus photos. */
 export type MyPlaceContribution = 'photoOnly' | 'reviewed' | 'photos';
@@ -297,6 +299,7 @@ export interface Place {
   min_stay: string | null;
   access: PlaceAccess;
   access_note: string | null;
+  subtype: PlaceSubtype | null;
   /** The address comes from registers or press, not from the place itself: the page warns visitors. */
   address_unconfirmed: boolean;
 }
@@ -830,7 +833,7 @@ export interface PlaceEvidence {
 
 export interface DiscoveryCandidate {
   id: string;
-  category: PlaceCategory;
+  category: PlaceCategory | 'campus';
   kind: string | null;
   name: string;
   address: string | null;

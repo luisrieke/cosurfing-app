@@ -17,12 +17,15 @@ import {
 } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, spacing } from '@/lib/theme';
-import type { DiscoveryCandidate, DiscoveryConfidence, DiscoveryStatus } from '@/lib/types';
+import type { DiscoveryCandidate, DiscoveryConfidence, DiscoveryStatus, PlaceCategory } from '@/lib/types';
 
-type DiscoveryCategory = 'active' | 'hotel';
+type DiscoveryCategory = 'active' | 'hotel' | 'campus';
+
+/** Campus candidates become libraries with a subtype. */
+const badgeCategory = (c: DiscoveryCategory | PlaceCategory): PlaceCategory => (c === 'campus' ? 'library' : c);
 
 const STATUSES: DiscoveryStatus[] = ['needs_review', 'published', 'insufficient', 'new', 'no_city', 'unverifiable', 'rejected', 'duplicate'];
-const CATEGORIES: DiscoveryCategory[] = ['active', 'hotel'];
+const CATEGORIES: DiscoveryCategory[] = ['active', 'hotel', 'campus'];
 const CONFIDENCE_TONE: Record<DiscoveryConfidence, 'success' | 'accent' | 'warning' | 'neutral'> = {
   high: 'success',
   medium: 'accent',
@@ -104,7 +107,7 @@ export default function AdminDiscovery() {
             </View>
             {CATEGORIES.map((c) => (
               <View key={c} style={styles.overviewRow}>
-                <CategoryBadge category={c} />
+                <CategoryBadge category={badgeCategory(c)} subtype={c === 'campus' ? 'academic_library' : null} />
                 <Text variant="small" tone="muted">
                   {`${d.candidates}: ${countsLine(overview.data?.candidates[c])}`}
                 </Text>
@@ -143,7 +146,7 @@ export default function AdminDiscovery() {
       <View style={styles.chips}>
         <Chip label={d.allCategories} selected={category === null} onPress={() => setCategory(null)} color={colors.text} />
         {CATEGORIES.map((c) => (
-          <Chip key={c} label={strings.explore[c]} selected={category === c} onPress={() => setCategory(c)} color={colors[c]} />
+          <Chip key={c} label={strings.explore[c]} selected={category === c} onPress={() => setCategory(c)} color={colors[badgeCategory(c)]} />
         ))}
       </View>
 
@@ -183,7 +186,7 @@ function CandidateCard({
         </Text>
       </View>
       <View style={styles.meta}>
-        <CategoryBadge category={c.category} />
+        <CategoryBadge category={badgeCategory(c.category)} subtype={c.category === 'campus' ? 'academic_library' : null} />
         <Badge label={strings.place.evidenceConfidence[c.confidence] ?? c.confidence} tone={CONFIDENCE_TONE[c.confidence]} />
         <Badge label={d.score(c.evidence_score)} />
         <Badge label={c.source} />

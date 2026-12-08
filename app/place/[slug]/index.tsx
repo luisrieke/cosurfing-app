@@ -174,7 +174,7 @@ export default function PlaceScreen() {
   const evidenceQuery = useQuery(
     `evidence:${place?.id}`,
     () => getPlaceEvidence(place!.id),
-    enabled && (place?.source === 'discovery' || place?.category === 'active' || place?.category === 'hotel'),
+    enabled && (place?.source === 'discovery' || place?.category === 'active' || place?.category === 'hotel' || !!place?.subtype),
   );
 
   const refetchOffers = offersQuery.refetch;
@@ -578,7 +578,7 @@ export default function PlaceScreen() {
           {place.status !== 'published' ? <Notice tone="warning" body={`${strings.admin.fields.status}: ${place.status}`} /> : null}
 
           <View style={styles.titleBlock}>
-            <CategoryBadge category={place.category} />
+            <CategoryBadge category={place.category} subtype={place.subtype} />
             <Text variant="title">{place.name}</Text>
             {place.name_local && place.name_local !== place.name ? (
               <Text tone="muted">{place.name_local}</Text>
@@ -632,6 +632,18 @@ export default function PlaceScreen() {
                 tone="warning"
                 title={strings.place.applicationOnlyTitle}
                 body={accessNote ? `${strings.place.applicationOnlyBody} ${accessNote}` : strings.place.applicationOnlyBody}
+              />
+            </View>
+          ) : null}
+
+          {place.subtype && access !== 'members' ? (
+            <View style={styles.notices}>
+              <Notice
+                tone={access === 'open' ? 'info' : 'warning'}
+                title={strings.place.campusTitle}
+                body={[strings.place.campusBody[access === 'open' || access === 'registration' ? access : 'unknown'], accessNote]
+                  .filter(Boolean)
+                  .join(' ')}
               />
             </View>
           ) : null}
