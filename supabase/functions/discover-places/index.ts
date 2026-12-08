@@ -60,10 +60,8 @@ const KEPT_TAG =
 const ACADEMIC_NAME =
   'univers|hochschul|college|polytechn|fakult|faculty|facult[eé]|campus|universidad|universit|uniwersytet|egyetem|yliopisto|universitet|universitat|大学|大學|대학|đại học|học viện|جامعة|университет';
 const ACADEMIC_NAME_RE = new RegExp(ACADEMIC_NAME, 'i');
-// Study spaces named inside a campus. Child study centres, toilets, print corners and language
-// schools are not places to work.
-const STUDY_NAME =
-  'learning (commons|cent(er|re)|hub|grid)|study (hub|space|cent(er|re)|commons|hall|room|area|lounge)|24.?h(ou)?r? study|information commons|lernzentrum|selbstlernzentrum|lernwelt|lernraum|lernr[aä]ume|lesesaal|reading room|salle de lecture|salle d.?[ée]tude|sala de (estudio|lectura)|aula studio|sala studio|studieruimte|studiecentrum|leesz|czytelnia|열람실|자습실|自習室|自习室|閲覧室|阅览室';
+// Tagged study rooms that are not places to work: child study centres, toilets, print corners,
+// language schools.
 const STUDY_EXCLUDE_RE =
   /(early|child|kinder|nursery|daycare|day care|toilet|restroom|wc\b|print|druck|language|sprach|adult|sbdc|guitar|music|driving|aviation|wheelchair|ivf|sleep)/i;
 const STUDY_AMENITIES = ['study_room', 'study_hub', 'study_space', 'study', 'learning'];
@@ -147,9 +145,10 @@ SELECT ?osm ?wkt ?key ?val ?why WHERE {
 }`;
 }
 
-// Campus tiles, second query: any library, and named study spaces, that lie inside a university or
-// college area. The index has no precomputed containment, so QLever joins the geometries
-// (spatialSearch). Slow on dense tiles: the caller treats it as optional.
+// Campus tiles, second query: any library that lies inside a university or college area. The index
+// has no precomputed containment, so QLever joins the geometries (spatialSearch). A name filter for
+// study spaces here makes the join time out, so named study spaces only come from tags. Slow on
+// dense tiles: the caller treats it as optional.
 function qleverCampusContainedQuery(t: Tile): string {
   const { lat, lng, radiusKm } = tileCenter(t);
   return `PREFIX osmkey: <${KEY_PREFIX}>
@@ -159,9 +158,7 @@ PREFIX spatialSearch: <https://qlever.cs.uni-freiburg.de/spatialSearch/>
 SELECT ?osm ?wkt ?key ?val ?why ?uni WHERE {
   {
     {
-      { ?osm osmkey:amenity "library" . BIND("campus_library" AS ?why) }
-      UNION
-      { ?osm osmkey:name ?sn . FILTER(REGEX(?sn, "${STUDY_NAME}", "i")) BIND("study_space" AS ?why) }
+      ?osm osmkey:amenity "library" . BIND("campus_library" AS ?why)
       ?osm osmkey:name ?n .
       ?osm geo:hasGeometry/geo:asWKT ?wkt .
       FILTER(geof:distance(?wkt, "POINT(${lng} ${lat})"^^geo:wktLiteral) < ${radiusKm})
@@ -205,7 +202,7 @@ async function fetchQlever(t: Tile): Promise<OsmElement[]> {
   // of time, the tile still counts as done with what the tag and name rules found.
   const [main, contained] = await Promise.allSettled([
     runQlever(qleverCampusQuery(t), 50_000),
-    runQlever(qleverCampusContainedQuery(t), 45_000),
+    runQlever(qleverCampusContainedQuery(t), 30_000),
   ]);
   if (main.status === 'rejected') throw main.reason;
   if (contained.status === 'rejected') {
