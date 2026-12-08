@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { daysLeftInWeek, nextMilestone, streakState } from './gamification.ts';
+import { awardPeriodLabel, daysLeftInWeek, nextMilestone, streakState } from './gamification.ts';
 
 describe('streakState', () => {
   it('has no streak without weeks', () => {
@@ -35,5 +35,13 @@ describe('nextMilestone', () => {
     assert.equal(nextMilestone(2), 4);
     assert.equal(nextMilestone(11), 12);
     assert.equal(nextMilestone(52), null);
+  });
+});
+
+describe('awardPeriodLabel', () => {
+  it('names the month or the year', () => {
+    assert.equal(awardPeriodLabel({ period: 'month', period_start: '2026-11-01' }), 'November 2026');
+    assert.equal(awardPeriodLabel({ period: 'month', period_start: '2027-01-01' }), 'January 2027');
+    assert.equal(awardPeriodLabel({ period: 'year', period_start: '2026-01-01' }), '2026');
   });
 });

@@ -19,15 +19,18 @@ function streakLine(p: MyProgress): string {
   return s.streakNone;
 }
 
+function rankLine(rank: number, gap: number | null, label: (rank: number) => string): string {
+  return rank === 1 ? label(1) : `${label(rank)} · ${s.gap(gap ?? 1, rank - 1)}`;
+}
+
 function rankLines(p: MyProgress): string[] {
   if (!p.ranked) return [s.adminNotRanked];
   const lines: string[] = [];
-  if (p.week_rank === null) lines.push(s.unrankedWeek);
-  else if (p.week_rank === 1) lines.push(`${s.rankWeek(1)} · ${s.leading}`);
-  else lines.push(`${s.rankWeek(p.week_rank)} · ${s.gap(p.week_gap ?? 1, p.week_rank - 1)}`);
-  if (p.all_rank !== null) {
-    lines.push(p.all_rank === 1 ? s.rankAll(1) : `${s.rankAll(p.all_rank)} · ${s.gap(p.all_gap ?? 1, p.all_rank - 1)}`);
-  }
+  if (p.month_rank === null) lines.push(s.unrankedMonth);
+  else if (p.month_rank === 1) lines.push(`${s.rankMonth(1)} · ${s.leading}`);
+  else lines.push(rankLine(p.month_rank, p.month_gap, s.rankMonth));
+  if (p.year_rank !== null) lines.push(rankLine(p.year_rank, p.year_gap, s.rankYear));
+  if (p.all_rank !== null) lines.push(rankLine(p.all_rank, p.all_gap, s.rankAll));
   return lines;
 }
 

@@ -2,6 +2,7 @@ import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { MEDAL_COLORS } from '@/components/AwardBadges';
 import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -21,7 +22,9 @@ import { colors, layout, radius, spacing } from '@/lib/theme';
 
 const s = strings.streaks;
 const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6'];
-const MEDALS = [colors.star, '#A7A9AC', '#C88A5A'];
+const PERIODS: LeaderboardPeriod[] = ['month', 'year', 'all'];
+const TAB_LABELS: Record<LeaderboardPeriod, string> = { month: s.tabMonth, year: s.tabYear, all: s.tabAll };
+const EMPTY: Record<LeaderboardPeriod, string> = { month: s.emptyMonth, year: s.emptyYear, all: s.emptyAll };
 
 export default function LeaderboardScreen() {
   const router = useRouter();
@@ -29,7 +32,7 @@ export default function LeaderboardScreen() {
   const { isDesktop } = useBreakpoint();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ period?: string }>();
-  const period: LeaderboardPeriod = params.period === 'all' ? 'all' : 'week';
+  const period: LeaderboardPeriod = params.period === 'all' || params.period === 'year' ? params.period : 'month';
   const board = useQuery(`leaderboard:${period}:${user?.id ?? 'anon'}`, () => getLeaderboard(period, 50), isSupabaseConfigured);
 
   return (
@@ -59,18 +62,18 @@ export default function LeaderboardScreen() {
           )}
 
           <View style={styles.tabs} accessibilityRole="tablist">
-            {(['week', 'all'] as const).map((key) => {
+            {PERIODS.map((key) => {
               const selected = key === period;
               return (
                 <Pressable
                   key={key}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  onPress={() => router.setParams({ period: key === 'all' ? 'all' : undefined })}
+                  onPress={() => router.setParams({ period: key === 'month' ? undefined : key })}
                   style={[styles.tab, selected && styles.tabSelected]}
                 >
                   <Text variant="bodyStrong" style={{ color: selected ? colors.onAccent : colors.text }}>
-                    {key === 'week' ? s.tabWeek : s.tabAll}
+                    {TAB_LABELS[key]}
                   </Text>
                 </Pressable>
               );
@@ -86,7 +89,7 @@ export default function LeaderboardScreen() {
               <View style={styles.empty}>
                 <Icon name="trophy" size={28} color={colors.star} />
                 <Text tone="muted" align="center">
-                  {period === 'week' ? s.emptyWeek : s.emptyAll}
+                  {EMPTY[period]}
                 </Text>
               </View>
             ) : (
@@ -119,7 +122,7 @@ export default function LeaderboardScreen() {
 
 function Row({ entry, onPress }: { entry: LeaderboardEntry; onPress?: () => void }) {
   const level = levelFor(confirmedPoints(entry.total_points, entry.points_pending));
-  const medal = entry.rank <= 3 ? MEDALS[entry.rank - 1] : null;
+  const medal = entry.rank <= 3 ? MEDAL_COLORS[entry.rank - 1] : null;
   return (
     <Pressable
       onPress={onPress}
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
   tabSelected: {

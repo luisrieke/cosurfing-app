@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AwardBadges } from '@/components/AwardBadges';
 import { ImageViewer } from '@/components/ImageViewer';
 import { Stars } from '@/components/Reviews';
 import { ReportButton } from '@/components/ReportButton';
@@ -31,6 +32,7 @@ import { confirmedPoints, GUIDE_POINTS, levelFor } from '@/lib/levels';
 import {
   getProfilePhotos,
   getProfilePlaces,
+  getProfileAwards,
   getProfileReviews,
   getPublicProfile,
   setGuideRevoked,
@@ -51,6 +53,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const router = useRouter();
   const { user, isAdmin } = useAuth();
   const profile = useQuery(`profile:${userId}`, () => getPublicProfile(userId), Boolean(userId));
+  const awards = useQuery(`profile-awards:${userId}`, () => getProfileAwards(userId), Boolean(userId));
   const places = useQuery(`profile-places:${userId}:${user?.id ?? ''}`, () => getProfilePlaces(userId), Boolean(userId));
   const reviews = useQuery(`profile-reviews:${userId}:${user?.id ?? ''}`, () => getProfileReviews(userId), Boolean(userId));
   const photos = useQuery(`profile-photos:${userId}:${user?.id ?? ''}`, () => getProfilePhotos(userId), Boolean(userId));
@@ -191,6 +194,14 @@ function ProfileScreen({ userId }: { userId: string }) {
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${level.progress * 100}%` }]} />
         </View>
+        {(awards.data ?? []).length > 0 ? (
+          <View style={styles.awards}>
+            <Text variant="smallStrong" tone="muted">
+              {strings.streaks.badgesTitle}
+            </Text>
+            <AwardBadges awards={awards.data!} />
+          </View>
+        ) : null}
         {isAdmin ? (
           <Button
             title={person.guide_revoked ? strings.profile.allowAutoPublish : strings.profile.stopAutoPublish}
@@ -363,6 +374,9 @@ const styles = StyleSheet.create({
   fill: {
     height: '100%',
     backgroundColor: colors.accent,
+  },
+  awards: {
+    gap: spacing.xs,
   },
   map: {
     height: 280,

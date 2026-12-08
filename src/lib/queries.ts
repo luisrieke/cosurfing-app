@@ -1,4 +1,4 @@
-import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
+import type { LeaderboardAward, LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
 import { requireSupabase } from './supabase';
@@ -199,10 +199,29 @@ export async function getMyProgress(): Promise<MyProgress | null> {
     week_rank: num(row.week_rank),
     week_gap: num(row.week_gap),
     week_players: Number(row.week_players),
+    month_points: Number(row.month_points ?? 0),
+    month_rank: num(row.month_rank),
+    month_gap: num(row.month_gap),
+    month_players: Number(row.month_players ?? 0),
+    year_points: Number(row.year_points ?? 0),
+    year_rank: num(row.year_rank),
+    year_gap: num(row.year_gap),
+    year_players: Number(row.year_players ?? 0),
     all_rank: num(row.all_rank),
     all_gap: num(row.all_gap),
     all_players: Number(row.all_players),
   };
+}
+
+/** Top-3 badges of finished months and years, newest first. Public. */
+export async function getProfileAwards(userId: string): Promise<LeaderboardAward[]> {
+  const { data, error } = await requireSupabase().rpc('get_profile_awards', { p_user: userId });
+  throwIf(error);
+  return ((data ?? []) as LeaderboardAward[]).map((a) => ({
+    ...a,
+    rank: Number(a.rank) as LeaderboardAward['rank'],
+    points: Number(a.points),
+  }));
 }
 
 export async function requestCityCrawl(cityId: string): Promise<void> {

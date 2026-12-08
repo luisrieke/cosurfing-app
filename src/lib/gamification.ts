@@ -1,6 +1,6 @@
 /** Streaks and leaderboard, read from public.get_my_progress() and public.get_leaderboard(). */
 
-export type LeaderboardPeriod = 'week' | 'all';
+export type LeaderboardPeriod = 'month' | 'year' | 'all';
 
 export interface MyProgress {
   streak_weeks: number;
@@ -11,11 +11,36 @@ export interface MyProgress {
   /** Points needed to pass the person directly above; null at first place or when unranked. */
   week_gap: number | null;
   week_players: number;
+  month_points: number;
+  month_rank: number | null;
+  month_gap: number | null;
+  month_players: number;
+  year_points: number;
+  year_rank: number | null;
+  year_gap: number | null;
+  year_players: number;
   all_rank: number | null;
   all_gap: number | null;
   all_players: number;
   /** Admins are not ranked. */
   ranked: boolean;
+}
+
+/** A permanent top-3 badge for a finished month or year, from public.get_profile_awards(). */
+export interface LeaderboardAward {
+  period: 'month' | 'year';
+  /** First day of the month or year (YYYY-MM-DD, Berlin time). */
+  period_start: string;
+  rank: 1 | 2 | 3;
+  points: number;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "November 2026" for a month award, "2026" for a year award. */
+export function awardPeriodLabel(a: Pick<LeaderboardAward, 'period' | 'period_start'>): string {
+  const [year, month] = a.period_start.split('-');
+  return a.period === 'year' ? (year ?? '') : `${MONTHS[Number(month) - 1] ?? ''} ${year ?? ''}`;
 }
 
 export interface LeaderboardEntry {
@@ -24,7 +49,7 @@ export interface LeaderboardEntry {
   user_id: string | null;
   display_name: string;
   avatar_path: string | null;
-  /** Points in the period: this week, or all time. */
+  /** Points in the period: this month, this year, or all time. */
   points: number;
   total_points: number;
   points_pending: number;
