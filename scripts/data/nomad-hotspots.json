@@ -332,6 +332,7 @@
   { "name": "Viterbo", "country_code": "IT", "lat": 42.4207, "lng": 12.1077, "population": 67000, "wiki": "Viterbo" },
   { "name": "Gotō", "country_code": "JP", "lat": 32.6955, "lng": 128.841, "population": 36000, "wiki": "Gotō, Nagasaki" },
   { "name": "Takamatsu", "country_code": "JP", "lat": 34.3428, "lng": 134.0466, "population": 420000, "wiki": "Takamatsu" },
+  { "name": "Kanazawa", "country_code": "JP", "lat": 36.5613, "lng": 136.6562, "population": 460000, "wiki": "Kanazawa" },
   { "name": "Klaipėda", "country_code": "LT", "lat": 55.7033, "lng": 21.1443, "population": 160000, "wiki": "Klaipėda" },
   { "name": "Luxembourg", "country_code": "LU", "lat": 49.6116, "lng": 6.1319, "population": 135000, "wiki": "Luxembourg City" },
   { "name": "San José del Cabo", "country_code": "MX", "lat": 23.0632, "lng": -109.7024, "population": 93000, "wiki": "San José del Cabo" },
