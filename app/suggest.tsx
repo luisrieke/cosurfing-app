@@ -2,21 +2,24 @@ import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { CitySearch } from '@/components/CitySearch';
-import { Button, categoryLabel, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
+import { WeeklyHoursEditor } from '@/components/hours';
+import { Button, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { hasNonGuestAccess } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
 import { normalizeWebsite } from '@/lib/format';
+import { defaultPreset, normalizeWeek, presetHours, weekError } from '@/lib/hours';
 import { clearSuggestionDraft, loadSuggestionDraft, saveSuggestionDraft, signUpHref, type SuggestionDraft } from '@/lib/funnel';
 import { MAX_USER_PHOTOS_PER_UPLOAD, pickImages, takePhoto, uploadPlacePhoto, uploadSuggestionPhoto } from '@/lib/photoUpload';
 import { createSuggestion, findCityByNameAndCountry, getActiveCities, nearestCityForPoint } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CitySearchResult, PlaceCategory } from '@/lib/types';
+import type { CitySearchResult, PlaceCategory, SuggestionDetails } from '@/lib/types';
 
 type Step = 'details' | 'account';
 type LocationMode = 'gps' | 'address';
@@ -30,6 +33,48 @@ const POSITION_OPTIONS: Location.LocationOptions & PositionOptions = {
   timeout: 20000,
 };
 const LOW_ACCURACY_M = 100;
+
+const o = strings.owner.options;
+const p = strings.place;
+const ACCESS_OPTIONS = (['open', 'registration', 'on_request', 'application', 'members'] as const).map((a) => [a, strings.owner.accessOptions[a]!] as const);
+const WIFI_OPTIONS = [['yes', p.wifi_yes], ['no', p.wifi_no]] as const;
+const INTERNET_FEE_OPTIONS = [['no', p.internetFee_no], ['customers', p.internetFee_customers], ['yes', p.internetFee_yes]] as const;
+const POWER_OPTIONS = [['plenty', p.power_plenty], ['some', p.power_some], ['none', p.power_none]] as const;
+const FOCUS_OPTIONS = [['great', p.focus_great], ['okay', p.focus_okay], ['poor', p.focus_poor]] as const;
+const CALLS_OPTIONS = [['yes', p.calls_yes], ['limited', p.calls_limited], ['no', p.calls_no]] as const;
+const YES_NO_OPTIONS = [['yes', o.yes!], ['no', o.no!]] as const;
+const WHEELCHAIR_OPTIONS = [['yes', o.yes!], ['limited', o.limited!], ['no', o.no!]] as const;
+const SEASON_OPTIONS = [['year_round', o.year_round!], ['seasonal', o.seasonal!]] as const;
+const PRICE_LEVEL_OPTIONS = ([1, 2, 3] as const).map((n) => [n, p.priceLevelLabel(n)] as const);
+
+/** Details as stored with the suggestion: trimmed, and without fields that do not apply to the category. */
+function detailsPayload(details: SuggestionDetails, dayPassCents: number | null, category: PlaceCategory): SuggestionDetails {
+  const out: SuggestionDetails = { ...details };
+  for (const key of Object.keys(out) as (keyof SuggestionDetails)[]) {
+    const v = out[key];
+    if (typeof v === 'string' && !v.trim()) delete out[key];
+    else if (typeof v === 'string') (out as Record<string, unknown>)[key] = v.trim();
+  }
+  if (out.hours) out.hours = normalizeWeek(out.hours);
+  if (dayPassCents !== null) out.day_pass_price_cents = dayPassCents;
+  if (!hasNonGuestAccess(category)) {
+    delete out.non_guest_work;
+    delete out.non_guest_note;
+  }
+  if (category !== 'coliving') {
+    delete out.season;
+    delete out.season_note;
+    delete out.min_stay;
+  }
+  return out;
+}
+
+function parseDayPass(text: string): number | null | 'invalid' {
+  const t = text.trim().replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) : 'invalid';
+}
 
 export default function SuggestRoute() {
   const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
@@ -59,7 +104,8 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [details, setDetails] = useState<SuggestionDetails>({});
+  const [dayPass, setDayPass] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -85,9 +131,10 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         setMode(draft.locationMode ?? 'gps');
         setPosition(draft.position ?? null);
         setPhotos(draft.photos ?? []);
+        setDetails(draft.details ?? {});
+        setDayPass(draft.dayPass ?? '');
         setAwaitingAccount(draft.awaitingAccount);
         if (draft.awaitingAccount) setStep('account');
-        if (draft.website.trim() || draft.notes.trim()) setDetailsOpen(true);
       }
       // A search that found nothing (?name=...) starts a fresh suggestion unless one is already being written.
       if (presetName && !draft?.name.trim()) setName(presetName);
@@ -114,8 +161,16 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
 
   useEffect(() => {
     if (!hydrated || sent) return;
-    saveSuggestionDraft({ city, name, category, address, website, notes, locationMode: mode, position, photos, awaitingAccount });
-  }, [hydrated, sent, city, name, category, address, website, notes, mode, position, photos, awaitingAccount]);
+    saveSuggestionDraft({ city, name, category, address, website, notes, locationMode: mode, position, photos, details, dayPass, awaitingAccount });
+  }, [hydrated, sent, city, name, category, address, website, notes, mode, position, photos, details, dayPass, awaitingAccount]);
+
+  const setDetail = <K extends keyof SuggestionDetails>(key: K, value: SuggestionDetails[K] | undefined) =>
+    setDetails((d) => {
+      const next = { ...d };
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return next;
+    });
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -187,6 +242,16 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       setError(mode === 'gps' && !position ? strings.suggest.locate : strings.waitlist.missingCity);
       return false;
     }
+    if (parseDayPass(dayPass) === 'invalid') {
+      setError(strings.suggest.invalidDayPass);
+      return false;
+    }
+    const badHours = details.hours ? weekError(normalizeWeek(details.hours)) : null;
+    if (badHours) {
+      const e = strings.hours.editor;
+      setError(e.invalidDay(strings.hours.dayLong[badHours.day], e.errors[badHours.error] ?? ''));
+      return false;
+    }
     setError(null);
     return true;
   };
@@ -195,6 +260,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
     if (!user) return;
     setBusy(true);
     setError(null);
+    const dayPassCents = parseDayPass(dayPass);
     try {
       const result = await createSuggestion({
         userId: user.id,
@@ -202,10 +268,11 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         cityText: city?.id ? null : (city?.label.trim() ?? null),
         name,
         category,
-        address: mode === 'address' ? address.trim() || null : null,
+        address: address.trim() || null,
         website: normalizeWebsite(website),
         notes: notes.trim() || null,
         position: mode === 'gps' ? position : null,
+        details: detailsPayload(details, dayPassCents === 'invalid' ? null : dayPassCents, category),
       });
       let failed = 0;
       const rightsAcceptedAt = new Date().toISOString();
@@ -230,7 +297,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       setBusy(false);
       setProgress(null);
     }
-  }, [user, city, name, category, address, website, notes, mode, position, photos]);
+  }, [user, city, name, category, address, website, notes, mode, position, photos, details, dayPass]);
 
   // A visitor who finished the form and just signed up gets their suggestion sent right away.
   useEffect(() => {
@@ -444,33 +511,29 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
               </View>
 
               <View style={styles.details}>
-                <Pressable
-                  onPress={() => setDetailsOpen((o) => !o)}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: detailsOpen }}
-                  style={({ pressed }) => [styles.detailsHeader, pressed && styles.detailsHeaderPressed]}
-                >
-                  <View style={styles.locationText}>
-                    <Text variant="bodyStrong">{strings.suggest.moreDetails}</Text>
-                    <Text variant="small" tone="muted">
-                      {strings.suggest.moreDetailsSummary(categoryLabel(category))}
-                    </Text>
-                  </View>
-                  <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
-                </Pressable>
-                {detailsOpen ? (
-                  <View style={styles.detailsBody}>
-                    <View style={styles.field}>
-                      <Text variant="smallStrong">{strings.suggest.category}</Text>
-                      <View style={styles.chips}>
-                        <Chip label={strings.explore.coworking} icon="briefcase" color={colors.coworking} selected={category === 'coworking'} onPress={() => setCategory('coworking')} />
-                        <Chip label={strings.explore.cafe} icon="coffee" color={colors.cafe} selected={category === 'cafe'} onPress={() => setCategory('cafe')} />
-                        <Chip label={strings.explore.library} icon="book-open" color={colors.library} selected={category === 'library'} onPress={() => setCategory('library')} />
-                        <Chip label={strings.explore.coliving} icon="home" color={colors.coliving} selected={category === 'coliving'} onPress={() => setCategory('coliving')} />
-                        <Chip label={strings.explore.active} icon="mountain" color={colors.active} selected={category === 'active'} onPress={() => setCategory('active')} />
-                        <Chip label={strings.explore.hotel} icon="hotel" color={colors.hotel} selected={category === 'hotel'} onPress={() => setCategory('hotel')} />
-                      </View>
+                <View style={styles.detailsHeader}>
+                  <Text variant="bodyStrong">{strings.suggest.details}</Text>
+                  <Text variant="small" tone="muted">
+                    {strings.suggest.detailsHint}
+                  </Text>
+                </View>
+                <View style={styles.detailsBody}>
+                  <View style={styles.field}>
+                    <Text variant="smallStrong">{strings.suggest.category}</Text>
+                    <View style={styles.chips}>
+                      <Chip label={strings.explore.coworking} icon="briefcase" color={colors.coworking} selected={category === 'coworking'} onPress={() => setCategory('coworking')} />
+                      <Chip label={strings.explore.cafe} icon="coffee" color={colors.cafe} selected={category === 'cafe'} onPress={() => setCategory('cafe')} />
+                      <Chip label={strings.explore.library} icon="book-open" color={colors.library} selected={category === 'library'} onPress={() => setCategory('library')} />
+                      <Chip label={strings.explore.coliving} icon="home" color={colors.coliving} selected={category === 'coliving'} onPress={() => setCategory('coliving')} />
+                      <Chip label={strings.explore.active} icon="mountain" color={colors.active} selected={category === 'active'} onPress={() => setCategory('active')} />
+                      <Chip label={strings.explore.hotel} icon="hotel" color={colors.hotel} selected={category === 'hotel'} onPress={() => setCategory('hotel')} />
                     </View>
+                  </View>
+
+                  <DetailsGroup title={strings.suggest.sectionContact}>
+                    {mode === 'gps' ? (
+                      <Input label={strings.suggest.address} optional value={address} onChangeText={setAddress} placeholder="Street and number" maxLength={200} />
+                    ) : null}
                     <Input
                       label={strings.suggest.website}
                       optional
@@ -481,17 +544,106 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                       keyboardType="url"
                       maxLength={200}
                     />
+                    <Input label={strings.suggest.phone} optional value={details.phone ?? ''} onChangeText={(v) => setDetail('phone', v)} keyboardType="phone-pad" maxLength={40} />
                     <Input
-                      label={strings.suggest.notes}
+                      label={strings.suggest.nameLocal}
                       optional
-                      value={notes}
-                      onChangeText={setNotes}
-                      placeholder={strings.suggest.notesPlaceholder}
-                      multiline
-                      maxLength={1000}
+                      value={details.name_local ?? ''}
+                      onChangeText={(v) => setDetail('name_local', v)}
+                      hint={strings.suggest.nameLocalHint}
+                      maxLength={120}
                     />
-                  </View>
-                ) : null}
+                  </DetailsGroup>
+
+                  <DetailsGroup title={strings.suggest.sectionHours}>
+                    {details.hours ? (
+                      <>
+                        <WeeklyHoursEditor value={details.hours} onChange={(h) => setDetail('hours', h)} category={category} />
+                        <Button title={strings.suggest.hoursRemove} icon="x" variant="ghost" size="sm" onPress={() => setDetail('hours', undefined)} style={styles.selfStart} />
+                      </>
+                    ) : (
+                      <Button
+                        title={strings.suggest.hoursAdd}
+                        icon="clock"
+                        variant="secondary"
+                        size="sm"
+                        onPress={() => setDetail('hours', presetHours(defaultPreset(category)))}
+                        style={styles.selfStart}
+                      />
+                    )}
+                  </DetailsGroup>
+
+                  <DetailsGroup title={strings.suggest.sectionWork} hint={strings.suggest.choiceHint}>
+                    <Choice label={strings.suggest.access} value={details.access} options={ACCESS_OPTIONS} onChange={(v) => setDetail('access', v)} />
+                    <Input
+                      label={strings.suggest.accessNote}
+                      optional
+                      value={details.access_note ?? ''}
+                      onChangeText={(v) => setDetail('access_note', v)}
+                      placeholder={strings.suggest.accessNotePlaceholder}
+                      maxLength={200}
+                    />
+                    <Choice label={strings.suggest.wifi} value={details.wifi} options={WIFI_OPTIONS} onChange={(v) => setDetail('wifi', v)} />
+                    <Choice label={strings.suggest.internetFee} value={details.internet_fee} options={INTERNET_FEE_OPTIONS} onChange={(v) => setDetail('internet_fee', v)} />
+                    <Choice label={strings.suggest.power} value={details.power_outlets} options={POWER_OPTIONS} onChange={(v) => setDetail('power_outlets', v)} />
+                    <Choice label={strings.suggest.focus} value={details.focus} options={FOCUS_OPTIONS} onChange={(v) => setDetail('focus', v)} />
+                    <Choice label={strings.suggest.calls} value={details.calls} options={CALLS_OPTIONS} onChange={(v) => setDetail('calls', v)} />
+                    <Choice label={strings.suggest.outdoorSeating} value={details.outdoor_seating} options={YES_NO_OPTIONS} onChange={(v) => setDetail('outdoor_seating', v)} />
+                    <Choice label={strings.suggest.wheelchair} value={details.wheelchair} options={WHEELCHAIR_OPTIONS} onChange={(v) => setDetail('wheelchair', v)} />
+                    <Input
+                      label={strings.suggest.laptopRules}
+                      optional
+                      value={details.laptop_rules ?? ''}
+                      onChangeText={(v) => setDetail('laptop_rules', v)}
+                      placeholder={strings.suggest.laptopRulesPlaceholder}
+                      multiline
+                      maxLength={500}
+                    />
+                  </DetailsGroup>
+
+                  <DetailsGroup title={strings.suggest.sectionPrices}>
+                    <Choice label={strings.suggest.priceLevel} value={details.price_level} options={PRICE_LEVEL_OPTIONS} onChange={(v) => setDetail('price_level', v)} />
+                    <Input
+                      label={strings.suggest.dayPass}
+                      optional
+                      value={dayPass}
+                      onChangeText={setDayPass}
+                      keyboardType="decimal-pad"
+                      placeholder="15"
+                      hint={strings.suggest.dayPassHint}
+                      maxLength={10}
+                    />
+                  </DetailsGroup>
+
+                  {hasNonGuestAccess(category) ? (
+                    <DetailsGroup title={category === 'coliving' ? strings.owner.sectionColiving : category === 'active' ? strings.owner.sectionActive : strings.owner.sectionHotel}>
+                      <Choice
+                        label={category === 'coliving' ? strings.owner.nonGuestWork : category === 'active' ? strings.owner.nonGuestWorkActive : strings.owner.nonGuestWorkHotel}
+                        value={details.non_guest_work}
+                        options={YES_NO_OPTIONS}
+                        onChange={(v) => setDetail('non_guest_work', v)}
+                      />
+                      <Input label={strings.owner.nonGuestNote} optional value={details.non_guest_note ?? ''} onChangeText={(v) => setDetail('non_guest_note', v)} maxLength={200} />
+                      {category === 'coliving' ? (
+                        <>
+                          <Choice label={strings.owner.season} value={details.season} options={SEASON_OPTIONS} onChange={(v) => setDetail('season', v)} />
+                          <Input label={strings.owner.seasonNote} optional value={details.season_note ?? ''} onChangeText={(v) => setDetail('season_note', v)} maxLength={200} />
+                          <Input label={strings.owner.minStay} optional value={details.min_stay ?? ''} onChangeText={(v) => setDetail('min_stay', v)} maxLength={60} />
+                        </>
+                      ) : null}
+                    </DetailsGroup>
+                  ) : null}
+
+                  <Input
+                    label={strings.suggest.notes}
+                    optional
+                    value={notes}
+                    onChangeText={setNotes}
+                    placeholder={strings.suggest.notesPlaceholder}
+                    multiline
+                    maxLength={1000}
+                  />
+                </View>
               </View>
 
               {error ? <Notice tone="danger" body={error} /> : null}
@@ -517,6 +669,46 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         </>
       )}
     </Screen>
+  );
+}
+
+function DetailsGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <View style={styles.groupHeader}>
+        <Text variant="bodyStrong">{title}</Text>
+        {hint ? (
+          <Text variant="caption" tone="muted">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Chips for one place fact; tapping the selected chip clears it again (unknown). */
+function Choice<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T | undefined;
+  options: readonly (readonly [T, string])[];
+  onChange: (v: T | undefined) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text variant="smallStrong">{label}</Text>
+      <View style={styles.chips}>
+        {options.map(([v, l]) => (
+          <Chip key={String(v)} label={l} selected={value === v} onPress={() => onChange(value === v ? undefined : v)} />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -660,18 +852,25 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   detailsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    gap: 2,
     padding: spacing.lg,
-  },
-  detailsHeaderPressed: {
-    backgroundColor: colors.bgSubtle,
   },
   detailsBody: {
-    gap: spacing.lg,
+    gap: spacing.xl,
     padding: spacing.lg,
     paddingTop: 0,
+  },
+  group: {
+    gap: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  groupHeader: {
+    gap: 2,
+  },
+  selfStart: {
+    alignSelf: 'flex-start',
   },
   summary: {
     gap: 2,

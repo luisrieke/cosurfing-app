@@ -55,6 +55,7 @@ import type {
   SpeedTest,
   SpeedTestKind,
   SpeedTestVerification,
+  SuggestionDetails,
   WaitlistEntry,
 } from './types';
 
@@ -875,6 +876,7 @@ export async function createSuggestion(input: {
   website: string | null;
   notes: string | null;
   position: { lat: number; lng: number; accuracy: number | null } | null;
+  details: SuggestionDetails;
 }): Promise<{ suggestionId: string; placeId: string | null; placeSlug: string | null }> {
   const sb = requireSupabase();
   const { data, error } = await sb
@@ -891,6 +893,7 @@ export async function createSuggestion(input: {
       lat: input.position?.lat ?? null,
       lng: input.position?.lng ?? null,
       location_accuracy_m: input.position?.accuracy ?? null,
+      details: input.details,
     })
     .select('id')
     .single();

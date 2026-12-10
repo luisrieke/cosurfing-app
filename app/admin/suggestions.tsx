@@ -9,6 +9,8 @@ import { Badge, Button, CategoryBadge, Chip, Input, Notice, Skeleton, Text } fro
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDate, slugify } from '@/lib/format';
+import type { WeeklyHours } from '@/lib/hours';
+import { formatWeekSummary } from '@/lib/hoursText';
 import { adminApproveSuggestion, adminGetSuggestions, adminSetSuggestionStatus } from '@/lib/queries';
 import { signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -179,6 +181,12 @@ function SuggestionFindings({ s, photoUrls }: { s: PlaceSuggestion; photoUrls: M
   const lines: string[] = [];
   if (s.lat !== null && s.lng !== null) {
     lines.push(`GPS ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${s.location_accuracy_m !== null ? ` (±${Math.round(s.location_accuracy_m)} m)` : ''}`);
+  }
+  for (const [key, value] of Object.entries(s.details ?? {})) {
+    if (value === undefined || value === null) continue;
+    const shown =
+      key === 'hours' ? formatWeekSummary(value as WeeklyHours) : key === 'day_pass_price_cents' ? `€${((value as number) / 100).toFixed(2)}` : String(value);
+    lines.push(`Entered ${key.replace(/_/g, ' ')}: ${shown}`);
   }
   if (s.research_status === 'pending' || s.research_status === 'running') lines.push('Research running…');
   if (r?.matched) {
