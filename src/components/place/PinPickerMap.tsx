@@ -1,0 +1,127 @@
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { PlacesMap } from '@/components/map';
+import { Pin } from '@/components/map/Pin';
+import { Button, Text } from '@/components/ui';
+import { strings } from '@/lib/strings';
+import { colors, radius, spacing } from '@/lib/theme';
+import type { LatLng, PlaceCategory } from '@/lib/types';
+
+const PICKER_ZOOM = 17;
+const NO_MARKERS: never[] = [];
+
+interface PinPickerMapProps {
+  position: LatLng;
+  category: PlaceCategory;
+  /** The pin was placed by hand instead of by GPS. */
+  moved: boolean;
+  onChange: (next: LatLng) => void;
+  /** Puts the pin back on the GPS fix; hidden when not given. */
+  onReset?: () => void;
+  height?: number;
+}
+
+/**
+ * Shows where a place will be pinned. The map stays locked while the page scrolls; "Move pin"
+ * unlocks it and the visitor drags the map under a pin fixed in the centre, then confirms.
+ */
+export function PinPickerMap({ position, category, moved, onChange, onReset, height = 200 }: PinPickerMapProps) {
+  const [editing, setEditing] = useState(false);
+  const draft = useRef<LatLng>(position);
+
+  const startEditing = () => {
+    draft.current = position;
+    setEditing(true);
+  };
+  const confirm = () => {
+    setEditing(false);
+    onChange(draft.current);
+  };
+
+  return (
+    <View style={[styles.card, editing && styles.cardEditing]}>
+      <View style={[styles.mapWrap, { height }]}>
+        {/* The map reads its center and interactivity on mount, so each mode and pin gets a fresh map. */}
+        <PlacesMap
+          key={`${editing ? 'edit' : 'view'}:${position.lat},${position.lng}`}
+          center={position}
+          zoom={PICKER_ZOOM}
+          markers={NO_MARKERS}
+          selectedId={null}
+          onSelect={() => {}}
+          userLocation={null}
+          interactive={editing}
+          showControls={editing}
+          onMoveEnd={editing ? (v) => (draft.current = v.center) : undefined}
+          style={StyleSheet.absoluteFill}
+        />
+        <View pointerEvents="none" style={styles.pin}>
+          <Pin category={category} selected />
+        </View>
+        {!editing ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={startEditing}
+            accessibilityRole="button"
+            accessibilityLabel={strings.suggest.movePin}
+          />
+        ) : null}
+      </View>
+      <View style={styles.body}>
+        <Text variant="small" tone="muted">
+          {editing ? strings.suggest.movePinHint : moved ? strings.suggest.pinMoved : strings.suggest.checkPin}
+        </Text>
+        <View style={styles.actions}>
+          {editing ? (
+            <>
+              <Button title={strings.suggest.confirmPin} icon="check" size="sm" onPress={confirm} />
+              <Button title={strings.common.cancel} variant="ghost" size="sm" onPress={() => setEditing(false)} />
+            </>
+          ) : (
+            <>
+              <Button title={strings.suggest.movePin} icon="move" variant="secondary" size="sm" onPress={startEditing} />
+              {moved && onReset ? <Button title={strings.suggest.backToGps} icon="crosshair" variant="ghost" size="sm" onPress={onReset} /> : null}
+            </>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  cardEditing: {
+    borderColor: colors.accent,
+    borderWidth: 2,
+  },
+  mapWrap: {
+    position: 'relative',
+    backgroundColor: colors.bgMuted,
+  },
+  // The pin's tip sits 2 px above the bottom of its 36×44 box; that tip marks the map centre.
+  pin: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    marginLeft: -18,
+    marginTop: -42,
+  },
+  body: {
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+});
