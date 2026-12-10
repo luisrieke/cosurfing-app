@@ -109,6 +109,14 @@ export async function takeStashedSpeedTest(placeId: string, kind: SpeedTestKind)
 
 const SUGGESTION_DRAFT_KEY = 'cosurfing.funnel.suggestionDraft';
 
+export interface GpsPosition {
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+  /** The phone's own fix, kept when the visitor moved the pin by hand so it can be restored. */
+  gps?: { lat: number; lng: number; accuracy: number | null };
+}
+
 export interface SuggestionDraft {
   /** A known city, or `id: null` for a free-text city that is not in our list yet. */
   city: { id: string | null; label: string } | null;
@@ -119,7 +127,7 @@ export interface SuggestionDraft {
   notes: string;
   /** Where the place is: the phone's GPS position, or a typed city and address. */
   locationMode?: 'gps' | 'address';
-  position?: { lat: number; lng: number; accuracy: number | null } | null;
+  position?: GpsPosition | null;
   /** Local photo URIs, uploaded once the suggestion is sent. */
   photos?: string[];
   /** Set when a visitor finished the form and went to create an account to send it. */

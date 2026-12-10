@@ -6,17 +6,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { CitySearch } from '@/components/CitySearch';
+import { PinPickerMap } from '@/components/place/PinPickerMap';
 import { Button, categoryLabel, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/env';
 import { normalizeWebsite } from '@/lib/format';
+import { distanceKm } from '@/lib/geo';
 import { clearSuggestionDraft, loadSuggestionDraft, saveSuggestionDraft, signUpHref, type SuggestionDraft } from '@/lib/funnel';
 import { MAX_USER_PHOTOS_PER_UPLOAD, pickImages, takePhoto, uploadPlacePhoto, uploadSuggestionPhoto } from '@/lib/photoUpload';
 import { createSuggestion, findCityByNameAndCountry, getActiveCities, nearestCityForPoint } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CitySearchResult, PlaceCategory } from '@/lib/types';
+import type { CitySearchResult, LatLng, PlaceCategory } from '@/lib/types';
 
 type Step = 'details' | 'account';
 type LocationMode = 'gps' | 'address';
@@ -30,6 +32,8 @@ const POSITION_OPTIONS: Location.LocationOptions & PositionOptions = {
   timeout: 20000,
 };
 const LOW_ACCURACY_M = 100;
+// Confirming the map without really dragging it keeps the GPS fix and its accuracy.
+const PIN_MOVE_MIN_M = 2;
 
 export default function SuggestRoute() {
   const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
@@ -254,6 +258,17 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
     setStep('details');
   };
 
+  const pinMoved = Boolean(position?.gps);
+  // A hand-placed pin has no GPS accuracy; the phone's fix is kept so "Back to GPS" can restore it.
+  const movePin = (next: LatLng) => {
+    setPosition((p) => {
+      if (!p) return p;
+      const gps = p.gps ?? { lat: p.lat, lng: p.lng, accuracy: p.accuracy };
+      if (distanceKm(gps, next) * 1000 < PIN_MOVE_MIN_M) return gps;
+      return { lat: next.lat, lng: next.lng, accuracy: null, gps };
+    });
+  };
+
   const redirect = '/suggest';
   const autoSendPending = Boolean(user && awaitingAccount && !sent);
   const showCityPicker = mode === 'address' || noCityNearby || (!position && !locating && Boolean(locationError));
@@ -328,7 +343,16 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
               <View style={styles.summary}>
                 <Text variant="smallStrong">{name.trim()}</Text>
                 <Text variant="small" tone="muted">
-                  {[city?.label, mode === 'address' ? address.trim() || null : position ? strings.suggest.located(position.accuracy) : null]
+                  {[
+                    city?.label,
+                    mode === 'address'
+                      ? address.trim() || null
+                      : position
+                        ? pinMoved
+                          ? strings.suggest.pinnedByHand
+                          : strings.suggest.located(position.accuracy)
+                        : null,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
@@ -359,18 +383,31 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                 </View>
                 {mode === 'gps' ? (
                   position ? (
-                    <View style={styles.locationCard}>
-                      <Icon name="map-pin" size={18} color={colors.accent} />
-                      <View style={styles.locationText}>
-                        <Text variant="bodyStrong">{city?.label ?? strings.suggest.located(null)}</Text>
-                        {city || position.accuracy !== null ? (
-                          <Text variant="small" tone="muted">
-                            {city ? strings.suggest.located(position.accuracy) : strings.suggest.accuracy(position.accuracy!)}
-                          </Text>
-                        ) : null}
+                    <>
+                      <View style={styles.locationCard}>
+                        <Icon name="map-pin" size={18} color={colors.accent} />
+                        <View style={styles.locationText}>
+                          <Text variant="bodyStrong">{city?.label ?? strings.suggest.located(null)}</Text>
+                          {city || position.accuracy !== null || pinMoved ? (
+                            <Text variant="small" tone="muted">
+                              {pinMoved
+                                ? strings.suggest.pinnedByHand
+                                : city
+                                  ? strings.suggest.located(position.accuracy)
+                                  : strings.suggest.accuracy(position.accuracy!)}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Button title={strings.suggest.relocate} variant="ghost" size="sm" icon="refresh-cw" loading={locating} onPress={locate} />
                       </View>
-                      <Button title={strings.suggest.relocate} variant="ghost" size="sm" icon="refresh-cw" loading={locating} onPress={locate} />
-                    </View>
+                      <PinPickerMap
+                        position={position}
+                        category={category}
+                        moved={pinMoved}
+                        onChange={movePin}
+                        onReset={position.gps ? () => setPosition(position.gps!) : undefined}
+                      />
+                    </>
                   ) : (
                     <Button
                       title={locating ? strings.suggest.locating : strings.suggest.locate}
@@ -382,7 +419,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                     />
                   )
                 ) : null}
-                {mode === 'gps' && position?.accuracy && position.accuracy > LOW_ACCURACY_M ? (
+                {mode === 'gps' && !pinMoved && position?.accuracy && position.accuracy > LOW_ACCURACY_M ? (
                   <Notice tone="warning" body={strings.suggest.lowAccuracy} />
                 ) : null}
                 {mode === 'gps' && locationError ? <Notice tone="warning" body={locationError} /> : null}
