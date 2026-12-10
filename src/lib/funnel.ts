@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Href } from 'expo-router';
 
 import type { TestContext } from './speedtest';
-import type { PlaceCategory, SpeedTestKind } from './types';
+import type { PlaceCategory, SpeedTestKind, SuggestionDetails } from './types';
 
 const VIEWS_KEY = 'cosurfing.funnel.placeViews';
 const DISMISSED_KEY = 'cosurfing.funnel.interstitialDismissedAt';
@@ -122,6 +122,9 @@ export interface SuggestionDraft {
   position?: { lat: number; lng: number; accuracy: number | null } | null;
   /** Local photo URIs, uploaded once the suggestion is sent. */
   photos?: string[];
+  details?: SuggestionDetails;
+  /** Day pass price in euros as typed. */
+  dayPass?: string;
   /** Set when a visitor finished the form and went to create an account to send it. */
   awaitingAccount: boolean;
 }

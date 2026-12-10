@@ -659,6 +659,31 @@ export interface PlaceSuggestion {
   photos: { path: string }[];
   research_status: 'pending' | 'running' | 'done' | 'no_match' | 'failed' | null;
   research: SuggestionResearch | null;
+  details: SuggestionDetails;
+}
+
+/** Place fields the suggester filled in; copied onto empty place fields on publish (clean_suggestion_details). */
+export interface SuggestionDetails {
+  name_local?: string;
+  phone?: string;
+  hours?: WeeklyHours;
+  access?: PlaceAccess;
+  access_note?: string;
+  wifi?: WifiValue;
+  internet_fee?: InternetFeeValue;
+  power_outlets?: PowerValue;
+  focus?: FocusValue;
+  calls?: CallsValue;
+  outdoor_seating?: YesNoUnknown;
+  wheelchair?: Place['wheelchair'];
+  price_level?: number;
+  day_pass_price_cents?: number;
+  laptop_rules?: string;
+  non_guest_work?: YesNoUnknown;
+  non_guest_note?: string;
+  season?: SeasonValue;
+  season_note?: string;
+  min_stay?: string;
 }
 
 /** What research-places found in OpenStreetMap / Nominatim for a suggestion. */
