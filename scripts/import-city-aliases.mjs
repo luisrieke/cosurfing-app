@@ -87,7 +87,8 @@ function usableName(n) {
 async function rest(pathAndQuery, init = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
     ...init,
-    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', ...init.headers },
+    // apikey alone carries the role for both key formats (legacy service_role JWT and sb_secret_ keys).
+    headers: { apikey: SERVICE_KEY, 'Content-Type': 'application/json', ...init.headers },
   });
   if (!res.ok) throw new Error(`${pathAndQuery}: ${res.status} ${await res.text()}`);
   return res;
