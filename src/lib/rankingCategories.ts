@@ -112,3 +112,28 @@ export const RANKINGS_HUB = {
   description:
     'The best cafés to work from, coworking spaces, colivings, active spaces and hotel lobbies for digital nomads and remote workers, ranked by measured Wi‑Fi, power outlets and reviews.',
 };
+
+/** "Sri Lanka" -> "sri-lanka". Same rule as public.country_slug() in the database. */
+export function countrySlug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** /country/sri-lanka or /country/sri-lanka/coworkings. */
+export function countryPath(slug: string, category: RankedCategory | null = null): string {
+  return category ? `/country/${slug}/${SLUG_BY_CATEGORY[category]}` : `/country/${slug}`;
+}
+
+export function countryTitle(country: string, category: RankedCategory | null, year: number): string {
+  return category ? rankingTitle(category, country, year) : `The best places to work in ${country} (${year})`;
+}
+
+export function countryDescription(country: string, places: number, towns: number, category: RankedCategory | null): string {
+  if (category) return rankingDescription(category, country);
+  const count = places > 0 ? `${places.toLocaleString('en-US')} coworking spaces, laptop-friendly cafés and libraries` : 'Coworking spaces, laptop-friendly cafés and libraries';
+  return `${count} in ${towns} ${towns === 1 ? 'town' : 'towns'} across ${country}, ranked for remote work by measured Wi‑Fi speed, power outlets and reviews from people who work there.`;
+}

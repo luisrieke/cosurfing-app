@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/edge-functions';
 
-// /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, cities and their category
+// /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, country pages, cities and their category
 // pages) and /sitemaps/places-N.xml (every published place, 40k per file).
 
 const PAGE_SIZE = 40000;
@@ -45,6 +45,17 @@ export default async (req: Request) => {
     return (await res.json()) as T;
   };
 
+  // Country pages (/country/sri-lanka). A database without the country migration just leaves them out.
+  const listCountries = async (): Promise<{ slug: string }[]> => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/list_countries`, {
+      method: 'POST',
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => null);
+    return res?.ok ? ((await res.json()) as { slug: string }[]) : [];
+  };
+
   const origin = url.origin;
   let body: string;
   if (url.pathname === '/sitemap.xml') {
@@ -54,8 +65,9 @@ export default async (req: Request) => {
       .map((f) => `<sitemap><loc>${origin}${f}</loc></sitemap>`)
       .join('')}</sitemapindex>`;
   } else if (url.pathname === '/sitemaps/pages.xml') {
-    const { cities } = await sitemap<{ cities: CityEntry[] }>(null);
+    const [{ cities }, countries] = await Promise.all([sitemap<{ cities: CityEntry[] }>(null), listCountries()]);
     const entries: [string, string | null][] = STATIC_PATHS.map((p) => [p, null]);
+    for (const c of countries) entries.push([`/country/${c.slug}`, null]);
     for (const c of cities) {
       entries.push([`/${c.s}`, c.u]);
       if (c.cafe > 0) entries.push([`/${c.s}/cafes`, c.u]);

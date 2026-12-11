@@ -2,6 +2,9 @@ import type { Config, Context } from '@netlify/edge-functions';
 
 import {
   categoryFromSlug,
+  countryDescription,
+  countryPath,
+  countryTitle,
   RANKING_COPY,
   RANKING_SLUGS,
   type RankedCategory,
@@ -17,7 +20,7 @@ import {
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'plus', 'auth', 'waitlist', 'place', 'rankings', 'u']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'plus', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -122,6 +125,11 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 1 && first === 'rankings') return rankingsHubMeta;
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
+  if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
+  if (first === 'country' && segments.length === 3) {
+    const countryCategory = categoryFromSlug(segments[2]);
+    return countryCategory ? (api, origin) => countryMeta(api, origin, second!, countryCategory) : null;
+  }
   if (APP_ROUTES.has(first)) return null;
   if (segments.length === 1) return (api, origin) => cityMeta(api, origin, first, null);
   const category = categoryFromSlug(second);
@@ -268,6 +276,57 @@ async function cityMeta(api: Api, origin: string, slug: string, category: Ranked
   };
 }
 
+interface CountryRow {
+  country_code: string;
+  name: string;
+  slug: string;
+  live_city_count: number;
+  place_count: number;
+  cover_url: string | null;
+}
+
+async function countryMeta(api: Api, origin: string, slug: string, category: RankedCategory | null): Promise<Meta | null> {
+  const country = await api.rpc<CountryRow | null>('get_country', { p_slug: slug });
+  if (!country) return notFound();
+  const [places, towns] = await Promise.all([
+    api
+      .rpc<RankedRow[]>('get_country_ranking', { p_country: country.country_code, p_category: category, p_limit: LIST_SIZE, p_offset: 0 })
+      .catch(() => [] as RankedRow[]),
+    api
+      .rest<CityListRow>(
+        `cities?select=slug,name,country_name,place_count&status=eq.active&country_code=eq.${encodeURIComponent(country.country_code)}` +
+          '&place_count=gt.0&order=place_count.desc&limit=60',
+      )
+      .catch(() => [] as CityListRow[]),
+  ]);
+  const title = countryTitle(country.name, category, year());
+  const description = countryDescription(country.name, country.place_count, country.live_city_count, category);
+  const path = countryPath(country.slug, category);
+  return {
+    title: `${title} · Cosurfing`,
+    description,
+    image: country.cover_url,
+    imageAlt: country.name,
+    body: page(title, description, [
+      categoryLinks(category, (s) => countryPath(country.slug, categoryFromSlug(s)), country.name),
+      placeList(places, true),
+      towns.length
+        ? `<h2>${esc(`Towns in ${country.name}`)}</h2><ul>${towns
+            .map((t) => `<li><a href="/${attr(t.slug)}">${esc(`Best places to work in ${t.name}`)}</a> · ${t.place_count} places</li>`)
+            .join('')}</ul>`
+        : '',
+    ]),
+    jsonLd: [
+      itemList(origin, title, places),
+      breadcrumbs(origin, [
+        ['Cities', '/cities'],
+        [country.name, countryPath(country.slug)],
+        ...(category ? [[RANKING_COPY[category].label, path] as [string, string]] : []),
+      ]),
+    ],
+  };
+}
+
 async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
   const [place] = await api.rest<PlaceRow>(
     'places?select=name,description,city:cities(name,cover_url),place_photos(preview_path)' +
@@ -403,7 +462,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/:city', '/:city/:category', '/place/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',
