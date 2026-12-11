@@ -49,7 +49,7 @@ const MAX_HTML_CHARS = 300_000;
 
 interface Candidate {
   id: string;
-  category: 'active' | 'hotel';
+  category: 'active' | 'hotel' | 'campus';
   name: string;
   website: string;
   content_hash: string | null;
@@ -67,7 +67,11 @@ type Signal =
   | 'seating'
   | 'lobby_workspace'
   | 'members_only'
-  | 'no_laptops';
+  | 'no_laptops'
+  | 'public_access'
+  | 'visitor_registration'
+  | 'study_space'
+  | 'students_only';
 
 interface Evidence {
   signal: Signal;
@@ -88,7 +92,7 @@ const SIGNALS: Record<Signal, RegExp> = {
     /(laptop[\s-]friendly|laptops? (?:are |always )?welcome|bring (?:your|a) laptop|work (?:and|&|\+) climb|climb (?:and|&|\+|,) work|climb,? work,? chill|work between (?:sessions|climbs)|remote[\s-]work(?:ers?|ing)?|digital nomads?|work from (?:our|the) (?:lobby|lounge|caf[eé]|bar)|t[ée]l[ée]travail|(?:venir |pour )?travailler (?:au calme|sur place|dans nos)|bosser|homeoffice|home-office|mobiles arbeiten|teletrabajo|trabajo remoto|n[óo]madas digitales|lavoro da remoto|smart working|nomadi digitali|trabalho remoto|n[óo]madas digitais|thuiswerken|praca zdalna|リモートワーク|원격 ?근무|远程办公)/i,
   work_without_membership:
     /(open to (?:the public|everyone|all|non-?members|non-?guests|locals)|non-?(?:members|guests|residents) (?:are )?welcome|no (?:membership|booking|reservation|room booking) (?:needed|required|necessary)|without (?:a )?(?:membership|climbing|booking|reservation|room)|you don'?t need to (?:climb|stay|be a (?:member|guest))|pas (?:besoin )?de r[ée]servation(?: n[ée]cessaire)?|sans (?:abonnement|r[ée]servation|grimper)|ouvert (?:[àa] tous|au public)|accessible (?:[àa]|pour) tous|ohne (?:mitgliedschaft|reservierung|buchung|zu klettern)|f[üu]r alle (?:offen|ge[öo]ffnet)|auch f[üu]r nicht-?(?:mitglieder|g[äa]ste)|abierto (?:al p[úu]blico|a todos)|sin (?:membres[íi]a|reserva|necesidad de escalar)|aperto (?:a tutti|al pubblico)|senza (?:abbonamento|prenotazione)|aberto (?:ao p[úu]blico|a todos)|sem (?:reserva|assinatura))/i,
-  wifi: /(wi-?fi|wlan|wireless internet|(?:high[\s-]speed|fast|free|fibre|fiber) internet|internet (?:gratuit|gratis|haut d[ée]bit)|haut d[ée]bit|fibre optique|glasfaser|fibra [óo]ptica|connect[ée]e?,? vous pourrez surfer)/i,
+  wifi: /(wi-?fi|wlan|eduroam|wireless internet|(?:high[\s-]speed|fast|free|fibre|fiber) internet|internet (?:gratuit|gratis|haut d[ée]bit)|haut d[ée]bit|fibre optique|glasfaser|fibra [óo]ptica|connect[ée]e?,? vous pourrez surfer)/i,
   power_outlets:
     /(power (?:outlets?|sockets?|points?)|plug sockets?|(?:charging|charge) (?:points?|stations?|ports?)|usb (?:ports?|chargers?)|steckdosen|enchufes|prises? (?:[ée]lectriques?|de courant)|prises?[^.\n]{0,40}recharg|prese (?:elettriche|di corrente)|tomadas|stopcontacten|gniazdka|コンセント|콘센트|电源插座)/i,
   phone_booth: RE_PHONE_BOOTH,
@@ -101,7 +105,19 @@ const SIGNALS: Record<Signal, RegExp> = {
   members_only:
     /(members only|for members only|(?:residents|guests|hotel guests|subscribers) only|exclusively for (?:members|guests|residents|subscribers)|r[ée]serv[ée]e? (?:exclusivement )?aux (?:membres|abonn[ée]s|clients de l'h[ôo]tel|r[ée]sidents)|exclusivement r[ée]serv[ée]|nur f[üu]r (?:mitglieder|hotelg[äa]ste|g[äa]ste|bewohner)|s[óo]lo (?:para )?(?:socios|hu[ée]spedes|miembros)|solo per (?:soci|ospiti)|apenas para (?:s[óo]cios|h[óo]spedes))/i,
   no_laptops: RE_NO_LAPTOP,
+  // Campus (university and college libraries, study spaces) only, see CAMPUS_ONLY.
+  public_access:
+    /(open to (?:the (?:general )?public|everyone|all visitors|visitors|non-?students|external (?:users|visitors)|members of the public|the wider community)|members of the public (?:are|can|may)|(?:visitors|external (?:users|visitors|readers)|non-?students|guests|the public) (?:are (?:also |always )?welcome|can (?:use|visit|study|access|come)|may (?:use|visit|access))|public (?:access|users)\b|walk-?in (?:users|visitors)|f[üu]r (?:alle|die [öo]ffentlichkeit|jede(?:n|rmann)) (?:offen|zug[äa]nglich|ge[öo]ffnet|nutzbar)|[öo]ffentlich zug[äa]nglich|auch (?:f[üu]r )?(?:nicht-?studierende|externe|g[äa]ste|b[üu]rger(?:innen)?|die [öo]ffentlichkeit)|externe (?:nutzer(?:innen)?|benutzer(?:innen)?|besucher(?:innen)?)|(?:steht|stehen) (?:allen|jedem|der [öo]ffentlichkeit) (?:offen|zur verf[üu]gung)|ouverte? (?:[àa] tous|au (?:grand )?public|aux lecteurs ext[ée]rieurs|aux publics ext[ée]rieurs)|lecteurs? ext[ée]rieurs?|publics? ext[ée]rieurs?|accessible (?:[àa] tous|au public)|abiert[ao] (?:al p[úu]blico|a (?:toda la ciudadan[íi]a|todos))|usuari[ao]s externos|p[úu]blico (?:en )?general|apert[ao] (?:al pubblico|a tutti|anche (?:agli )?esterni)|utenti esterni|aberta? (?:ao p[úu]blico|a todos|à comunidade)|(?:utilizadores|utilizadores|usu[áa]rios) externos|comunidade externa|toegankelijk voor (?:iedereen|het publiek)|open voor (?:iedereen|het publiek)|externe (?:gebruikers|bezoekers)|otwart[aey] dla (?:wszystkich|u[żz]ytkownik[óo]w spoza)|u[żz]ytkownicy zewn[ęe]trzni|学外(?:者|の方)(?:も|の)?(?:利用|入館)|一般(?:の方|利用者)|외부인(?:도)? ?(?:이용|출입)|일반인(?:도)? ?(?:이용|출입)|对外开放|校外(?:读者|人员)|社会读者)/i,
+  visitor_registration:
+    /((?:visitor|guest|external|day|reader'?s?|library|alumni|community|public|courtesy) (?:card|pass|ticket|membership|registration|borrower)s?\b(?! (?:holders? only))|register (?:as an? )?(?:external |guest |visiting )?(?:user|visitor|reader|member)|(?:sconul|walk-?in) access|day reader|g[äa]stekarte|gastkarte|gastnutzer|gastzugang|besucherausweis|benutzerausweis|bibliotheksausweis|leseausweis|tagesausweis|tageskarte|als externe?r? (?:nutzer|benutzer)(?:in)? (?:anmelden|registrieren)|carte (?:de lecteur|de visiteur|d.acc[eè]s|lecteur)|inscription (?:des )?(?:lecteurs|publics) ext[ée]rieurs|carn[ée] (?:de )?(?:usuari[oa]|lector|externo|de biblioteca)|tarjeta (?:de )?(?:usuari[oa]|lector|visitante)|tessera (?:della biblioteca|per esterni|di accesso)|cart[ãa]o (?:de )?(?:leitor|utilizador|visitante|biblioteca)|bibliotheekpas|bezoekerspas|gastpas|karta (?:czytelnika|biblioteczna)|入館証|利用証|열람증|출입증|阅览证|借书证)/i,
+  study_space:
+    /(study (?:spaces?|places?|areas?|rooms?|desks?|carrels?|zones?|seats?|hubs?)|(?:silent|quiet|group|individual|24.?h(?:our)?) (?:study|work(?:ing)?) (?:spaces?|areas?|rooms?|zones?)|reading rooms?|learning (?:commons|spaces?|centre|center)|(?:arbeits|lern|lese|einzel|gruppen)(?:pl[äa]tze|r[äa]ume|raum|bereiche?|kabinen)|lesesa(?:al|[äa]le)|stillarbeitsbereich|places? (?:de travail|assises|de lecture)|salles? (?:de lecture|de travail|d.[ée]tude|de travail en groupe)|espaces? de travail|puestos? de (?:estudio|lectura|trabajo)|salas? de (?:estudio|lectura|trabajo en grupo)|posti (?:studio|di studio|lettura)|sal[ae] (?:studio|lettura|di lettura)|lugares de estudo|salas? de (?:leitura|estudo)|studieplek(?:ken)?|stilteruimte|leeszaal|miejsc[ae] do (?:nauki|pracy)|czytelni[ae]|閲覧席|学習室|自習室|グループ学習室|열람실|자습실|스터디룸|阅览室|自习室|研讨室)/i,
+  students_only:
+    /((?:only|exclusively) (?:for|open to|available to) (?:current |registered |enrolled )?(?:students|members of the university|university members|staff and students|students and staff|faculty)|(?:students?|staff|university members|members of the university)(?: and (?:staff|students|faculty))? only\b|restricted to (?:current |registered )?(?:students|staff|university members|members of the university)|(?:valid |a )?(?:student|university|campus) (?:id|card) (?:is )?(?:required|needed|to enter)|not open to (?:the public|visitors|external)|no (?:public|external|visitor) access|closed to (?:the public|visitors|external)|nur (?:f[üu]r )?(?:studierende|angeh[öo]rige|hochschulangeh[öo]rige|universit[äa]tsangeh[öo]rige|mitglieder der (?:universit[äa]t|hochschule))|ausschlie[ßs]lich (?:f[üu]r )?(?:studierende|angeh[öo]rige)|r[ée]serv[ée]e?s? (?:exclusivement )?aux (?:[ée]tudiant|membres de l.universit|personnels? et [ée]tudiant)|uniquement (?:pour |aux )?(?:les )?[ée]tudiants|(?:s[óo]lo|solamente|[úu]nicamente|exclusivamente) (?:para )?(?:los )?(?:estudiantes|alumnos|miembros de la comunidad universitaria)|riservat[ao] (?:agli |ai )?(?:studenti|utenti istituzionali)|(?:solo|esclusivamente) (?:per )?(?:gli )?studenti|(?:apenas|exclusivamente|somente) (?:para )?(?:os )?(?:alunos|estudantes)|alleen (?:voor )?(?:studenten|medewerkers)|tylko dla (?:student[óo]w|pracownik[óo]w)|学内者(?:のみ|限定)|本学(?:学生|の学生及び教職員)(?:のみ|に限り)|재학생(?:만| 전용)|교내 ?구성원(?:만| 전용)|仅限(?:本校|校内)|仅对本校)/i,
 };
+
+const CAMPUS_ONLY = new Set<Signal>(['public_access', 'visitor_registration', 'study_space', 'students_only']);
+const CAMPUS_SHARED = new Set<Signal>(['wifi', 'power_outlets', 'phone_booth', 'seating', 'no_laptops']);
 
 // A hotel only counts when the workspace talk is about the hotel itself, so these must appear near
 // the coworking or remote-work phrase on hotel pages.
@@ -115,6 +131,12 @@ const WORK_CONTEXT = /(co-?work|work|travail|arbeit|trabaj|lavor|trabalh|lobby|l
 const MEMBERS_AFTER = /^[^.\n]{0,25}(abonn|membre|member|subscri|mitglied|socio|soci\b|s[óo]cio|guest|g[äa]ste|client|resident|hu[ée]sped|ospit|h[óo]sped)/i;
 
 // Links worth one more request, best first.
+const CAMPUS_SUBPAGE_LINKS: RegExp[] = [
+  /(visitor|guest|external|extern|public|non-?student|alumni|besuch|g[äa]ste|gast|externe|ext[ée]rieur|lecteurs|usuarios-?externos|esterni|externos|bezoek|学外|一般|외부|校外|access|zugang|acc[eè]s|acceso|accesso|acesso|toegang|who-?can|benutzung|inscription|registr|anmeld)/i,
+  /(study|spaces|lern|arbeitspl|lesesa|reading|salle|sala|estud|studio|studie|czytel|閲覧|열람|阅览|自习|facilit|services|ausstattung|[ée]quipements)/i,
+  /(opening|hours|[öo]ffnungszeiten|horaires|horario|orari|hor[áa]rio|openingstijden|開館|운영|开放时间)/i,
+];
+
 const SUBPAGE_LINKS: RegExp[] = [
   /(co-?working|workspace|work-?space|remote|nomad|t[ée]l[ée]travail|travailler|arbeiten|trabajar|lavorare|trabalhar)/i,
   /(faq|infos?|services|amenit|facilit|[ée]quipements|ausstattung|instalaciones|servizi|lobby|lounge|common)/i,
@@ -156,6 +178,9 @@ function readSignals(page: Page, text: string, category: Candidate['category']):
   for (const [signal, re] of Object.entries(SIGNALS) as [Signal, RegExp][]) {
     if (signal === 'day_pass') continue;
     if (signal === 'lobby_workspace' && category !== 'hotel') continue;
+    // Campus pages: the access and study signals plus Wi-Fi, outlets, phone booths, seats and a
+    // laptop ban. Other places never get the campus signals.
+    if (category === 'campus' ? !CAMPUS_ONLY.has(signal) && !CAMPUS_SHARED.has(signal) : CAMPUS_ONLY.has(signal)) continue;
     const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
     for (const m of text.matchAll(global)) {
       const index = m.index!;
@@ -187,7 +212,7 @@ function readSignals(page: Page, text: string, category: Candidate['category']):
   }
 
   // Hotel pages list restaurant and spa hours; a lobby has its own (usually always open).
-  for (const node of category === 'active' ? jsonLdNodes(page.text) : []) {
+  for (const node of category === 'active' || category === 'campus' ? jsonLdNodes(page.text) : []) {
     const oh = openingHoursFromLd(node);
     if (oh) {
       facts.opening_hours = oh.slice(0, 300);
@@ -207,12 +232,13 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function relevantLinks(html: string, base: URL): string[] {
+function relevantLinks(html: string, base: URL, category: Candidate['category']): string[] {
   const found: { url: string; rank: number }[] = [];
+  const ranks = category === 'campus' ? CAMPUS_SUBPAGE_LINKS : SUBPAGE_LINKS;
   for (const m of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)) {
     const href = m[1]!;
     const label = m[2]!.replace(/<[^>]+>/g, ' ');
-    const rank = SUBPAGE_LINKS.findIndex((re) => re.test(href) || re.test(label));
+    const rank = ranks.findIndex((re) => re.test(href) || re.test(label));
     if (rank < 0) continue;
     try {
       const u = new URL(href, base);
@@ -304,7 +330,7 @@ async function verifyOne(sb: SupabaseClient, c: Candidate) {
     }
 
     const pages: Page[] = [page];
-    for (const link of relevantLinks(page.text, new URL(page.url))) {
+    for (const link of relevantLinks(page.text, new URL(page.url), c.category)) {
       if (!allowedByRobots(rules, new URL(link))) continue;
       const sub = await fetchText(link).catch(() => null);
       if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) pages.push(clip(sub));

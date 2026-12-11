@@ -2,6 +2,8 @@
 //   active: climbing and bouldering gyms (sport=climbing/bouldering on a sports or fitness centre;
 //           crags, via ferratas and rope parks are left out)
 //   hotel:  hotels and hostels with a website (the website is where the evidence comes from)
+//   campus: university and college libraries (on a campus, run by a university or named so) and
+//           campus study spaces (study rooms, learning commons, study hubs, reading rooms)
 // Tiles come from public.discovery_tiles (seed_discovery_tiles); a tile with more results than
 // tile_split_at is split into four instead of being imported. Candidates go to
 // upsert_discovery_candidates; verify-places then reads their websites.
@@ -21,9 +23,11 @@ const START_BUDGET_MS = 60_000;
 const QLEVER_ENDPOINT = 'https://qlever.dev/api/osm-planet';
 const OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const KEY_PREFIX = 'https://www.openstreetmap.org/wiki/Key:';
-const UPSERT_CHUNK = 400;
+// Each item looks up its nearest city and possible duplicates; 100 per call stays well under the
+// statement timeout on dense tiles.
+const UPSERT_CHUNK = 100;
 
-type Category = 'active' | 'hotel';
+type Category = 'active' | 'hotel' | 'campus';
 
 interface Tile {
   tile_id: number;
@@ -51,7 +55,18 @@ const CLIMBING_SPORTS = [
 ];
 const VENUE_LEISURE = ['sports_centre', 'fitness_centre', 'sports_hall'];
 const KEPT_TAG =
-  /^(name(:en)?|leisure|sport|tourism|stars|access|indoor|fee|website|contact:(website|phone)|url|phone|opening_hours|addr:.*|internet_access(:fee)?|brand|operator|wheelchair)$/;
+  /^(name(:en)?|leisure|sport|tourism|stars|access|indoor|fee|website|contact:(website|phone)|url|phone|opening_hours|addr:.*|internet_access(:fee)?|brand|operator|operator:type|wheelchair|amenity|library(:type)?|level|capacity)$/;
+
+// Libraries that belong to a university or college. "institut" alone also names cultural institutes
+// (Goethe-Institut, Institut français), so it only counts inside a campus.
+const ACADEMIC_NAME =
+  'univers|hochschul|college|polytechn|fakult|faculty|facult[eé]|campus|universidad|universit|uniwersytet|egyetem|yliopisto|universitet|universitat|大学|大學|대학|đại học|học viện|جامعة|университет';
+const ACADEMIC_NAME_RE = new RegExp(ACADEMIC_NAME, 'i');
+// Tagged study rooms that are not places to work: child study centres, toilets, print corners,
+// language schools.
+const STUDY_EXCLUDE_RE =
+  /(early|child|kinder|nursery|daycare|day care|toilet|restroom|wc\b|print|druck|language|sprach|adult|sbdc|guitar|music|driving|aviation|wheelchair|ivf|sleep)/i;
+const STUDY_AMENITIES = ['study_room', 'study_hub', 'study_space', 'study', 'learning'];
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const controller = new AbortController();
@@ -72,6 +87,7 @@ function tileCenter(t: Tile): { lat: number; lng: number; radiusKm: number } {
 }
 
 function qleverQuery(t: Tile): string {
+  if (t.category === 'campus') return qleverCampusQuery(t);
   const { lat, lng, radiusKm } = tileCenter(t);
   const match =
     t.category === 'active'
@@ -97,6 +113,76 @@ SELECT ?osm ?wkt ?key ?val WHERE {
 }`;
 }
 
+const TAG_FILTER = `?osm ?key ?val .
+  FILTER(STRSTARTS(STR(?key), "${KEY_PREFIX}"))
+  FILTER(REGEX(STRAFTER(STR(?key), "${KEY_PREFIX}"), "${KEPT_TAG.source.replace(/\\/g, '\\\\')}"))`;
+
+// Campus tiles, main query: libraries run by or named after a university, and tagged study rooms.
+// ?why says which rule matched.
+function qleverCampusQuery(t: Tile): string {
+  const { lat, lng, radiusKm } = tileCenter(t);
+  return `PREFIX osmkey: <${KEY_PREFIX}>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+SELECT ?osm ?wkt ?key ?val ?why WHERE {
+  {
+    {
+      ?osm osmkey:amenity "library" . ?osm osmkey:operator:type ?ot . FILTER(?ot IN ("university", "college", "academic"))
+      BIND("academic_library" AS ?why)
+    } UNION {
+      ?osm osmkey:amenity "library" . ?osm osmkey:library ?lt . FILTER(?lt IN ("academic", "university", "research", "college"))
+      BIND("academic_library" AS ?why)
+    } UNION {
+      ?osm osmkey:amenity "library" . ?osm osmkey:name ?nn . FILTER(REGEX(?nn, "${ACADEMIC_NAME}", "i"))
+      BIND("academic_library" AS ?why)
+    } UNION {
+      VALUES ?sa { ${STUDY_AMENITIES.map((a) => `"${a}"`).join(' ')} } ?osm osmkey:amenity ?sa .
+      BIND("study_space" AS ?why)
+    }
+    ?osm osmkey:name ?n .
+    ?osm geo:hasGeometry/geo:asWKT ?wkt .
+    FILTER(geof:distance(?wkt, "POINT(${lng} ${lat})"^^geo:wktLiteral) < ${radiusKm})
+  }
+  ${TAG_FILTER}
+}`;
+}
+
+// Campus tiles, second query: any library that lies inside a university or college area. The index
+// has no precomputed containment, so QLever joins the geometries (spatialSearch). A name filter for
+// study spaces here makes the join time out, so named study spaces only come from tags. Slow on
+// dense tiles: the caller treats it as optional.
+function qleverCampusContainedQuery(t: Tile): string {
+  const { lat, lng, radiusKm } = tileCenter(t);
+  return `PREFIX osmkey: <${KEY_PREFIX}>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX spatialSearch: <https://qlever.cs.uni-freiburg.de/spatialSearch/>
+SELECT ?osm ?wkt ?key ?val ?why ?uni WHERE {
+  {
+    {
+      ?osm osmkey:amenity "library" . BIND("campus_library" AS ?why)
+      ?osm osmkey:name ?n .
+      ?osm geo:hasGeometry/geo:asWKT ?wkt .
+      FILTER(geof:distance(?wkt, "POINT(${lng} ${lat})"^^geo:wktLiteral) < ${radiusKm})
+    }
+    SERVICE spatialSearch: {
+      _:config spatialSearch:algorithm spatialSearch:libspatialjoin ;
+               spatialSearch:left ?wkt ;
+               spatialSearch:right ?uwkt ;
+               spatialSearch:payload spatialSearch:all ;
+               spatialSearch:joinType spatialSearch:within .
+      {
+        ?campus osmkey:amenity ?u . FILTER(?u IN ("university", "college"))
+        ?campus geo:hasGeometry/geo:asWKT ?uwkt .
+        OPTIONAL { ?campus osmkey:name ?uni }
+        FILTER(geof:distance(?uwkt, "POINT(${lng} ${lat})"^^geo:wktLiteral) < ${radiusKm + 20})
+      }
+    }
+  }
+  ${TAG_FILTER}
+}`;
+}
+
 /** Centroid of a WKT geometry: points as-is, otherwise the mean of all vertices (good enough for a pin). */
 function wktCenter(wkt: string): { lat: number; lon: number } | null {
   const nums = wkt.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi);
@@ -113,6 +199,32 @@ function wktCenter(wkt: string): { lat: number; lon: number } | null {
 }
 
 async function fetchQlever(t: Tile): Promise<OsmElement[]> {
+  if (t.category !== 'campus') return await runQlever(qleverQuery(t), 50_000);
+  // Both campus queries run side by side. The containment join is a bonus: if it fails or runs out
+  // of time, the tile still counts as done with what the tag and name rules found.
+  const [main, contained] = await Promise.allSettled([
+    runQlever(qleverCampusQuery(t), 50_000),
+    runQlever(qleverCampusContainedQuery(t), 30_000),
+  ]);
+  if (main.status === 'rejected') throw main.reason;
+  if (contained.status === 'rejected') {
+    console.warn('campus containment query failed', String(contained.reason));
+    return main.value;
+  }
+  const byId = new Map(main.value.map((el) => [`${el.type}/${el.id}`, el]));
+  for (const el of contained.value) {
+    const seen = byId.get(`${el.type}/${el.id}`);
+    if (!seen) {
+      byId.set(`${el.type}/${el.id}`, el);
+      continue;
+    }
+    if (el.tags?._campus && !seen.tags?._campus) seen.tags!._campus = el.tags._campus;
+    if (el.tags?._why === 'campus_library' && seen.tags?._why === 'study_space') seen.tags!._why = 'campus_library';
+  }
+  return [...byId.values()];
+}
+
+async function runQlever(query: string, timeoutMs: number): Promise<OsmElement[]> {
   const res = await fetchWithTimeout(
     QLEVER_ENDPOINT,
     {
@@ -122,13 +234,22 @@ async function fetchQlever(t: Tile): Promise<OsmElement[]> {
         Accept: 'application/sparql-results+json',
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: `query=${encodeURIComponent(qleverQuery(t))}`,
+      body: `query=${encodeURIComponent(query)}`,
     },
-    50_000,
+    timeoutMs,
   );
   if (!res.ok) throw new Error(`qlever: ${res.status}`);
   const body = (await res.json()) as {
-    results?: { bindings?: { osm: { value: string }; wkt: { value: string }; key: { value: string }; val: { value: string } }[] };
+    results?: {
+      bindings?: {
+        osm: { value: string };
+        wkt: { value: string };
+        key: { value: string };
+        val: { value: string };
+        why?: { value: string };
+        uni?: { value: string };
+      }[];
+    };
   };
   const bindings = body.results?.bindings;
   if (!bindings) throw new Error('qlever: malformed response');
@@ -144,12 +265,26 @@ async function fetchQlever(t: Tile): Promise<OsmElement[]> {
       byId.set(b.osm.value, el);
     }
     el.tags![b.key.value.slice(KEY_PREFIX.length)] = b.val.value;
+    // Campus tiles: which rule matched (a library rule wins over a study-space name) and the campus.
+    if (b.why && (el.tags!._why === undefined || el.tags!._why === 'study_space')) el.tags!._why = b.why.value;
+    if (b.uni && !el.tags!._campus) el.tags!._campus = b.uni.value;
   }
   return [...byId.values()];
 }
 
 function overpassQuery(t: Tile): string {
   const bbox = `(${t.south},${t.west},${t.north},${t.east})`;
+  if (t.category === 'campus') {
+    // No containment on the fallback: libraries tagged or named as academic, and tagged study rooms.
+    return `[out:json][timeout:50];
+(
+  nwr["amenity"="library"]["operator:type"~"^(university|college|academic)$"]["name"]${bbox};
+  nwr["amenity"="library"]["library"~"^(academic|university|research|college)$"]["name"]${bbox};
+  nwr["amenity"="library"]["name"~"${ACADEMIC_NAME}",i]${bbox};
+  nwr["amenity"~"^(${STUDY_AMENITIES.join('|')})$"]["name"]${bbox};
+);
+out center tags;`;
+  }
   const body =
     t.category === 'active'
       ? `nwr["sport"~"(^|;)(climbing|bouldering|bouldern)(;|$)"]["leisure"~"^(${VENUE_LEISURE.join('|')})$"]["name"]${bbox};`
@@ -245,6 +380,23 @@ function mapElement(el: OsmElement, t: Tile) {
     if (!VENUE_LEISURE.includes(tags.leisure ?? '')) return null;
     if (tags.indoor === 'no') return null;
     kind = sports.includes('bouldering') || sports.includes('bouldern') || /boulder|bloc/i.test(rawName) ? 'bouldering_gym' : 'climbing_gym';
+  } else if (t.category === 'campus') {
+    if (['students', 'university', 'employees', 'military'].includes(tags.access ?? '')) return null;
+    const why = tags._why;
+    if (tags.amenity === 'library') {
+      // Overpass rows carry no rule; anything it returns is academic by tag or name.
+      if (why === 'study_space' && !ACADEMIC_NAME_RE.test(rawName)) {
+        kind = 'study_space';
+      } else {
+        kind = 'academic_library';
+      }
+      if ((tags.library ?? tags['library:type']) === 'Little_Free_Library' || /little free library|bookcrossing|book ?box|bücherschrank|bücherzelle/i.test(rawName)) return null;
+    } else if (STUDY_AMENITIES.includes(tags.amenity ?? '') || why === 'study_space') {
+      if (STUDY_EXCLUDE_RE.test(rawName)) return null;
+      kind = 'study_space';
+    } else {
+      return null;
+    }
   } else {
     if (tags.tourism !== 'hotel' && tags.tourism !== 'hostel') return null;
     kind = tags.tourism;
@@ -254,6 +406,7 @@ function mapElement(el: OsmElement, t: Tile) {
   const name = NON_LATIN.test(rawName) && en ? en : rawName;
   const kept: Record<string, string> = {};
   for (const [k, v] of Object.entries(tags)) if (KEPT_TAG.test(k)) kept[k] = v.slice(0, 300);
+  if (tags._campus) kept.campus = tags._campus.slice(0, 200);
 
   return {
     osm_type: el.type,

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminShell } from '@/components/admin/AdminShell';
+import { SuggestionCityPicker } from '@/components/admin/SuggestionCityPicker';
 import { UserAvatar } from '@/components/UserBadge';
 import { Button, Card, Chip, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
@@ -29,7 +30,15 @@ export default function AdminContributions() {
   const [reason, setReason] = useState<ModerationReason>('rules');
 
   const groups = useMemo(() => {
-    const map = new Map<string, { userId: string; name: string; avatar: string | null; items: PendingContribution[] }>();
+    const map = new Map<
+      string,
+      {
+        userId: string;
+        name: string;
+        avatar: string | null;
+        items: PendingContribution[];
+      }
+    >();
     for (const item of queue.data ?? []) {
       const group = map.get(item.user_id) ?? {
         userId: item.user_id,
@@ -59,7 +68,12 @@ export default function AdminContributions() {
       });
       await queue.refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+      const message = e instanceof Error ? e.message : '';
+      setError(
+        message.includes('suggestion_needs_city')
+          ? `“${item.place_name}” has no city linked yet. Pick its city below, then approve again.`
+          : message || strings.common.somethingWentWrong,
+      );
     } finally {
       setBusy(null);
     }
@@ -110,6 +124,15 @@ export default function AdminContributions() {
                     <Text variant="caption" tone="muted">
                       {item.place_name} · {formatDateTime(item.created_at)}
                     </Text>
+                    {item.kind === 'suggestion' && item.id && item.summary.includes('city missing') ? (
+                      <SuggestionCityPicker
+                        suggestionId={item.id}
+                        onAssigned={async () => {
+                          setError(null);
+                          await queue.refetch();
+                        }}
+                      />
+                    ) : null}
                     <View style={styles.actions}>
                       <Button
                         title={strings.admin.approveChange}

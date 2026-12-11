@@ -1070,6 +1070,17 @@ export async function adminGetSuggestions(): Promise<
   return (data ?? []) as (PlaceSuggestion & { city: City | null; place: { id: string; slug: string } | null })[];
 }
 
+export async function adminGetSuggestionCityText(id: string): Promise<string | null> {
+  const { data, error } = await requireSupabase().from('place_suggestions').select('city_text').eq('id', id).maybeSingle();
+  throwIf(error);
+  return (data as { city_text: string | null } | null)?.city_text ?? null;
+}
+
+export async function adminSetSuggestionCity(id: string, cityId: string): Promise<void> {
+  const { error } = await requireSupabase().from('place_suggestions').update({ city_id: cityId }).eq('id', id);
+  throwIf(error);
+}
+
 export async function adminSetSuggestionStatus(id: string, status: 'rejected' | 'pending'): Promise<void> {
   const { error } = await requireSupabase().from('place_suggestions').update({ status }).eq('id', id);
   throwIf(error);
@@ -1829,7 +1840,7 @@ export async function adminDiscoveryOverview(): Promise<DiscoveryOverview> {
   return data as DiscoveryOverview;
 }
 
-export async function adminListDiscovery(status: DiscoveryStatus | null, category: PlaceCategory | null, limit = 50, offset = 0): Promise<DiscoveryCandidate[]> {
+export async function adminListDiscovery(status: DiscoveryStatus | null, category: PlaceCategory | 'campus' | null, limit = 50, offset = 0): Promise<DiscoveryCandidate[]> {
   const { data, error } = await requireSupabase().rpc('admin_list_discovery', {
     p_status: status,
     p_category: category,
@@ -1846,7 +1857,7 @@ export async function adminDiscoveryDecide(id: string, action: 'approve' | 'reje
 }
 
 /** Queues map tiles to scan: 'world' covers the globe, 'cities' only the Cosurfing cities. Returns the tiles added. */
-export async function adminSeedDiscovery(category: 'active' | 'hotel', mode: 'world' | 'cities'): Promise<number> {
+export async function adminSeedDiscovery(category: 'active' | 'hotel' | 'campus', mode: 'world' | 'cities'): Promise<number> {
   const { data, error } = await requireSupabase().rpc('admin_seed_discovery', { p_category: category, p_mode: mode });
   throwIf(error);
   return (data ?? 0) as number;

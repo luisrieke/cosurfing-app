@@ -1,7 +1,7 @@
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { colors, radius, spacing } from '@/lib/theme';
-import type { PlaceCategory } from '@/lib/types';
+import type { PlaceCategory, PlaceSubtype } from '@/lib/types';
 import { strings } from '@/lib/strings';
 
 import { Icon, type IconName } from './Icon';
@@ -68,8 +68,9 @@ export function categoryLabel(category: PlaceCategory): string {
   return strings.explore[category];
 }
 
-export function CategoryBadge({ category, style }: { category: PlaceCategory; style?: ViewStyle }) {
-  return <Badge label={categoryLabel(category)} tone={category} icon={categoryIcon(category)} style={style} />;
+export function CategoryBadge({ category, subtype, style }: { category: PlaceCategory; subtype?: PlaceSubtype | null; style?: ViewStyle }) {
+  const label = subtype ? strings.explore[subtype] : categoryLabel(category);
+  return <Badge label={label} tone={category} icon={categoryIcon(category)} style={style} />;
 }
 
 const styles = StyleSheet.create({

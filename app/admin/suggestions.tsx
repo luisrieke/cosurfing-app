@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { AdminList, AdminRow, AdminShell } from '@/components/admin/AdminShell';
+import { SuggestionCityPicker } from '@/components/admin/SuggestionCityPicker';
 import { Badge, Button, CategoryBadge, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
@@ -133,9 +134,7 @@ export default function AdminSuggestions() {
               ) : null}
               {!s.city && s.status === 'pending' ? (
                 <View style={styles.notes}>
-                  <Text variant="caption" tone="danger">
-                    Suggested for a city that is not set up yet ({s.city_text ?? 'unknown'}). Create the city first, or reject.
-                  </Text>
+                  <SuggestionCityPicker suggestionId={s.id} cityText={s.city_text} onAssigned={() => suggestions.refetch()} />
                 </View>
               ) : null}
               {openId === s.id ? (
