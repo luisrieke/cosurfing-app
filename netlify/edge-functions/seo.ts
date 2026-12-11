@@ -1,6 +1,7 @@
 import type { Config, Context } from '@netlify/edge-functions';
 
 import {
+  areaPath,
   categoryFromSlug,
   countryDescription,
   countryPath,
@@ -20,7 +21,7 @@ import {
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'plus', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'plus', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -129,6 +130,11 @@ function route(segments: string[]): Lookup | null {
   if (first === 'country' && segments.length === 3) {
     const countryCategory = categoryFromSlug(segments[2]);
     return countryCategory ? (api, origin) => countryMeta(api, origin, second!, countryCategory) : null;
+  }
+  if (first === 'area' && segments.length === 2) return (api, origin) => areaMeta(api, origin, second!, null);
+  if (first === 'area' && segments.length === 3) {
+    const areaCategory = categoryFromSlug(segments[2]);
+    return areaCategory ? (api, origin) => areaMeta(api, origin, second!, areaCategory) : null;
   }
   if (APP_ROUTES.has(first)) return null;
   if (segments.length === 1) return (api, origin) => cityMeta(api, origin, first, null);
@@ -321,6 +327,53 @@ async function countryMeta(api: Api, origin: string, slug: string, category: Ran
       breadcrumbs(origin, [
         ['Cities', '/cities'],
         [country.name, countryPath(country.slug)],
+        ...(category ? [[RANKING_COPY[category].label, path] as [string, string]] : []),
+      ]),
+    ],
+  };
+}
+
+interface AreaRow extends CountryRow {
+  kind: 'island' | 'region';
+  country_name: string;
+  country_slug: string;
+}
+
+async function areaMeta(api: Api, origin: string, slug: string, category: RankedCategory | null): Promise<Meta | null> {
+  const area = await api.rpc<AreaRow | null>('get_area', { p_slug: slug });
+  if (!area) return notFound();
+  const [places, towns] = await Promise.all([
+    api
+      .rpc<RankedRow[]>('get_area_ranking', { p_area: area.slug, p_category: category, p_limit: LIST_SIZE, p_offset: 0 })
+      .catch(() => [] as RankedRow[]),
+    api.rpc<CityListRow[]>('get_area_cities', { p_slug: area.slug }).catch(() => [] as CityListRow[]),
+  ]);
+  // "Southern Province, Sri Lanka" reads better in a title than "Southern Province" alone.
+  const where = `${area.name}, ${area.country_name}`;
+  const title = countryTitle(where, category, year());
+  const description = countryDescription(where, area.place_count, area.live_city_count, category);
+  const path = areaPath(area.slug, category);
+  const shownTowns = towns.filter((t) => t.place_count > 0).slice(0, 60);
+  return {
+    title: `${title} · Cosurfing`,
+    description,
+    image: area.cover_url,
+    imageAlt: area.name,
+    body: page(title, description, [
+      categoryLinks(category, (s) => areaPath(area.slug, categoryFromSlug(s)), area.name),
+      placeList(places, true),
+      shownTowns.length
+        ? `<h2>${esc(`Towns in ${area.name}`)}</h2><ul>${shownTowns
+            .map((t) => `<li><a href="/${attr(t.slug)}">${esc(`Best places to work in ${t.name}`)}</a> · ${t.place_count} places</li>`)
+            .join('')}</ul>`
+        : '',
+    ]),
+    jsonLd: [
+      itemList(origin, title, places),
+      breadcrumbs(origin, [
+        ['Cities', '/cities'],
+        [area.country_name, countryPath(area.country_slug)],
+        [area.name, areaPath(area.slug)],
         ...(category ? [[RANKING_COPY[category].label, path] as [string, string]] : []),
       ]),
     ],

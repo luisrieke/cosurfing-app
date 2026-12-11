@@ -128,6 +128,18 @@ export function countryPath(slug: string, category: RankedCategory | null = null
   return category ? `/country/${slug}/${SLUG_BY_CATEGORY[category]}` : `/country/${slug}`;
 }
 
+/** /area/bali or /area/bali/cafes: an island, travel region or province. */
+export function areaPath(slug: string, category: RankedCategory | null = null): string {
+  return category ? `/area/${slug}/${SLUG_BY_CATEGORY[category]}` : `/area/${slug}`;
+}
+
+/** Page of a search hit: /country/sri-lanka for a country, /area/... for an island or region. */
+export function searchAreaPath(area: { kind: string; slug?: string | null; name: string; country_name: string }): string {
+  if (area.kind === 'country') return countryPath(area.slug || countrySlug(area.name));
+  // Provinces without a slug (older database) are named "<region>-<country>", as public.region_slug().
+  return areaPath(area.slug || countrySlug(`${area.name} ${area.country_name}`));
+}
+
 export function countryTitle(country: string, category: RankedCategory | null, year: number): string {
   return category ? rankingTitle(category, country, year) : `The best places to work in ${country} (${year})`;
 }
