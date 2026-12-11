@@ -6,8 +6,12 @@
  * publishes the candidates once the towns exist.
  *
  *   1. Export the waiting candidates and the existing cities (Supabase SQL editor or MCP), save as JSON:
- *        select json_agg(json_build_object('id', id, 'name', name, 'lat', lat, 'lng', lng))
- *          from discovery_candidates where status = 'no_city';
+ *        select json_agg(json_build_object('id', id, 'name', name, 'lat', lat, 'lng', lng,
+ *                                          'listed', status_reason = 'listed_no_city'))
+ *          from discovery_candidates
+ *         where status = 'no_city'
+ *            or (category = 'campus' and status = 'unverifiable' and status_reason = 'listed_no_city'
+ *                and public.discovery_listed_campus(name, kind, coalesce(osm_tags, '{}'::jsonb)));
  *        select json_agg(json_build_array(name, country_code, slug, geonames_id)) from cities;
  *   2. node scripts/import-discovery-towns.mjs candidates.json cities.json /tmp/towns
  *      writes scripts/data/discovery-towns.generated.json and /tmp/towns/towns-N.sql + publish.sql
@@ -19,6 +23,10 @@
  * name a city in the same country already has gets its region in brackets ("Springfield (Missouri)").
  * New cities start with crawl_status pending, so the place crawler picks them up; their hotel lobbies
  * are queued for the discovery pipeline as well.
+ *
+ * Listed campus libraries (`listed: true`: university libraries without a website, published by name once
+ * a city exists) only get a town of their own when it collects at least MIN_LISTED of them, so a single
+ * research station does not become a city. publish.sql then runs discovery_publish_listed_campus for them.
  */
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
@@ -39,6 +47,7 @@ const PICK_KM = 25;
 const MAX_KM = 40;
 const MERGE_KM = 10;
 const BATCH = 150;
+const MIN_LISTED = 2;
 const EXCLUDED_CODES = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH', 'PPLR', 'STLMT']);
 
 const cacheDir = path.join(tmpdir(), 'cosurfing-geonames');
@@ -279,7 +288,12 @@ async function main() {
   }
 
   const towns = [];
+  let tooFew = 0;
   for (const t of kept) {
+    if (t.candidates.every((c) => c.listed) && t.candidates.length < MIN_LISTED) {
+      tooFew += t.candidates.length;
+      continue;
+    }
     let name = t.name;
     if (takenNames.has(`${name.toLowerCase()}|${t.country_code}`)) {
       name = t.region ? `${t.name} (${t.region})` : null;
@@ -313,6 +327,7 @@ async function main() {
   }
   console.error(`${candidates.length} candidates -> ${towns.length} towns (${unplaced.length} without a town within ${MAX_KM} km)`);
   for (const c of unplaced) console.error(`  ! no town: ${c.name} (${c.lat}, ${c.lng})`);
+  if (tooFew) console.error(`${tooFew} listed campus libraries left out: fewer than ${MIN_LISTED} in their town`);
 
   await covers(towns);
   writeFileSync(path.join(root, 'scripts/data/discovery-towns.generated.json'), JSON.stringify(towns, null, 1));
@@ -322,7 +337,11 @@ async function main() {
   for (let i = 0; i < rows.length; i += BATCH) {
     writeFileSync(path.join(outDir, `towns-${i / BATCH + 1}.sql`), townsSql(rows.slice(i, i + BATCH)));
   }
-  writeFileSync(path.join(outDir, 'publish.sql'), publishSql(candidates.map((c) => c.id)));
+  const ids = candidates.filter((c) => !c.listed && c.id).map((c) => c.id);
+  const listedSql = candidates.some((c) => c.listed)
+    ? '\n-- Listed campus libraries: repeat until it returns 0, or leave it to the cosurfing-discovery-listed-campus cron.\nselect public.discovery_publish_listed_campus(300);\n'
+    : '';
+  writeFileSync(path.join(outDir, 'publish.sql'), (ids.length ? publishSql(ids) : '') + listedSql);
   console.error(`Wrote ${Math.ceil(rows.length / BATCH)} town batches and publish.sql to ${outDir}`);
 }
 
