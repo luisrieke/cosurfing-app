@@ -124,3 +124,23 @@ export const countries: { code: string; name: string }[] = [
 export function countryName(code: string): string {
   return countries.find((c) => c.code === code.toUpperCase())?.name ?? code.toUpperCase();
 }
+
+/**
+ * Street address nearest to a point, through Photon's reverse geocoder (OpenStreetMap data).
+ * Returns e.g. "Fraunhoferstraße 13, 24118 Kiel", or null when no street is nearby.
+ */
+export async function reverseGeocodeAddress(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lng), limit: '5', radius: '0.15' });
+  const res = await fetch(`https://photon.komoot.io/reverse?${params.toString()}`, { signal });
+  if (!res.ok) throw new Error(`Reverse geocoding failed (${res.status})`);
+  const json = (await res.json()) as { features?: { properties: Record<string, unknown> }[] };
+  const str = (p: Record<string, unknown>, k: string) => (typeof p[k] === 'string' && p[k] ? (p[k] as string) : undefined);
+  const features = (json.features ?? []).map((f) => f.properties).filter((p) => str(p, 'street'));
+  // A result with a house number beats a bare street name.
+  const best = features.find((p) => str(p, 'housenumber')) ?? features[0];
+  if (!best) return null;
+  const street = [str(best, 'street'), str(best, 'housenumber')].filter(Boolean).join(' ');
+  const town = str(best, 'city') ?? str(best, 'town') ?? str(best, 'village') ?? str(best, 'district');
+  const place = [str(best, 'postcode'), town].filter(Boolean).join(' ');
+  return [street, place].filter(Boolean).join(', ');
+}

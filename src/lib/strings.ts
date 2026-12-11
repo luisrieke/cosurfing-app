@@ -1245,6 +1245,7 @@ export const strings = {
     location: 'Location',
     modeGps: 'I am here (GPS)',
     modeAddress: 'Type address',
+    addressFromPin: 'Suggested from the pin. Correct it if it is off.',
     locate: 'Use my current location',
     locating: 'Finding your location…',
     located: (accuracy: number | null) => (accuracy !== null ? `Pinned where you are · ±${Math.round(accuracy)}\u00a0m` : 'Pinned where you are'),
