@@ -11,6 +11,7 @@ import { PinPickerMap } from '@/components/place/PinPickerMap';
 import { Button, Chip, Icon, Input, Notice, Screen, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { reverseGeocodeAddress } from '@/lib/citySearch';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
 import { normalizeWebsite } from '@/lib/format';
@@ -118,6 +119,9 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const autoSending = useRef(false);
   const autoLocated = useRef(false);
+  // The last address filled in from the pin: replaced when the pin moves, kept once the visitor edits it.
+  const autoAddress = useRef<string | null>(null);
+  const [addressFromPin, setAddressFromPin] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -202,6 +206,37 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       setLocating(false);
     }
   }, []);
+
+  // Suggest the street address at the pin (GPS fix or hand-placed), unless the visitor typed their own.
+  const pinLat = mode === 'gps' ? position?.lat : undefined;
+  const pinLng = mode === 'gps' ? position?.lng : undefined;
+  useEffect(() => {
+    if (pinLat === undefined || pinLng === undefined) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      reverseGeocodeAddress(pinLat, pinLng, controller.signal)
+        .then((found) => {
+          if (!found) return;
+          setAddress((current) => {
+            const untouched = !current.trim() || current === autoAddress.current;
+            if (!untouched) return current;
+            autoAddress.current = found;
+            setAddressFromPin(true);
+            return found;
+          });
+        })
+        .catch(() => undefined);
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pinLat, pinLng]);
+
+  const editAddress = (value: string) => {
+    setAddress(value);
+    setAddressFromPin(Boolean(autoAddress.current) && value === autoAddress.current);
+  };
 
   // Locate right away when the visitor already allowed it, so on site only the name is left to type.
   useEffect(() => {
@@ -569,7 +604,15 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
 
                   <DetailsGroup title={strings.suggest.sectionContact}>
                     {mode === 'gps' ? (
-                      <Input label={strings.suggest.address} optional value={address} onChangeText={setAddress} placeholder="Street and number" maxLength={200} />
+                      <Input
+                        label={strings.suggest.address}
+                        optional
+                        value={address}
+                        onChangeText={editAddress}
+                        placeholder="Street and number"
+                        hint={addressFromPin ? strings.suggest.addressFromPin : undefined}
+                        maxLength={200}
+                      />
                     ) : null}
                     <Input
                       label={strings.suggest.website}
