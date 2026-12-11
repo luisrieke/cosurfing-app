@@ -626,7 +626,6 @@
   { "name": "Udaipur", "country_code": "IN", "lat": 24.5854, "lng": 73.7125, "population": 450000, "wiki": "Udaipur" },
   { "name": "Auroville", "country_code": "IN", "lat": 12.0068, "lng": 79.8106, "population": 3300, "wiki": "Auroville" },
   { "name": "Kandy", "country_code": "LK", "lat": 7.2906, "lng": 80.6337, "population": 125000, "wiki": "Kandy" },
-  { "name": "Ahangama", "country_code": "LK", "lat": 5.9733, "lng": 80.3633, "population": 5000, "wiki": "Ahangama" },
   { "name": "Unawatuna", "country_code": "LK", "lat": 6.01, "lng": 80.25, "population": 5000, "wiki": "Unawatuna" },
   { "name": "Hikkaduwa", "country_code": "LK", "lat": 6.1395, "lng": 80.1063, "population": 25000, "wiki": "Hikkaduwa" },
   { "name": "Thimphu", "country_code": "BT", "lat": 27.4728, "lng": 89.639, "population": 115000, "wiki": "Thimphu" },
