@@ -664,6 +664,8 @@ export const strings = {
     cityMeta: (country: string, places: number) =>
       places > 0 ? `${country} · ${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'}` : country,
     placeMeta: (city: string, country: string) => `${city}, ${country}`,
+    /** City name with the spelling the search matched, e.g. "Köln · Cologne". */
+    cityMatchedAs: (name: string, matched: string) => `${name} · ${matched}`,
   },
   ratePicker: {
     title: 'Rate places',
