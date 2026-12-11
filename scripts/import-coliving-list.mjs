@@ -13,6 +13,20 @@
  * ≥ 0.5), or the same website. The rest is added as a published coliving (season and non-guest
  * access unknown) in the nearest active city within MAX_CITY_KM; entries without such a city are
  * listed in the `skipped` column of the result. A slug that is taken gets the export id appended.
+ *
+ * The 2026-12-11 run (958 entries) went through staging tables instead, because the generated
+ * statement is too large for one MCP call. The automatic match was reviewed by hand:
+ *   - 174 entries were treated as already on the map, among them operator-level entries next to
+ *     a house of the same operator (Colonies, Cohabs Brussels, Sharies, Tursi Greece) and
+ *     operator buildings found under another name within 100 m (K9 Coliving, SOMOS Jaume Ferran,
+ *     Palma Coliving Villa Armadans, Komune Living Bangsar South, U-CO, UnionSPACE Ekkamai).
+ *   - Matches that were only a shared chain or street name were added anyway: the Aticco Living
+ *     houses (vs. the Aticco coworkings), Vonder Shoreditch, UNCLE Manchester, Coliving Prague,
+ *     Coliving Vilnius, Columbus Coliving, Roomrs Williamsburg, Stolas Garden, Neighbourgood
+ *     Romney and Cape Quarter, Coliving Chingon Suites, Scape Sydney Central, and others.
+ *   - Slugs were built from the name plus the slug of the assigned city (not the export's town
+ *     field, which is often a region or truncated), with "-coliving" when the name lacks it.
+ * 777 were added; 7 without a city within 40 km are an open task in /admin/tasks.
  */
 import { readFileSync } from 'node:fs';
 
