@@ -1070,6 +1070,17 @@ export async function adminGetSuggestions(): Promise<
   return (data ?? []) as (PlaceSuggestion & { city: City | null; place: { id: string; slug: string } | null })[];
 }
 
+export async function adminGetSuggestionCityText(id: string): Promise<string | null> {
+  const { data, error } = await requireSupabase().from('place_suggestions').select('city_text').eq('id', id).maybeSingle();
+  throwIf(error);
+  return (data as { city_text: string | null } | null)?.city_text ?? null;
+}
+
+export async function adminSetSuggestionCity(id: string, cityId: string): Promise<void> {
+  const { error } = await requireSupabase().from('place_suggestions').update({ city_id: cityId }).eq('id', id);
+  throwIf(error);
+}
+
 export async function adminSetSuggestionStatus(id: string, status: 'rejected' | 'pending'): Promise<void> {
   const { error } = await requireSupabase().from('place_suggestions').update({ status }).eq('id', id);
   throwIf(error);
