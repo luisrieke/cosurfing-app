@@ -27,6 +27,7 @@ import { usePaged } from '@/hooks/usePaged';
 import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { boundsView } from '@/lib/geo';
+import { countryPath, countrySlug } from '@/lib/rankingCategories';
 import { findCityByNameAndCountry, listCities } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
@@ -113,6 +114,10 @@ export default function CitiesScreen() {
             <GlobalSearch
               onChangeQuery={setQuery}
               onSelectArea={(a) => {
+                if (a.kind === 'country') {
+                  router.push(countryPath(countrySlug(a.name)));
+                  return;
+                }
                 const view = boundsView(a);
                 router.push({
                   pathname: '/',

@@ -150,6 +150,14 @@ const EXCLUDED_GEONAMES_IDS = new Set([
 const NAME_OVERRIDES = new Map([
   [2660646, 'Genève'],
   [2658576, 'Sion'],
+  // Sri Lanka: GeoNames adds the census section ("South", "Ihala", "Town", "Junction") to the town name.
+  [1230089, 'Sri Jayawardenepura Kotte'],
+  [1225142, 'Valvettithurai'],
+  [1250164, 'Battaramulla'],
+  [1246924, 'Eravur'],
+  [1244773, 'Hanwella'],
+  [1243867, 'Horana'],
+  [6285792, 'Horawala'],
 ]);
 
 function localName(geonamesId, name, countryCode) {

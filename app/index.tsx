@@ -24,6 +24,7 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { getCityBySlug, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
+import { countryPath, countrySlug } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem, LatLng, MapPlace, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
@@ -141,6 +142,8 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A country picked in the search: the map shows it, and a link leads to its ranking page.
+  const [pickedCountry, setPickedCountry] = useState<SearchArea | null>(null);
   // Nothing picked means every category is shown.
   const [picked, setPicked] = useState<ReadonlySet<PlaceCategory>>(() => new Set());
   const [reviewed, setReviewed] = useState(params.reviewed === '1');
@@ -291,6 +294,7 @@ export default function HomeScreen() {
 
   const openArea = (a: SearchArea) => {
     setSelectedId(null);
+    setPickedCountry(a.kind === 'country' ? a : null);
     mapRef.current?.fitBounds(a);
   };
 
@@ -394,8 +398,36 @@ export default function HomeScreen() {
       <View pointerEvents="box-none" style={styles.overlayTop}>
         <SiteHeaderSpacer />
         <View pointerEvents="box-none" style={styles.searchRow}>
-          <GlobalSearch onSelectArea={openArea} onSelectCity={(c) => void openCity(c)} onSelectPlace={openPlace} />
+          <GlobalSearch
+            onSelectArea={openArea}
+            onSelectCity={(c) => {
+              setPickedCountry(null);
+              void openCity(c);
+            }}
+            onSelectPlace={(p) => {
+              setPickedCountry(null);
+              openPlace(p);
+            }}
+          />
         </View>
+        {pickedCountry ? (
+          <View pointerEvents="box-none" style={styles.topRow}>
+            <Glass variant="strong" style={styles.countryPill}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push(countryPath(countrySlug(pickedCountry.name)))}
+                style={styles.countryLink}
+              >
+                <Icon name="flag" size={14} color={colors.accent} />
+                <Text variant="smallStrong" numberOfLines={1} style={styles.statusText}>
+                  {strings.country.countryLink(pickedCountry.name)}
+                </Text>
+                <Icon name="chevron-right" size={14} color={colors.textMuted} />
+              </Pressable>
+              <IconButton icon="x" size={32} accessibilityLabel={strings.common.close} onPress={() => setPickedCountry(null)} />
+            </Glass>
+          </View>
+        ) : null}
         <View pointerEvents="box-none" style={styles.topRow}>
           <Glass variant="strong" style={styles.status}>
             {loading ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name="map" size={14} color={colors.textMuted} />}
@@ -585,6 +617,23 @@ const styles = StyleSheet.create({
   },
   statusText: {
     flexShrink: 1,
+  },
+  countryPill: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 36,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    borderRadius: radius.pill,
+  },
+  countryLink: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   notice: {
     width: '100%',
