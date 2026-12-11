@@ -13,6 +13,8 @@ import type {
   CityListItem,
   CitySort,
   Continent,
+  Country,
+  CountryCity,
   DiscoveryCandidate,
   DiscoveryOverview,
   DiscoveryStatus,
@@ -157,6 +159,58 @@ export async function getGlobalRanking(
     cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
   }));
   return { items, total: items.length ? items[0]!.total_count : 0 };
+}
+
+/** A country by slug ("sri-lanka") or ISO code; null when no live city has that country. */
+export async function getCountry(slug: string): Promise<Country | null> {
+  const { data, error } = await requireSupabase().rpc('get_country', { p_slug: slug });
+  throwIf(error);
+  return (data ?? null) as Country | null;
+}
+
+/** The best places in one country, optionally of one category and one province; the list stops at the top 500. */
+export async function getCountryRanking(
+  countryCode: string,
+  category: PlaceCategory | null,
+  region: string | null,
+  limit = 30,
+  offset = 0,
+): Promise<Page<GlobalRankedPlace>> {
+  const { data, error } = await requireSupabase().rpc('get_country_ranking', {
+    p_country: countryCode,
+    p_category: category,
+    p_region: region,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  throwIf(error);
+  const rows = (data ?? []) as (Omit<GlobalRankedPlace, 'cover_preview_url' | 'cover_full_url'> & {
+    cover_preview_path: string | null;
+    cover_full_path: string | null;
+  })[];
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  const items = rows.map(({ cover_preview_path, cover_full_path, ...r }) => ({
+    ...r,
+    score_rank: Number(r.score_rank),
+    total_count: Number(r.total_count),
+    cover_preview_url: cover_preview_path ? previewUrl(cover_preview_path) : null,
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+  }));
+  return { items, total: items.length ? items[0]!.total_count : 0 };
+}
+
+/** Every live town of a country, the ones with most places first. */
+export async function getCountryCities(countryCode: string): Promise<CountryCity[]> {
+  const { data, error } = await requireSupabase()
+    .from('cities')
+    .select('id, slug, name, region, population, is_hotspot, place_count, coworking_count, cafe_count, review_count, city_score, cover_url, cover_thumb_url')
+    .eq('status', 'active')
+    .eq('country_code', countryCode)
+    .order('place_count', { ascending: false })
+    .order('population', { ascending: false, nullsFirst: false })
+    .limit(1000);
+  throwIf(error);
+  return (data ?? []) as CountryCity[];
 }
 
 export async function getCityContributors(cityId: string, limit = 5): Promise<CityContributor[]> {

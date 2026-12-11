@@ -331,6 +331,8 @@ export interface CityListItem {
   top_score: number | null;
   city_score: number | null;
   total_count: number;
+  /** Set when a search found the city under another name (another language, an old spelling, a district): "Cologne" for Köln. */
+  matched_name?: string | null;
 }
 
 export type CitySort = 'score' | 'name' | 'places' | 'wifi' | 'reviews' | 'population';
@@ -820,6 +822,59 @@ export interface SearchArea {
   north: number;
   west: number;
   east: number;
+}
+
+/** A country page (`get_country`): totals over its live cities, its regions and the box they span. */
+export interface Country {
+  country_code: string;
+  name: string;
+  slug: string;
+  continent: string | null;
+  city_count: number;
+  live_city_count: number;
+  population: number | null;
+  place_count: number;
+  coworking_count: number;
+  cafe_count: number;
+  library_count: number;
+  coliving_count: number;
+  active_count: number;
+  hotel_count: number;
+  review_count: number;
+  speed_test_count: number;
+  median_download_mbps: number | null;
+  crawling_count: number;
+  cover_url: string | null;
+  cover_thumb_url: string | null;
+  cover_attribution: string | null;
+  regions: CountryRegion[];
+  south: number | null;
+  north: number | null;
+  west: number | null;
+  east: number | null;
+}
+
+export interface CountryRegion {
+  name: string;
+  city_count: number;
+  place_count: number;
+}
+
+/** A town on a country page. */
+export interface CountryCity {
+  id: string;
+  slug: string;
+  name: string;
+  region: string | null;
+  population: number | null;
+  is_hotspot: boolean;
+  place_count: number;
+  coworking_count: number;
+  cafe_count: number;
+  review_count: number;
+  city_score: number | null;
+  cover_url: string | null;
+  cover_thumb_url: string | null;
 }
 
 export interface CitySearchResult {

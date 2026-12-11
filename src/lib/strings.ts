@@ -613,8 +613,41 @@ export const strings = {
     queueSkip: 'Skip this place',
     queueFinished: 'You rated all the places you picked. Thank you!',
   },
+  country: {
+    allCountries: 'All cities',
+    heading: (country: string) => `The best places to work in ${country}`,
+    subtitle: (towns: number, places: number) =>
+      `${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'} in ${towns.toLocaleString('en-US')} ${towns === 1 ? 'town' : 'towns'}`,
+    factPlaces: 'Places',
+    factTowns: 'Towns',
+    factCoworking: 'Coworking spaces',
+    factWifi: 'Median Wi‑Fi',
+    factReviews: 'Reviews',
+    share: 'Share',
+    linkCopied: 'Link copied',
+    showMap: 'Map',
+    allRegions: 'All regions',
+    regionsLabel: 'Region',
+    resultCount: (n: number) => (n === 1 ? '1 place' : `${n.toLocaleString('en-US')} places`),
+    topCount: (n: number) => (n >= 500 ? 'Top 500' : n === 1 ? '1 place' : `${n.toLocaleString('en-US')} places`),
+    rankExplainer: 'Ranked by work score; places with equal scores take turns between towns',
+    townsTitle: (country: string) => `Towns in ${country}`,
+    townsBody: 'Every town has its own ranking with filters for Wi‑Fi, outlets, calls and opening hours.',
+    townMeta: (places: number, region: string | null) =>
+      [places > 0 ? `${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'}` : 'Nothing listed yet', region]
+        .filter(Boolean)
+        .join(' · '),
+    showAllTowns: (n: number) => `Show all ${n.toLocaleString('en-US')} towns`,
+    collecting: (n: number) =>
+      `We are still collecting places in ${n} ${n === 1 ? 'town' : 'towns'} here, so the list keeps growing.`,
+    empty: 'Nothing ranked here yet. Know a great place? Suggest it.',
+    notFoundTitle: 'Country not found',
+    notFoundBody: 'We do not list any city in this country yet.',
+    countryLink: (country: string) => `All places in ${country}`,
+    rankingsTitle: (country: string) => `Rankings for ${country}`,
+  },
   globalSearch: {
-    placeholder: 'Search a city, region or place…',
+    placeholder: 'Search a country, city, region or place…',
     areas: 'Regions & countries',
     cities: 'Cities',
     places: 'Places',
@@ -631,6 +664,8 @@ export const strings = {
     cityMeta: (country: string, places: number) =>
       places > 0 ? `${country} · ${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'}` : country,
     placeMeta: (city: string, country: string) => `${city}, ${country}`,
+    /** City name with the spelling the search matched, e.g. "Köln · Cologne". */
+    cityMatchedAs: (name: string, matched: string) => `${name} · ${matched}`,
   },
   ratePicker: {
     title: 'Rate places',

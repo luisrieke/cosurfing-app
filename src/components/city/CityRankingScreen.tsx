@@ -40,6 +40,8 @@ import { LevelMark, UserAvatar } from '@/components/UserBadge';
 import { getCityContributors, getCityRanking, requestCityCrawl } from '@/lib/queries';
 import {
   categoryFromSlug,
+  countryPath,
+  countrySlug,
   RANKING_COPY,
   RANKING_SLUGS,
   type RankedCategory,
@@ -348,7 +350,9 @@ export function CityRankingScreen({
               {heading}
             </Text>
             <Text style={styles.lightMuted}>
-              {city.country_name}
+              <Link href={countryPath(countrySlug(city.country_name))} style={styles.countryLink}>
+                {city.country_name}
+              </Link>
               {city.population ? ` · ${strings.city.population(city.population)}` : ''}
             </Text>
           </View>
@@ -512,6 +516,9 @@ export function CityRankingScreen({
                 </Link>
               );
             })}
+            <Link href={countryPath(countrySlug(city.country_name))} style={styles.rankingLink}>
+              {strings.country.countryLink(city.country_name)}
+            </Link>
             {RANKING_SLUGS.map((s) => (
               <Link key={`global-${s}`} href={`/rankings/${s}`} style={styles.rankingLink}>
                 {`${RANKING_COPY[categoryFromSlug(s)!].best} ${rankingWhere(null)}`}
@@ -573,6 +580,10 @@ const styles = StyleSheet.create({
   },
   lightMuted: {
     color: 'rgba(255,255,255,0.85)',
+  },
+  countryLink: {
+    color: 'rgba(255,255,255,0.95)',
+    textDecorationLine: 'underline',
   },
   page: {
     width: '100%',

@@ -184,7 +184,7 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
                 </View>
                 <View style={styles.rowText}>
                   <Text variant="bodyStrong" numberOfLines={1}>
-                    {city.name}
+                    {city.matched_name ? strings.globalSearch.cityMatchedAs(city.name, city.matched_name) : city.name}
                   </Text>
                   <Text variant="caption" tone="muted" numberOfLines={1}>
                     {strings.globalSearch.cityMeta(city.country_name, city.place_count)}
