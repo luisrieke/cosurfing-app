@@ -331,6 +331,8 @@ export interface CityListItem {
   top_score: number | null;
   city_score: number | null;
   total_count: number;
+  /** Set when a search found the city under another name (another language, an old spelling, a district): "Cologne" for Köln. */
+  matched_name?: string | null;
 }
 
 export type CitySort = 'score' | 'name' | 'places' | 'wifi' | 'reviews' | 'population';
