@@ -68,14 +68,15 @@ const items = entries.map((e) => {
   if (new RegExp(`^\\s*${CHAINS[e.chain].name_re}\\s*$`, 'i').test(e.name)) {
     throw new Error(`${e.name}: name the location, not just the chain`);
   }
-  const slug = slugify(e.name);
+  let slug = slugify(e.name);
+  if (seen.has(slug) && e.town) slug = slugify(`${e.name} ${e.town}`);
   if (seen.has(slug)) throw new Error(`Duplicate slug ${slug}`);
   seen.add(slug);
   return {
     slug,
     chain: e.chain,
     name: e.name.slice(0, 120),
-    address: `${e.street}, ${[e.postal, e.town].filter(Boolean).join(' ')}`,
+    address: e.address ?? `${e.street}, ${[e.postal, e.town].filter(Boolean).join(' ')}`,
     street_key: slugify(e.street).replace(/-/g, ''),
     lat: e.lat,
     lng: e.lng,
@@ -107,7 +108,7 @@ fresh as (
         and p.name ~* ('^' || i.chain_re)
         and (
           public.approx_distance_km(p.lat, p.lng, i.lat, i.lng) <= 0.25
-          or regexp_replace(replace(lower(extensions.unaccent(coalesce(p.address, ''))), 'ß', 'ss'), '[^a-z0-9]', '', 'g') like '%' || i.street_key || '%'
+          or (length(i.street_key) >= 5 and i.street_key ~ '[a-z]' and regexp_replace(replace(lower(extensions.unaccent(coalesce(p.address, ''))), 'ß', 'ss'), '[^a-z0-9]', '', 'g') like '%' || i.street_key || '%')
         )
    )
 ),
