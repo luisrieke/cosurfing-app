@@ -646,6 +646,15 @@ export const strings = {
     countryLink: (country: string) => `All places in ${country}`,
     rankingsTitle: (country: string) => `Rankings for ${country}`,
   },
+  area: {
+    backToCountry: (country: string) => `All of ${country}`,
+    subtitle: (kind: string, country: string, towns: number, places: number) =>
+      `${kind} in ${country} · ${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'} in ${towns.toLocaleString('en-US')} ${towns === 1 ? 'town' : 'towns'}`,
+    listTitle: (country: string) => `Islands and regions in ${country}`,
+    linkLabel: (name: string, places: number) => `${name} (${places.toLocaleString('en-US')})`,
+    notFoundTitle: 'Region not found',
+    notFoundBody: 'We do not know this island or region, or none of its towns is listed yet.',
+  },
   globalSearch: {
     placeholder: 'Search a country, city, region or place…',
     areas: 'Regions & countries',

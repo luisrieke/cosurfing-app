@@ -4,6 +4,8 @@ import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signe
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
+  Area,
+  AreaLink,
   City,
   CityContributor,
   ContentReport,
@@ -168,6 +170,23 @@ export async function getCountry(slug: string): Promise<Country | null> {
   return (data ?? null) as Country | null;
 }
 
+type RankingRow = Omit<GlobalRankedPlace, 'cover_preview_url' | 'cover_full_url'> & {
+  cover_preview_path: string | null;
+  cover_full_path: string | null;
+};
+
+async function rankingPage(rows: RankingRow[]): Promise<Page<GlobalRankedPlace>> {
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  const items = rows.map(({ cover_preview_path, cover_full_path, ...r }) => ({
+    ...r,
+    score_rank: Number(r.score_rank),
+    total_count: Number(r.total_count),
+    cover_preview_url: cover_preview_path ? previewUrl(cover_preview_path) : null,
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+  }));
+  return { items, total: items.length ? items[0]!.total_count : 0 };
+}
+
 /** The best places in one country, optionally of one category and one province; the list stops at the top 500. */
 export async function getCountryRanking(
   countryCode: string,
@@ -184,19 +203,48 @@ export async function getCountryRanking(
     p_offset: offset,
   });
   throwIf(error);
-  const rows = (data ?? []) as (Omit<GlobalRankedPlace, 'cover_preview_url' | 'cover_full_url'> & {
-    cover_preview_path: string | null;
-    cover_full_path: string | null;
-  })[];
-  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
-  const items = rows.map(({ cover_preview_path, cover_full_path, ...r }) => ({
-    ...r,
-    score_rank: Number(r.score_rank),
-    total_count: Number(r.total_count),
-    cover_preview_url: cover_preview_path ? previewUrl(cover_preview_path) : null,
-    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
-  }));
-  return { items, total: items.length ? items[0]!.total_count : 0 };
+  return rankingPage((data ?? []) as RankingRow[]);
+}
+
+/** An island, travel region or province by slug ("bali", "southern-province-sri-lanka"); null when unknown. */
+export async function getArea(slug: string): Promise<Area | null> {
+  const { data, error } = await requireSupabase().rpc('get_area', { p_slug: slug });
+  throwIf(error);
+  return (data ?? null) as Area | null;
+}
+
+/** The best places of one area, same rules as getCountryRanking. */
+export async function getAreaRanking(
+  slug: string,
+  category: PlaceCategory | null,
+  region: string | null,
+  limit = 30,
+  offset = 0,
+): Promise<Page<GlobalRankedPlace>> {
+  const { data, error } = await requireSupabase().rpc('get_area_ranking', {
+    p_area: slug,
+    p_category: category,
+    p_region: region,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  throwIf(error);
+  return rankingPage((data ?? []) as RankingRow[]);
+}
+
+/** Every live town of an area, the ones with most places first. */
+export async function getAreaCities(slug: string): Promise<CountryCity[]> {
+  const { data, error } = await requireSupabase().rpc('get_area_cities', { p_slug: slug });
+  throwIf(error);
+  return (data ?? []) as CountryCity[];
+}
+
+/** Islands, travel regions and provinces of a country, most places first. Empty before the area migration. */
+export async function listCountryAreas(countryCode: string): Promise<AreaLink[]> {
+  const { data, error } = await requireSupabase().rpc('list_areas', { p_country: countryCode });
+  if (error?.code === 'PGRST202') return [];
+  throwIf(error);
+  return (data ?? []) as AreaLink[];
 }
 
 /** Every live town of a country, the ones with most places first. */

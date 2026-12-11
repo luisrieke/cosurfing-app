@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/edge-functions';
 
-// /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, country pages, cities and their category
+// /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, country and area pages, cities and their category
 // pages) and /sitemaps/places-N.xml (every published place, 40k per file).
 
 const PAGE_SIZE = 40000;
@@ -45,9 +45,10 @@ export default async (req: Request) => {
     return (await res.json()) as T;
   };
 
-  // Country pages (/country/sri-lanka). A database without the country migration just leaves them out.
-  const listCountries = async (): Promise<{ slug: string }[]> => {
-    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/list_countries`, {
+  // Country pages (/country/sri-lanka) and area pages (/area/bali). A database without those migrations
+  // just leaves them out.
+  const listSlugs = async (fn: 'list_countries' | 'list_areas'): Promise<{ slug: string }[]> => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' },
       body: '{}',
@@ -65,9 +66,14 @@ export default async (req: Request) => {
       .map((f) => `<sitemap><loc>${origin}${f}</loc></sitemap>`)
       .join('')}</sitemapindex>`;
   } else if (url.pathname === '/sitemaps/pages.xml') {
-    const [{ cities }, countries] = await Promise.all([sitemap<{ cities: CityEntry[] }>(null), listCountries()]);
+    const [{ cities }, countries, areas] = await Promise.all([
+      sitemap<{ cities: CityEntry[] }>(null),
+      listSlugs('list_countries'),
+      listSlugs('list_areas'),
+    ]);
     const entries: [string, string | null][] = STATIC_PATHS.map((p) => [p, null]);
     for (const c of countries) entries.push([`/country/${c.slug}`, null]);
+    for (const a of areas) entries.push([`/area/${a.slug}`, null]);
     for (const c of cities) {
       entries.push([`/${c.s}`, c.u]);
       if (c.cafe > 0) entries.push([`/${c.s}/cafes`, c.u]);

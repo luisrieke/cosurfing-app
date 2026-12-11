@@ -810,6 +810,8 @@ export type SearchAreaKind = 'island' | 'region' | 'country';
 /** Row of `search_areas`: an island, region or country, with the box its cities span. */
 export interface SearchArea {
   key: string;
+  /** Page slug: /country/<slug> for countries, /area/<slug> otherwise. */
+  slug: string | null;
   kind: SearchAreaKind;
   name: string;
   country_code: string;
@@ -850,6 +852,24 @@ export interface Country {
   north: number | null;
   west: number | null;
   east: number | null;
+}
+
+/** An area page (`get_area`): an island, travel region or province, in the shape of a country page. */
+export interface Area extends Country {
+  kind: 'island' | 'region';
+  country_name: string;
+  country_slug: string;
+}
+
+/** Row of `list_areas`. */
+export interface AreaLink {
+  slug: string;
+  kind: 'island' | 'region';
+  name: string;
+  country_code: string;
+  country_name: string;
+  city_count: number;
+  place_count: number;
 }
 
 export interface CountryRegion {

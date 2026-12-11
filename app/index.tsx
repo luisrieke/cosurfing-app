@@ -24,7 +24,7 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { getCityBySlug, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
-import { countryPath, countrySlug } from '@/lib/rankingCategories';
+import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem, LatLng, MapPlace, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
@@ -143,7 +143,7 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // A country picked in the search: the map shows it, and a link leads to its ranking page.
-  const [pickedCountry, setPickedCountry] = useState<SearchArea | null>(null);
+  const [pickedArea, setPickedArea] = useState<SearchArea | null>(null);
   // Nothing picked means every category is shown.
   const [picked, setPicked] = useState<ReadonlySet<PlaceCategory>>(() => new Set());
   const [reviewed, setReviewed] = useState(params.reviewed === '1');
@@ -294,7 +294,7 @@ export default function HomeScreen() {
 
   const openArea = (a: SearchArea) => {
     setSelectedId(null);
-    setPickedCountry(a.kind === 'country' ? a : null);
+    setPickedArea(a);
     mapRef.current?.fitBounds(a);
   };
 
@@ -401,30 +401,30 @@ export default function HomeScreen() {
           <GlobalSearch
             onSelectArea={openArea}
             onSelectCity={(c) => {
-              setPickedCountry(null);
+              setPickedArea(null);
               void openCity(c);
             }}
             onSelectPlace={(p) => {
-              setPickedCountry(null);
+              setPickedArea(null);
               openPlace(p);
             }}
           />
         </View>
-        {pickedCountry ? (
+        {pickedArea ? (
           <View pointerEvents="box-none" style={styles.topRow}>
             <Glass variant="strong" style={styles.countryPill}>
               <Pressable
                 accessibilityRole="link"
-                onPress={() => router.push(countryPath(countrySlug(pickedCountry.name)))}
+                onPress={() => router.push(searchAreaPath(pickedArea))}
                 style={styles.countryLink}
               >
-                <Icon name="flag" size={14} color={colors.accent} />
+                <Icon name={pickedArea.kind === 'country' ? 'flag' : 'map'} size={14} color={colors.accent} />
                 <Text variant="smallStrong" numberOfLines={1} style={styles.statusText}>
-                  {strings.country.countryLink(pickedCountry.name)}
+                  {strings.country.countryLink(pickedArea.name)}
                 </Text>
                 <Icon name="chevron-right" size={14} color={colors.textMuted} />
               </Pressable>
-              <IconButton icon="x" size={32} accessibilityLabel={strings.common.close} onPress={() => setPickedCountry(null)} />
+              <IconButton icon="x" size={32} accessibilityLabel={strings.common.close} onPress={() => setPickedArea(null)} />
             </Glass>
           </View>
         ) : null}
