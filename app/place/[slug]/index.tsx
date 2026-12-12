@@ -12,6 +12,7 @@ import { VenueOffersSection } from '@/components/place/VenueOffers';
 import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
+import { PlaceQrModal } from '@/components/place/PlaceQrModal';
 import {
   DetailRatings,
   FactTable,
@@ -144,6 +145,7 @@ export default function PlaceScreen() {
   const [wifiError, setWifiError] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [scoreInfo, setScoreInfo] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
@@ -562,6 +564,7 @@ export default function PlaceScreen() {
               </Text>
             </Pressable>
             <View style={styles.crumbActions}>
+              <IconButton icon="qr-code" accessibilityLabel={strings.place.qrCode} onPress={() => setQrOpen(true)} />
               <IconButton icon="share" accessibilityLabel={strings.common.share} onPress={share} />
               <IconButton
                 icon="heart"
@@ -1049,6 +1052,7 @@ export default function PlaceScreen() {
       </ScrollView>
       <SignupBanner />
       <ScoreInfoModal place={place} visible={scoreInfo} onClose={() => setScoreInfo(false)} />
+      <PlaceQrModal name={place.name} url={pageUrl} visible={qrOpen} onClose={() => setQrOpen(false)} />
       <SignupInterstitial
         visible={interstitial}
         onClose={() => {
