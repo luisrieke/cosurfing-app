@@ -40,6 +40,7 @@ import {
   summarizeFacts,
   type FactSummary,
 } from '@/lib/facts';
+import { FROM_MAP, placeHref } from '@/lib/mapReturn';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
   MAX_USER_PHOTOS_PER_UPLOAD,
@@ -290,7 +291,8 @@ export default function ReviewRoute() {
     of,
     rating: ratingParam,
     src,
-  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string }>();
+    from,
+  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string }>();
   // Places the visitor picked on the "which places do you know?" screen, still to review after this one.
   const queue = (queueParam ?? '').split(',').filter(Boolean);
   const total = Math.max(queue.length + 1, Number(of) || 0);
@@ -304,6 +306,7 @@ export default function ReviewRoute() {
   }
   if (startRating) params.set('rating', String(startRating));
   if (src) params.set('src', src);
+  if (from === FROM_MAP) params.set('from', from);
   const search = params.toString() ? `?${params.toString()}` : '';
   return (
     <RequireAuth title={strings.review.title} message={strings.place.signInToReview} redirect={`/place/${slug}/review${search}`}>
@@ -326,6 +329,7 @@ function ReviewScreen({
   source: ReviewSource;
 }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const inQueue = total > 1;
   const position = total - queue.length;
   const nextSlug = queue[0] ?? null;
@@ -392,7 +396,7 @@ function ReviewScreen({
   );
   const nextPlaceQuery = useQuery(`place:${nextSlug}`, () => getPlaceBySlug(nextSlug!), Boolean(nextSlug && done));
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
   const set = <K extends keyof ReviewInput>(key: K, value: ReviewInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const submit = async () => {
@@ -638,7 +642,7 @@ function ReviewScreen({
     try {
       await deleteReview(user.id, place.id);
       void refresh();
-      router.replace(`/place/${slug}`);
+      router.replace(placeHref(slug, from));
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
       setBusy(false);
@@ -671,7 +675,7 @@ function ReviewScreen({
           title={strings.review.workForbiddenTitle}
           body={strings.map.workForbiddenBody}
           actionLabel={nextSlug ? strings.review.workForbiddenNext : strings.review.workForbiddenBack}
-          onAction={nextSlug ? goNext : () => router.replace(`/place/${slug}`)}
+          onAction={nextSlug ? goNext : () => router.replace(placeHref(slug, from))}
         />
       </Screen>
     );
@@ -687,7 +691,7 @@ function ReviewScreen({
         <Head>
           <title>{`${strings.review.saved} · Cosurfing`}</title>
         </Head>
-        <TopBar title={place.name} onBack={() => router.replace(`/place/${slug}`)} />
+        <TopBar title={place.name} onBack={() => router.replace(placeHref(slug, from))} />
         <View style={styles.thanks}>
           <Text variant="title">
             {photosGoLive ? strings.review.saved : done.isNew ? strings.review.savedPending : strings.review.editPendingNote}
@@ -721,12 +725,12 @@ function ReviewScreen({
               <Text tone="muted">{strings.review.nextBody}</Text>
             </View>
             <Button title={strings.review.queueNextButton(queue.length)} icon="arrow-right" size="lg" fullWidth onPress={goNext} />
-            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
           </>
         ) : inQueue ? (
           <>
             <Notice tone="success" body={strings.review.queueFinished} />
-            <Button title={strings.review.nextSkip} size="lg" fullWidth onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} size="lg" fullWidth onPress={() => router.replace(placeHref(slug, from))} />
           </>
         ) : (
           <>
@@ -768,7 +772,7 @@ function ReviewScreen({
                 ))}
               </View>
             )}
-            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
           </>
         )}
       </Screen>
