@@ -832,6 +832,66 @@ function ReviewScreen({
       return { ...f, choices };
     });
 
+  const photosCard = (
+    <View style={styles.card}>
+      <View style={styles.block}>
+        <View style={styles.labelRow}>
+          <Text variant="bodyStrong">{`${strings.review.photos} (${strings.common.optional})`}</Text>
+          {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
+        </View>
+        <Text variant="caption" tone="muted">
+          {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
+        </Text>
+      </View>
+      {photos.length > 0 ? (
+        <View style={styles.thumbs}>
+          {photos.map((uri) => (
+            <View key={uri} style={styles.thumb}>
+              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+              <Pressable
+                onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                disabled={busy}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={strings.review.removePhoto}
+                style={styles.thumbRemove}
+              >
+                <Icon name="x" size={14} color={colors.surface} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+        <Button
+          title={strings.review.addPhotos}
+          icon="camera"
+          variant="secondary"
+          size="sm"
+          onPress={addPhotos}
+          disabled={busy}
+          style={styles.selfStart}
+        />
+      ) : null}
+      {photos.length > 0 ? (
+        <Text variant="caption" tone="muted">
+          {strings.photos.rules}
+          {photosGoLive ? '' : ` ${strings.photos.reviewNote}`}
+        </Text>
+      ) : null}
+      {photoError ? <Notice tone="danger" body={photoError} /> : null}
+    </View>
+  );
+  const submitButton = (
+    <Button
+      title={progress ?? (own ? strings.review.update : strings.review.submit)}
+      size="lg"
+      fullWidth
+      loading={busy}
+      onPress={submit}
+    />
+  );
+
   return (
     <Screen>
       <Head>
@@ -860,22 +920,55 @@ function ReviewScreen({
       </View>
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
-      <View style={styles.block}>
-        <View style={styles.labelRow}>
-          <Text variant="smallStrong">{strings.review.rating}</Text>
-          {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+      <View style={[styles.card, styles.essentials]}>
+        <View style={styles.block}>
+          <Text variant="heading">{strings.review.essentials}</Text>
+          <Text variant="caption" tone="muted">
+            {strings.review.essentialsHint}
+          </Text>
         </View>
-        <Text variant="caption" tone="muted">
-          {strings.review.ratingHint}
+        <View style={styles.block}>
+          <View style={styles.labelRow}>
+            <Text variant="smallStrong">{strings.review.rating}</Text>
+            {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+          </View>
+          <Text variant="caption" tone="muted">
+            {strings.review.ratingHint}
+          </Text>
+          <View style={styles.starsRow}>
+            <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
+            {form.rating > 0 ? (
+              <Text variant="small" tone="muted">
+                {form.rating} / 5
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Input
+          label={strings.review.bodyLabel}
+          value={form.body}
+          onChangeText={(v) => set('body', v)}
+          placeholder={strings.review.bodyPlaceholder}
+          multiline
+          maxLength={2000}
+          error={error}
+          hint={
+            own
+              ? `${form.body.trim().length} / 2000`
+              : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
+          }
+        />
+      </View>
+
+      {photosCard}
+      {submitButton}
+      {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
+
+      <View style={styles.optionalHeader}>
+        <Text variant="heading">{strings.review.optionalTitle}</Text>
+        <Text variant="small" tone="muted">
+          {strings.review.optionalHint}
         </Text>
-        <View style={styles.starsRow}>
-          <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
-          {form.rating > 0 ? (
-            <Text variant="small" tone="muted">
-              {form.rating} / 5
-            </Text>
-          ) : null}
-        </View>
       </View>
 
       <View style={styles.card}>
@@ -1188,77 +1281,8 @@ function ReviewScreen({
         {lastPriceKey ? null : menuPhotosSection}
       </View>
 
-      <Input
-        label={`${strings.review.bodyLabel} (${strings.common.optional})`}
-        value={form.body}
-        onChangeText={(v) => set('body', v)}
-        placeholder={strings.review.bodyPlaceholder}
-        multiline
-        maxLength={2000}
-        error={error}
-        hint={
-          own
-            ? `${form.body.trim().length} / 2000`
-            : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
-        }
-      />
-
-      <View style={styles.card}>
-        <View style={styles.block}>
-          <View style={styles.labelRow}>
-            <Text variant="bodyStrong">{`${strings.review.photos} (${strings.common.optional})`}</Text>
-            {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
-          </View>
-          <Text variant="caption" tone="muted">
-            {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
-          </Text>
-        </View>
-        {photos.length > 0 ? (
-          <View style={styles.thumbs}>
-            {photos.map((uri) => (
-              <View key={uri} style={styles.thumb}>
-                <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
-                <Pressable
-                  onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
-                  disabled={busy}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={strings.review.removePhoto}
-                  style={styles.thumbRemove}
-                >
-                  <Icon name="x" size={14} color={colors.surface} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
-          <Button
-            title={strings.review.addPhotos}
-            icon="camera"
-            variant="secondary"
-            size="sm"
-            onPress={addPhotos}
-            disabled={busy}
-            style={styles.selfStart}
-          />
-        ) : null}
-        {photos.length > 0 ? (
-          <Text variant="caption" tone="muted">
-            {strings.photos.rules}
-            {photosGoLive ? '' : ` ${strings.photos.reviewNote}`}
-          </Text>
-        ) : null}
-        {photoError ? <Notice tone="danger" body={photoError} /> : null}
-      </View>
-
-      <Button
-        title={progress ?? (own ? strings.review.update : strings.review.submit)}
-        size="lg"
-        fullWidth
-        loading={busy}
-        onPress={submit}
-      />
+      {error ? <Notice tone="danger" body={error} /> : null}
+      {submitButton}
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
       ) : null}
@@ -1322,6 +1346,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  essentials: {
+    backgroundColor: colors.surface,
+    borderColor: colors.accent,
+    borderWidth: 2,
+  },
+  optionalHeader: {
+    gap: spacing.xs,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   detailRow: {
     flexDirection: 'row',
