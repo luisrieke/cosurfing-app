@@ -23,15 +23,16 @@ import {
   weekError,
   type WeeklyHours,
 } from '@/lib/hours';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { getMyFacts, getPlaceBySlug, savePlaceFacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { FactInput } from '@/lib/types';
 
 export default function HoursRoute() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
   return (
-    <RequireAuth title={strings.hours.editTitle} message={strings.hours.editSignIn} redirect={`/place/${slug}/hours`}>
+    <RequireAuth title={strings.hours.editTitle} message={strings.hours.editSignIn} redirect={withFrom(`/place/${slug}/hours`, from)}>
       <HoursScreen key={slug} slug={slug!} />
     </RequireAuth>
   );
@@ -39,6 +40,7 @@ export default function HoursRoute() {
 
 function HoursScreen({ slug }: { slug: string }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { user, isAdmin, isLocalGuide } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
@@ -59,7 +61,7 @@ function HoursScreen({ slug }: { slug: string }) {
     setHydrated(true);
   }
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
   if (placeQuery.loading || (place && !hydrated && !myFactsQuery.error)) {
     return (
@@ -237,7 +239,7 @@ function HoursScreen({ slug }: { slug: string }) {
         disabled={busy || !mine}
         onPress={save}
       />
-      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
     </Screen>
   );
 }

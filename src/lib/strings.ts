@@ -277,6 +277,9 @@ export const strings = {
     noPhotos: 'No photos yet',
     prevPhoto: 'Previous photo',
     nextPhoto: 'Next photo',
+    photosLockedTitle: 'Sign in to see all photos',
+    photosLockedBody: (n: number) => (n === 1 ? '1 more photo of this place' : `${n} more photos of this place`),
+    photosLockedCta: 'Sign in for free',
     starPhoto: 'Star photo',
     deletePhoto: 'Delete photo',
     confirmDeletePhoto: 'Delete this photo for everyone? The uploader is notified. This cannot be undone.',
@@ -355,7 +358,7 @@ export const strings = {
       `People who are not staying can work in the lobby or common areas.${note ? ` ${note}` : ''} Be a good guest and order something now and then.`,
     hotelBodyNo: (note: string | null) => `Only hotel guests can work here.${note ? ` ${note}` : ''}`,
     hotelBodyUnknown:
-      'A hotel whose lobby welcomes laptops. If you are not staying, ask at reception and order something now and then.',
+      'A hotel with a lobby. If you are not staying, ask nicely at reception: you might be allowed to work there with a laptop, but that is not confirmed until someone reviews it.',
     evidenceTitle: 'Why it is on Cosurfing',
     evidenceIntro: (date: string | null) =>
       `We checked the venue's own pages${date ? ` on ${date}` : ''}. Each point links to where it says so.`,
@@ -1281,7 +1284,8 @@ export const strings = {
     pinMinePhotoOnly: (name: string) => `${name}, you added photos but have not reviewed this place yet`,
     colivingsHint: 'Colivings are places to stay: most only let residents work there, and some are closed part of the year.',
     activeHint: 'A sports venue with a place to work. Check whether you need a ticket or a coworking pass.',
-    hotelHint: 'A hotel lobby that welcomes laptops. If you are not staying, order something and be a good guest.',
+    hotelHint:
+      'A hotel lobby. If you ask nicely, you might be allowed to work here with a laptop, but that is not confirmed until someone reviews it.',
     pinWorkForbidden: (name: string) => `${name}, working from here is not allowed`,
     workForbiddenTitle: 'Working here is not allowed',
     notLaptopFriendly: 'Not laptop friendly',
@@ -1779,6 +1783,7 @@ export const strings = {
     photos: 'Photos',
     contributions: 'Contributions',
     contributionsHint: 'Reviews, photos, facts, menus, offers and new places waiting for a decision.',
+    viewFullscreen: 'View full size',
     approveChange: 'Approve',
     rejectChange: 'Reject',
     uploadPhoto: 'Upload photo',

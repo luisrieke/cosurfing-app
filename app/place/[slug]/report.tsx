@@ -7,6 +7,7 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Button, Chip, EmptyState, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { isReportKind, NO_WORK_REASON_ORDER, NO_WORK_REASONS, REPORT_KIND_ORDER, REPORT_KINDS } from '@/lib/placeReports';
 import { createReport, getPlaceBySlug, getPlaceContacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -14,8 +15,8 @@ import { colors, radius, spacing } from '@/lib/theme';
 import type { NoWorkReason, PlaceReportKind } from '@/lib/types';
 
 export default function ReportRoute() {
-  const { slug, kind } = useLocalSearchParams<{ slug: string; kind?: string }>();
-  const redirect = isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`;
+  const { slug, kind, from } = useLocalSearchParams<{ slug: string; kind?: string; from?: string }>();
+  const redirect = withFrom(isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`, from);
   return (
     <RequireAuth
       title={kind === 'no_work' ? strings.report.noWorkTitle : kind === 'closed' ? strings.report.closedTitle : strings.report.title}
@@ -35,6 +36,7 @@ export default function ReportRoute() {
 
 function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceReportKind }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { user, isAdmin, isLocalGuide } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
@@ -50,7 +52,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const closed = kind === 'closed';
   const quick = noWork || closed;
   const title = noWork ? strings.report.noWorkTitle : closed ? strings.report.closedTitle : strings.report.title;
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
   const submit = async () => {
     if (!user || !place) return;
