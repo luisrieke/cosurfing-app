@@ -909,7 +909,6 @@ export interface PlaceEvidenceItem {
   kind: 'work' | 'amenity' | 'access' | 'penalty' | 'blocker';
   source_kind: DiscoverySourceKind;
   url: string;
-  snippet: string | null;
 }
 
 export interface PlaceEvidence {

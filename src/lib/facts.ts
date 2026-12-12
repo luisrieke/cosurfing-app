@@ -51,7 +51,6 @@ export interface FactSource {
   author: string | null;
   isOwn: boolean;
   at: string | null;
-  snippet: string | null;
   url: string | null;
 }
 
@@ -93,7 +92,7 @@ function webSource(key: FactKey, web: WebFacts): FactSource | null {
   if (!f) return null;
   let value = f.value as FactValue;
   if (key === 'price_range' && typeof value === 'string') value = priceLevel(value)?.level ?? value;
-  return { id: 'web', from: 'web', value, author: null, isOwn: false, at: null, snippet: f.snippet, url: f.url };
+  return { id: 'web', from: 'web', value, author: null, isOwn: false, at: null, url: f.url };
 }
 
 /** Currency for day pass entries: the one on the venue website, otherwise euros. */
@@ -226,7 +225,6 @@ export function summarizeFacts(web: WebFacts, entries: PlaceFactEntry[]): FactSu
         author: e.author_name,
         isOwn: e.is_own,
         at: e.updated_at,
-        snippet: null,
         url: null,
       }));
     const fromWeb = webSource(key, web);
