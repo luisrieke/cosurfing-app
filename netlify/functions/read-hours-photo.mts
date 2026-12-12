@@ -95,7 +95,6 @@ export default async (req: Request) => {
       model: MODEL,
       max_tokens: 1024,
       tools: [TOOL],
-      tool_choice: { type: 'tool', name: TOOL.name },
       messages: [
         {
           role: 'user',
@@ -110,7 +109,8 @@ export default async (req: Request) => {
       ],
     });
     const call = message.content.find((c) => c.type === 'tool_use');
-    const input = (call?.type === 'tool_use' ? call.input : {}) as Record<string, unknown>;
+    if (call?.type !== 'tool_use') throw new Error('no save_hours call');
+    const input = call.input as Record<string, unknown>;
     if (input.readable !== true) error = 'unreadable';
     else if (!(hours = toWeek(input))) error = 'invalid_times';
     else if (DAYS.every((d) => hours![d].length === 0)) {
