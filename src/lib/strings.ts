@@ -302,6 +302,12 @@ export const strings = {
       unsuitable: 'Several members found nowhere to work here, for example no seats or tables, or far too loud. We are checking it.',
     },
     noWorkFlagCta: 'You could work here? Tell us',
+    signInToReportClosed: 'Sign in to tell others this place is gone',
+    closedFlagTitle: (n: number) =>
+      n === 1 ? 'A member reported this place as closed' : `${n} members reported this place as closed`,
+    closedFlagBody:
+      'They say it is permanently closed or does not exist anymore. We are checking it; better make sure before you go.',
+    closedFlagCta: 'It’s still there? Tell us',
     unlockReview: 'Unlock review',
     unlocksLeft: (n: number) =>
       n === 0 ? 'No free unlocks left today' : n === 1 ? '1 review left to unlock today' : `${n} reviews left to unlock today`,
@@ -897,6 +903,12 @@ export const strings = {
     noWorkSubmit: 'Send',
     noWorkCta: 'Can’t work here?',
     closedBody: 'Permanently closed / does not exist',
+    closedTitle: 'Closed or gone?',
+    closedIntro:
+      'Tell other remote workers before they make the trip. One tap is enough: we show a warning on the place right away and check it before we remove it.',
+    closedSent: 'Thanks! Other visitors now see your warning, and we check the place before we remove it.',
+    closedSubmit: 'It’s closed or gone',
+    closedCta: 'Closed or gone?',
     kindName: 'Name',
     kindAddress: 'Address',
     kindLocation: 'Pin on the map',
@@ -1273,6 +1285,7 @@ export const strings = {
     workForbiddenTitle: 'Working here is not allowed',
     notLaptopFriendly: 'Not laptop friendly',
     workForbiddenBody: 'This place told us it is forbidden to work from there. Please do not come here with a laptop.',
+    workForbiddenBodyTeam: 'We checked: you cannot work from here. Please do not come here with a laptop.',
   },
   suggest: {
     title: 'Suggest a place',
@@ -1554,7 +1567,8 @@ export const strings = {
     suggestions: 'Suggestions',
     reports: 'Reports',
     placeReports: 'Wrong place information',
-    noWorkFlagShown: 'Warning shown on the place (2+ members). Resolve to remove it; for a venue-stated ban set laptop hours to “none” on every day.',
+    noWorkFlagShown: 'Warning shown on the place (2+ members)',
+    decideOnVerify: 'Decide in Verify places',
     contentReports: 'Reported content',
     contentReportsHint:
       'Reports under the Digital Services Act. Decide promptly. The author gets an email with the reason and the reporter gets the decision, both sent automatically.',
@@ -1861,7 +1875,12 @@ export const strings = {
     needs_review: 'Needs review',
     verify: 'Verify places',
     verifyHint:
-      'These places are hidden from visitors. Their website is parked (domain for sale) or unreachable, or several users reported them as closed. Check the place (Google Maps, phone, social media) and decide.',
+      'Places members reported as closed or as a place where you can’t work. Visitors see a warning until you decide; nothing changes on the place before that. Check the place (Google Maps, phone, social media) and decide.',
+    verifyHidden: 'Hidden from visitors',
+    noWorkReports: (n: number) => `${n} can’t-work report${n === 1 ? '' : 's'}`,
+    reportLine: (body: string, date: string) => `“${body}” · ${date}`,
+    workOk: 'You can work here, dismiss',
+    noWorkConfirm: 'Confirm: no laptops',
     reviewReasons: {
       website_parked: 'Website parked / domain for sale',
       website_dead: 'Website unreachable',
@@ -1871,7 +1890,7 @@ export const strings = {
     closedReports: (n: number) => `${n} closed report${n === 1 ? '' : 's'}`,
     osmSeen: (date: string) => `Last seen in OpenStreetMap ${date}`,
     newWebsite: 'Correct website (optional)',
-    placeExists: 'Exists, publish',
+    placeExists: 'It exists, keep it',
     placeClosed: 'Closed, archive',
     photosHint: 'Photos uploaded by users. Approved photos appear on the place page; rejected ones are deleted.',
     approvePhoto: 'Approve',

@@ -253,6 +253,8 @@ export interface Place {
   laptop_source: LaptopSource | null;
   /** At least two members reported that you cannot work here (see place_reports kind 'no_work'). */
   no_work_flag?: NoWorkReason | null;
+  /** Members with an open "permanently closed / does not exist" report; the place page warns from 1. */
+  closed_report_count?: number;
   last_verified_at: string | null;
   is_example: boolean;
   review_count: number;
