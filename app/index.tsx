@@ -557,7 +557,7 @@ export default function HomeScreen() {
               <Notice
                 tone="danger"
                 title={strings.map.workForbiddenTitle}
-                body={strings.map.workForbiddenBody}
+                body={selected?.laptop_source === 'team' ? strings.map.workForbiddenBodyTeam : strings.map.workForbiddenBody}
                 style={styles.sheetNotice}
               />
             ) : null}

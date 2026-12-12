@@ -838,6 +838,16 @@ function ReviewScreen({
         <CategoryBadge category={place.category} />
         <Text variant="title">{place.name}</Text>
         <Text tone="muted">{place.address ?? place.city.name}</Text>
+        {!own ? (
+          <Button
+            title={strings.review.noWorkInstead}
+            icon="slash"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push(`/place/${slug}/report?kind=no_work`)}
+            style={styles.selfStart}
+          />
+        ) : null}
       </View>
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
