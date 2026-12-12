@@ -475,6 +475,12 @@ export const strings = {
       day_pass: 'Day pass',
       week_pass: 'Weekly pass',
       month_pass: 'Monthly pass',
+      internet_fee: 'Wi‑Fi cost',
+      power_outlets: 'Power outlets',
+      focus: 'Quiet enough to focus',
+      calls: 'Video calls',
+      outdoor_seating: 'Outdoor seating',
+      wheelchair: 'Wheelchair access',
     },
     dayPassFree: 'Free, no day pass needed',
     meetingRooms: {

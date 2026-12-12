@@ -32,6 +32,8 @@ import {
 import {
   ACCESS_VALUES,
   accessLabel,
+  CHOICE_FACT_VALUES,
+  choiceFactLabel,
   FACT_KEYS,
   dayPassCurrency,
   factAppliesTo,
@@ -115,6 +117,12 @@ function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: st
       ];
     case 'price_range':
       return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
+    case 'internet_fee':
+    case 'power_outlets':
+    case 'focus':
+    case 'calls':
+    case 'wheelchair':
+      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
     case 'opening_hours':
     case 'laptop_hours':
     case 'day_pass':

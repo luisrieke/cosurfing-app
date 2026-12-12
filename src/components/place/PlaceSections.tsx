@@ -7,7 +7,7 @@ import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { Badge, Icon, type IconName, Text } from '@/components/ui';
-import { communityFact, effectiveAccess, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
+import { communityFact, effectiveAccess, effectiveChoice, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
 import { dayPassLabel, formatDate, formatMbps, hostFromUrl, liveWebsite } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -259,21 +259,21 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     });
   }
 
-  const [power, powerTone] = pick(place.power_outlets, {
+  const [power, powerTone] = pick(effectiveChoice('power_outlets', place.power_outlets, facts), {
     plenty: [s.power_plenty, 'good'],
     some: [s.power_some, 'okay'],
     none: [s.power_none, 'bad'],
   });
   lines.push({ icon: 'battery-charging', label: s.power, value: power, tone: powerTone });
 
-  const [calls, callsTone] = pick(place.calls, {
+  const [calls, callsTone] = pick(effectiveChoice('calls', place.calls, facts), {
     yes: [s.calls_yes, 'good'],
     limited: [s.calls_limited, 'okay'],
     no: [s.calls_no, 'bad'],
   });
   lines.push({ icon: 'video', label: s.callsLabel, value: calls, tone: callsTone });
 
-  const [focus, focusTone] = pick(place.focus, {
+  const [focus, focusTone] = pick(effectiveChoice('focus', place.focus, facts), {
     great: [s.focus_great, 'good'],
     okay: [s.focus_okay, 'okay'],
     poor: [s.focus_poor, 'bad'],
@@ -297,11 +297,13 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
   }
 
   if (!coliving) {
-    const [outdoor, outdoorTone] = pick(place.outdoor_seating, { yes: [strings.common.yes, 'neutral'], no: [strings.common.no, 'neutral'] });
+    const memberOutdoor = community('outdoor_seating')?.value;
+    const outdoorValue = typeof memberOutdoor === 'boolean' ? (memberOutdoor ? 'yes' : 'no') : place.outdoor_seating;
+    const [outdoor, outdoorTone] = pick(outdoorValue, { yes: [strings.common.yes, 'neutral'], no: [strings.common.no, 'neutral'] });
     lines.push({ icon: 'sun', label: s.outdoorSeating, value: outdoor, tone: outdoorTone });
   }
 
-  const [wheel, wheelTone] = pick(place.wheelchair, {
+  const [wheel, wheelTone] = pick(effectiveChoice('wheelchair', place.wheelchair, facts), {
     yes: [strings.common.yes, 'good'],
     limited: [s.wheelchair_limited, 'okay'],
     no: [strings.common.no, 'bad'],
@@ -354,7 +356,7 @@ export function wifiFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     lines.push({ icon: 'wifi', label: s.wifi, value: wifi ?? (wf.wifi_mentioned ? s.wifi_yes : null), tone: wifi ? wifiTone : wf.wifi_mentioned ? 'good' : 'unknown' });
   }
 
-  const [fee, feeTone] = pick(place.internet_fee, {
+  const [fee, feeTone] = pick(effectiveChoice('internet_fee', place.internet_fee, facts), {
     no: [s.internetFee_no, 'good'],
     customers: [s.internetFee_customers, 'good'],
     yes: [s.internetFee_yes, 'okay'],
