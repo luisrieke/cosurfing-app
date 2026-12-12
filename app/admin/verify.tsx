@@ -8,7 +8,8 @@ import { Badge, Button, Card, Input, Notice, Skeleton, Text } from '@/components
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDate, normalizeWebsite } from '@/lib/format';
-import { adminGetPlacesToVerify, adminReviewPlace, type PlaceToVerify } from '@/lib/queries';
+import { NO_WORK_REASONS } from '@/lib/placeReports';
+import { adminGetPlacesToVerify, adminReviewPlace, type PlaceReviewDecision, type PlaceToVerify } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
 
@@ -38,12 +39,14 @@ export default function AdminVerify() {
 function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Promise<unknown> | void }) {
   const router = useRouter();
   const [website, setWebsite] = useState('');
-  const [busy, setBusy] = useState<'exists' | 'closed' | null>(null);
+  const [busy, setBusy] = useState<PlaceReviewDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const reports = place.closed_reports?.[0]?.count ?? 0;
+  const closedReports = place.reports.filter((r) => r.kind === 'closed');
+  const noWorkReports = place.reports.filter((r) => r.kind === 'no_work');
+  const askExists = place.status === 'needs_review' || closedReports.length > 0;
   const mapsQuery = encodeURIComponent([place.name, place.address, place.city?.name].filter(Boolean).join(', '));
 
-  const decide = async (decision: 'exists' | 'closed') => {
+  const decide = async (decision: PlaceReviewDecision) => {
     const url = decision === 'exists' && website.trim() ? normalizeWebsite(website) : undefined;
     setBusy(decision);
     setError(null);
@@ -66,9 +69,18 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
         </Text>
       </View>
       <View style={styles.meta}>
+        {place.status === 'needs_review' ? <Badge label={strings.admin.verifyHidden} tone="danger" /> : null}
         {place.review_reason ? <Badge label={strings.admin.reviewReasons[place.review_reason] ?? place.review_reason} tone="danger" /> : null}
-        {reports > 0 ? <Badge label={strings.admin.closedReports(reports)} tone="warning" /> : null}
+        {closedReports.length > 0 ? <Badge label={strings.admin.closedReports(closedReports.length)} tone="warning" /> : null}
+        {noWorkReports.length > 0 ? <Badge label={strings.admin.noWorkReports(noWorkReports.length)} tone="warning" /> : null}
+        {place.no_work_flag ? <Badge label={strings.place.noWorkFlagTitle[place.no_work_flag]} tone="danger" /> : null}
       </View>
+      {place.reports.map((r) => (
+        <Text key={r.id} variant="small">
+          {r.kind === 'no_work' && r.reason ? `${NO_WORK_REASONS[r.reason].label}: ` : ''}
+          {strings.admin.reportLine(r.body, formatDate(r.created_at))}
+        </Text>
+      ))}
       {place.flagged_website ? (
         <Text variant="small" tone="muted">
           {strings.admin.oldWebsite(place.flagged_website)}
@@ -89,20 +101,33 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
         {place.flagged_website ? (
           <Button title="Open old website" size="sm" variant="ghost" onPress={() => Linking.openURL(place.flagged_website!)} />
         ) : null}
+        <Button title="Open place" size="sm" variant="ghost" onPress={() => router.push(`/place/${place.slug}`)} />
         <Button title="Edit place" size="sm" variant="ghost" onPress={() => router.push(`/admin/places/${place.id}`)} />
       </View>
-      <Input
-        label={strings.admin.newWebsite}
-        value={website}
-        onChangeText={setWebsite}
-        placeholder="https://"
-        autoCapitalize="none"
-        keyboardType="url"
-        error={error}
-      />
+      {askExists ? (
+        <Input
+          label={strings.admin.newWebsite}
+          value={website}
+          onChangeText={setWebsite}
+          placeholder="https://"
+          autoCapitalize="none"
+          keyboardType="url"
+        />
+      ) : null}
+      {error ? <Notice tone="danger" body={error} /> : null}
       <View style={styles.actions}>
-        <Button title={strings.admin.placeExists} size="sm" loading={busy === 'exists'} onPress={() => decide('exists')} />
-        <Button title={strings.admin.placeClosed} size="sm" variant="secondary" loading={busy === 'closed'} onPress={() => decide('closed')} />
+        {askExists ? (
+          <>
+            <Button title={strings.admin.placeExists} size="sm" loading={busy === 'exists'} onPress={() => decide('exists')} />
+            <Button title={strings.admin.placeClosed} size="sm" variant="secondary" loading={busy === 'closed'} onPress={() => decide('closed')} />
+          </>
+        ) : null}
+        {noWorkReports.length > 0 ? (
+          <>
+            <Button title={strings.admin.workOk} size="sm" loading={busy === 'work_ok'} onPress={() => decide('work_ok')} />
+            <Button title={strings.admin.noWorkConfirm} size="sm" variant="secondary" loading={busy === 'no_work'} onPress={() => decide('no_work')} />
+          </>
+        ) : null}
       </View>
     </Card>
   );

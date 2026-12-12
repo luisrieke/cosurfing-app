@@ -83,7 +83,9 @@ export default function AdminReports() {
               right={
                 <View style={styles.rowActions}>
                   {r.place ? <Button title="Edit place" size="sm" variant="ghost" onPress={() => router.push(`/admin/places/${r.place!.id}`)} /> : null}
-                  {r.status === 'open' ? (
+                  {r.status === 'open' && (r.kind === 'closed' || r.kind === 'no_work') ? (
+                    <Button title={strings.admin.decideOnVerify} size="sm" variant="secondary" onPress={() => router.push('/admin/verify')} />
+                  ) : r.status === 'open' ? (
                     <Button title={strings.admin.resolve} size="sm" variant="secondary" loading={busy === r.id} onPress={() => setStatus(r.id, 'resolved')} />
                   ) : (
                     <Button title={strings.admin.reopen} size="sm" variant="ghost" loading={busy === r.id} onPress={() => setStatus(r.id, 'open')} />

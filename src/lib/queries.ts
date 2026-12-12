@@ -36,6 +36,7 @@ import type {
   PlacePhoto,
   PlaceRatingStats,
   PlaceReport,
+  PlaceReportKind,
   PlaceReview,
   PlaceSearchResult,
   PlaceSuggestion,
@@ -1226,22 +1227,45 @@ export async function rejectCityCover(submission: { id: string; full_path: strin
   await sb.storage.from(CITY_COVER_BUCKET).remove([submission.full_path, submission.thumb_path]);
 }
 
+export type PlaceFlagReport = Pick<PlaceReport, 'id' | 'kind' | 'reason' | 'body' | 'created_at'>;
+
 export type PlaceToVerify = Place & {
   city: Pick<City, 'id' | 'name' | 'slug'> | null;
-  closed_reports: { count: number }[];
+  reports: PlaceFlagReport[];
 };
 
+const FLAG_KINDS: PlaceReportKind[] = ['closed', 'no_work'];
+
+/** Places with open closed / can't-work reports, plus places hidden for review. Oldest report first. */
 export async function adminGetPlacesToVerify(): Promise<PlaceToVerify[]> {
-  const { data, error } = await requireSupabase()
-    .from('places')
-    .select('*, city:cities(id, name, slug), closed_reports:place_reports(count)')
-    .eq('status', 'needs_review')
-    .eq('closed_reports.kind', 'closed')
-    .eq('closed_reports.status', 'open')
-    .order('updated_at', { ascending: false })
-    .limit(200);
-  throwIf(error);
-  return (data ?? []) as PlaceToVerify[];
+  const sb = requireSupabase();
+  const [flags, hidden] = await Promise.all([
+    sb
+      .from('place_reports')
+      .select('id, kind, reason, body, created_at, place:places!inner(*, city:cities(id, name, slug))')
+      .in('kind', FLAG_KINDS)
+      .eq('status', 'open')
+      .order('created_at')
+      .limit(500),
+    sb
+      .from('places')
+      .select('*, city:cities(id, name, slug), reports:place_reports(id, kind, reason, body, created_at)')
+      .eq('status', 'needs_review')
+      .in('reports.kind', FLAG_KINDS)
+      .eq('reports.status', 'open')
+      .limit(200),
+  ]);
+  throwIf(flags.error);
+  throwIf(hidden.error);
+  const byId = new Map<string, PlaceToVerify>();
+  for (const { place, ...report } of (flags.data ?? []) as unknown as (PlaceFlagReport & { place: Omit<PlaceToVerify, 'reports'> })[]) {
+    const entry = byId.get(place.id) ?? { ...place, reports: [] };
+    entry.reports.push(report);
+    byId.set(place.id, entry);
+  }
+  for (const p of (hidden.data ?? []) as PlaceToVerify[]) if (!byId.has(p.id)) byId.set(p.id, p);
+  const firstReport = (p: PlaceToVerify) => p.reports.reduce((min, r) => (r.created_at < min ? r.created_at : min), p.updated_at);
+  return [...byId.values()].sort((a, b) => firstReport(a).localeCompare(firstReport(b)));
 }
 
 export type OutreachStage = 'to_contact' | 'emailed' | 'replied' | 'confirmed' | 'no_response';
@@ -1362,7 +1386,9 @@ export async function adminMarkTaskCopied(id: string, copiedAt: string): Promise
   throwIf(error);
 }
 
-export async function adminReviewPlace(placeId: string, decision: 'exists' | 'closed', website?: string): Promise<void> {
+export type PlaceReviewDecision = 'exists' | 'closed' | 'work_ok' | 'no_work';
+
+export async function adminReviewPlace(placeId: string, decision: PlaceReviewDecision, website?: string): Promise<void> {
   const { error } = await requireSupabase().rpc('review_place', {
     p_place_id: placeId,
     p_decision: decision,
@@ -1859,12 +1885,19 @@ export async function adminGetCounts(): Promise<{
   openChanges: number;
 }> {
   const sb = requireSupabase();
-  const [s, r, cr, d, v, p, cc, c, pub, done, t, ch] = await Promise.all([
+  const [s, r, cr, d, v, f, p, cc, c, pub, done, t, ch] = await Promise.all([
     sb.from('place_suggestions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    sb.from('place_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    sb.from('place_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').not('kind', 'in', `(${FLAG_KINDS.join(',')})`),
     sb.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     sb.from('places').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
     sb.from('places').select('id', { count: 'exact', head: true }).eq('status', 'needs_review'),
+    sb
+      .from('place_reports')
+      .select('place_id, place:places!inner(status)')
+      .in('kind', FLAG_KINDS)
+      .eq('status', 'open')
+      .neq('place.status', 'needs_review')
+      .limit(1000),
     sb.from('place_photos').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('city_cover_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.rpc('pending_contribution_count'),
@@ -1873,13 +1906,13 @@ export async function adminGetCounts(): Promise<{
     sb.from('admin_tasks').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     sb.from('place_change_tasks').select('id', { count: 'exact', head: true }).eq('status', 'open'),
   ]);
-  for (const res of [s, r, cr, d, v, p, cc, pub, done, t, ch]) throwIf(res.error);
+  for (const res of [s, r, cr, d, v, f, p, cc, pub, done, t, ch]) throwIf(res.error);
   throwIf(c.error);
   return {
     suggestions: s.count ?? 0,
     reports: (r.count ?? 0) + (cr.count ?? 0),
     drafts: d.count ?? 0,
-    toVerify: v.count ?? 0,
+    toVerify: (v.count ?? 0) + new Set((f.data ?? []).map((x) => x.place_id)).size,
     pendingPhotos: p.count ?? 0,
     pendingCityCovers: cc.count ?? 0,
     contributions: Number(c.data ?? 0),

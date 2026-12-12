@@ -18,8 +18,14 @@ export default function ReportRoute() {
   const redirect = isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`;
   return (
     <RequireAuth
-      title={kind === 'no_work' ? strings.report.noWorkTitle : strings.report.title}
-      message={kind === 'no_work' ? strings.place.signInToReportNoWork : strings.place.signInToReport}
+      title={kind === 'no_work' ? strings.report.noWorkTitle : kind === 'closed' ? strings.report.closedTitle : strings.report.title}
+      message={
+        kind === 'no_work'
+          ? strings.place.signInToReportNoWork
+          : kind === 'closed'
+            ? strings.place.signInToReportClosed
+            : strings.place.signInToReport
+      }
       redirect={redirect}
     >
       <ReportScreen slug={slug!} initialKind={isReportKind(kind) ? kind : 'other'} />
@@ -41,7 +47,9 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const [sent, setSent] = useState(false);
 
   const noWork = kind === 'no_work';
-  const title = noWork ? strings.report.noWorkTitle : strings.report.title;
+  const closed = kind === 'closed';
+  const quick = noWork || closed;
+  const title = noWork ? strings.report.noWorkTitle : closed ? strings.report.closedTitle : strings.report.title;
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
 
   const submit = async () => {
@@ -97,12 +105,12 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
       <TopBar title={title} onBack={back} />
       <View style={styles.intro}>
         <Text variant="title">{place.name}</Text>
-        <Text tone="muted">{noWork ? strings.report.noWorkIntro : strings.report.intro}</Text>
+        <Text tone="muted">{noWork ? strings.report.noWorkIntro : closed ? strings.report.closedIntro : strings.report.intro}</Text>
       </View>
 
       {sent ? (
         <>
-          <Notice tone="success" body={noWork ? strings.report.noWorkSent : strings.report.sent} />
+          <Notice tone="success" body={noWork ? strings.report.noWorkSent : closed ? strings.report.closedSent : strings.report.sent} />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
         </>
       ) : (
@@ -165,10 +173,10 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
             multiline
             maxLength={1000}
             error={error}
-            autoFocus={!noWork}
+            autoFocus={!quick}
           />
           <Button
-            title={noWork ? strings.report.noWorkSubmit : strings.report.submit}
+            title={noWork ? strings.report.noWorkSubmit : closed ? strings.report.closedSubmit : strings.report.submit}
             size="lg"
             fullWidth
             loading={busy}

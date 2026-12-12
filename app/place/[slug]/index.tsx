@@ -494,15 +494,13 @@ export default function PlaceScreen() {
           />
         ) : null}
       </View>
-      {canReview && !forbidden ? (
-        <Button
-          title={strings.report.noWorkCta}
-          icon="slash"
-          variant="ghost"
-          size="sm"
-          onPress={() => goReport('no_work')}
-          style={styles.selfStart}
-        />
+      {canReview ? (
+        <View style={styles.flagActions}>
+          {!forbidden ? (
+            <Button title={strings.report.noWorkCta} icon="slash" variant="ghost" size="sm" onPress={() => goReport('no_work')} />
+          ) : null}
+          <Button title={strings.report.closedCta} icon="x-circle" variant="ghost" size="sm" onPress={() => goReport('closed')} />
+        </View>
       ) : null}
     </View>
   );
@@ -617,9 +615,27 @@ export default function PlaceScreen() {
             </View>
           </View>
 
+          {canReview && (place.closed_report_count ?? 0) > 0 ? (
+            <View style={styles.notices}>
+              <Notice tone="warning" title={strings.place.closedFlagTitle(place.closed_report_count!)} body={strings.place.closedFlagBody}>
+                <Button
+                  title={strings.place.closedFlagCta}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => goReport('other')}
+                  style={styles.selfStart}
+                />
+              </Notice>
+            </View>
+          ) : null}
+
           {forbidden ? (
             <View style={styles.notices}>
-              <Notice tone="danger" title={strings.map.workForbiddenTitle} body={strings.map.workForbiddenBody} />
+              <Notice
+                tone="danger"
+                title={strings.map.workForbiddenTitle}
+                body={place.laptop_source === 'team' ? strings.map.workForbiddenBodyTeam : strings.map.workForbiddenBody}
+              />
             </View>
           ) : place.no_work_flag ? (
             <View style={styles.notices}>
@@ -1190,6 +1206,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  flagActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   reviews: {
     gap: spacing.lg,
