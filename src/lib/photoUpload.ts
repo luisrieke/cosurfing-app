@@ -216,6 +216,23 @@ export async function uploadSuggestionPhoto(suggestionId: string, userId: string
   }
 }
 
+/**
+ * Menu / price-list photo for a suggestion that is still pending: place-menus under
+ * suggestions/{user}/{suggestion}/…, attached as a place_menus row when the place is published.
+ */
+export async function uploadSuggestionMenu(suggestionId: string, userId: string, sourceUri: string): Promise<void> {
+  const sb = requireSupabase();
+  const bytes = await readBytes(await resizeToJpeg(sourceUri, MENU_WIDTH, 0.85));
+  const path = `suggestions/${userId}/${suggestionId}/${randomId()}.jpg`;
+  const upload = await sb.storage.from(MENU_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (upload.error) throw new Error(upload.error.message);
+  const { error } = await sb.rpc('add_suggestion_menu', { p_suggestion: suggestionId, p_path: path, p_terms_version: TERMS_VERSION });
+  if (error) {
+    await sb.storage.from(MENU_BUCKET).remove([path]);
+    throw new Error(error.message);
+  }
+}
+
 /** Center-crops to a square, uploads to avatars/{user}/… and returns the storage path. */
 export async function uploadAvatar(userId: string, sourceUri: string): Promise<string> {
   const sb = requireSupabase();
