@@ -1738,6 +1738,7 @@ export const strings = {
     photos: 'Photos',
     contributions: 'Contributions',
     contributionsHint: 'Reviews, photos, facts, menus, offers and new places waiting for a decision.',
+    viewFullscreen: 'View full size',
     approveChange: 'Approve',
     rejectChange: 'Reject',
     uploadPhoto: 'Upload photo',
