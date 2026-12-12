@@ -120,6 +120,9 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
   const [menus, setMenus] = useState<string[]>([]);
   const [menuBusy, setMenuBusy] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
+  const [hoursPhotos, setHoursPhotos] = useState<string[]>([]);
+  const [hoursPhotoBusy, setHoursPhotoBusy] = useState(false);
+  const [hoursPhotoError, setHoursPhotoError] = useState<string | null>(null);
   const [details, setDetails] = useState<SuggestionDetails>({});
   const [dayPass, setDayPass] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +131,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
   const [sent, setSent] = useState(false);
   const [failedPhotos, setFailedPhotos] = useState(0);
   const [failedMenus, setFailedMenus] = useState(0);
+  const [failedHoursPhotos, setFailedHoursPhotos] = useState(0);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const autoSending = useRef(false);
   const autoLocated = useRef(false);
@@ -149,6 +153,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         setPosition(draft.position ?? null);
         setPhotos(draft.photos ?? []);
         setMenus(draft.menus ?? []);
+        setHoursPhotos(draft.hoursPhotos ?? []);
         setDetails(draft.details ?? {});
         setDayPass(draft.dayPass ?? '');
         setAwaitingAccount(draft.awaitingAccount);
@@ -179,8 +184,8 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
 
   useEffect(() => {
     if (!hydrated || sent) return;
-    saveSuggestionDraft({ city, name, category, address, website, notes, locationMode: mode, position, photos, menus, details, dayPass, awaitingAccount });
-  }, [hydrated, sent, city, name, category, address, website, notes, mode, position, photos, menus, details, dayPass, awaitingAccount]);
+    saveSuggestionDraft({ city, name, category, address, website, notes, locationMode: mode, position, photos, menus, hoursPhotos, details, dayPass, awaitingAccount });
+  }, [hydrated, sent, city, name, category, address, website, notes, mode, position, photos, menus, hoursPhotos, details, dayPass, awaitingAccount]);
 
   const setDetail = <K extends keyof SuggestionDetails>(key: K, value: SuggestionDetails[K] | undefined) =>
     setDetails((d) => {
@@ -263,6 +268,18 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
     }
   };
 
+  const addHoursPhotos = async () => {
+    setHoursPhotoError(null);
+    try {
+      const { uris } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD - hoursPhotos.length, () => setHoursPhotoBusy(true));
+      setHoursPhotos((h) => [...h, ...uris].slice(0, MAX_MENU_PHOTOS_PER_UPLOAD));
+    } catch (e) {
+      setHoursPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setHoursPhotoBusy(false);
+    }
+  };
+
   const validate = (): boolean => {
     if (name.trim().length < 2) {
       setError(`${strings.suggest.name}: ${strings.common.notProvided}`);
@@ -325,9 +342,20 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
           menusFailed += 1;
         }
       }
+      let hoursFailed = 0;
+      for (const [i, uri] of hoursPhotos.entries()) {
+        setProgress(strings.suggest.uploadingHoursPhotos(i + 1, hoursPhotos.length));
+        try {
+          if (result.placeId) await uploadPlaceMenu(result.placeId, user.id, uri, 'hours');
+          else await uploadSuggestionMenu(result.suggestionId, user.id, uri, 'hours');
+        } catch {
+          hoursFailed += 1;
+        }
+      }
       await clearSuggestionDraft();
       setFailedPhotos(failed);
       setFailedMenus(menusFailed);
+      setFailedHoursPhotos(hoursFailed);
       setPublishedSlug(result.placeSlug);
       setSent(true);
     } catch (e) {
@@ -338,7 +366,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
       setBusy(false);
       setProgress(null);
     }
-  }, [user, city, name, category, address, website, notes, mode, position, photos, menus, details, dayPass]);
+  }, [user, city, name, category, address, website, notes, mode, position, photos, menus, hoursPhotos, details, dayPass]);
 
   // A visitor who finished the form and just signed up gets their suggestion sent right away.
   useEffect(() => {
@@ -433,6 +461,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
           )}
           {failedPhotos > 0 ? <Notice tone="warning" body={strings.suggest.photosFailed(failedPhotos)} /> : null}
           {failedMenus > 0 ? <Notice tone="warning" body={strings.suggest.menusFailed(failedMenus)} /> : null}
+          {failedHoursPhotos > 0 ? <Notice tone="warning" body={strings.suggest.hoursPhotosFailed(failedHoursPhotos)} /> : null}
         </>
       ) : !hydrated || autoSendPending ? (
         <View style={styles.center}>
@@ -646,6 +675,18 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                         style={styles.selfStart}
                       />
                     )}
+                    <SheetPhotos
+                      label={strings.suggest.hoursPhotos}
+                      hint={strings.suggest.hoursPhotosHint}
+                      addLabel={strings.suggest.addHoursPhotos}
+                      removeLabel={strings.suggest.removeHoursPhoto}
+                      uris={hoursPhotos}
+                      error={hoursPhotoError}
+                      loading={hoursPhotoBusy}
+                      disabled={busy}
+                      onAdd={addHoursPhotos}
+                      onRemove={(uri) => setHoursPhotos((h) => h.filter((u) => u !== uri))}
+                    />
                   </DetailsGroup>
 
                   <DetailsGroup title={strings.suggest.sectionWork} hint={strings.suggest.choiceHint}>
@@ -688,49 +729,18 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                       hint={strings.suggest.dayPassHint}
                       maxLength={10}
                     />
-                    <View style={styles.field}>
-                      <Text variant="smallStrong">
-                        {strings.suggest.menuPhotos}
-                        <Text variant="small" tone="muted">
-                          {'  '}optional
-                        </Text>
-                      </Text>
-                      {menus.length > 0 ? (
-                        <View style={styles.thumbs}>
-                          {menus.map((uri) => (
-                            <View key={uri} style={styles.thumb}>
-                              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
-                              <Pressable
-                                onPress={() => setMenus((m) => m.filter((u) => u !== uri))}
-                                disabled={busy}
-                                hitSlop={6}
-                                accessibilityRole="button"
-                                accessibilityLabel={strings.suggest.removeMenuPhoto}
-                                style={styles.thumbRemove}
-                              >
-                                <Icon name="x" size={14} color={colors.surface} />
-                              </Pressable>
-                            </View>
-                          ))}
-                        </View>
-                      ) : (
-                        <Text variant="small" tone="muted">
-                          {strings.suggest.menuPhotosHint}
-                        </Text>
-                      )}
-                      {menuError ? <Notice tone="danger" body={menuError} /> : null}
-                      {menus.length < MAX_MENU_PHOTOS_PER_UPLOAD ? (
-                        <Button
-                          title={strings.suggest.addMenuPhotos}
-                          icon="camera"
-                          variant="secondary"
-                          size="sm"
-                          loading={menuBusy}
-                          onPress={addMenus}
-                          style={styles.selfStart}
-                        />
-                      ) : null}
-                    </View>
+                    <SheetPhotos
+                      label={strings.suggest.menuPhotos}
+                      hint={strings.suggest.menuPhotosHint}
+                      addLabel={strings.suggest.addMenuPhotos}
+                      removeLabel={strings.suggest.removeMenuPhoto}
+                      uris={menus}
+                      error={menuError}
+                      loading={menuBusy}
+                      disabled={busy}
+                      onAdd={addMenus}
+                      onRemove={(uri) => setMenus((m) => m.filter((u) => u !== uri))}
+                    />
                   </DetailsGroup>
 
                   {hasNonGuestAccess(category) ? (
@@ -787,6 +797,69 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         </>
       )}
     </Screen>
+  );
+}
+
+/** Photos of a menu or opening hours sign, kept locally until the suggestion is sent. */
+function SheetPhotos({
+  label,
+  hint,
+  addLabel,
+  removeLabel,
+  uris,
+  error,
+  loading,
+  disabled,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  hint: string;
+  addLabel: string;
+  removeLabel: string;
+  uris: string[];
+  error: string | null;
+  loading: boolean;
+  disabled: boolean;
+  onAdd: () => void;
+  onRemove: (uri: string) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text variant="smallStrong">
+        {label}
+        <Text variant="small" tone="muted">
+          {'  '}optional
+        </Text>
+      </Text>
+      {uris.length > 0 ? (
+        <View style={styles.thumbs}>
+          {uris.map((uri) => (
+            <View key={uri} style={styles.thumb}>
+              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+              <Pressable
+                onPress={() => onRemove(uri)}
+                disabled={disabled}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={removeLabel}
+                style={styles.thumbRemove}
+              >
+                <Icon name="x" size={14} color={colors.surface} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text variant="small" tone="muted">
+          {hint}
+        </Text>
+      )}
+      {error ? <Notice tone="danger" body={error} /> : null}
+      {uris.length < MAX_MENU_PHOTOS_PER_UPLOAD ? (
+        <Button title={addLabel} icon="camera" variant="secondary" size="sm" loading={loading} onPress={onAdd} style={styles.selfStart} />
+      ) : null}
+    </View>
   );
 }
 

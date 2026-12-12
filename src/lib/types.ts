@@ -668,8 +668,8 @@ export interface PlaceSuggestion {
   lng: number | null;
   location_accuracy_m: number | null;
   photos: { path: string }[];
-  /** Menu / price-list photos; attached as place_menus when the suggestion is published. */
-  menus: { path: string }[];
+  /** Menu / price-list and opening hours photos; attached as place_menus when the suggestion is published. */
+  menus: { path: string; kind?: MenuKind }[];
   research_status: 'pending' | 'running' | 'done' | 'no_match' | 'failed' | null;
   research: SuggestionResearch | null;
   details: SuggestionDetails;

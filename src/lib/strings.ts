@@ -1401,6 +1401,13 @@ export const strings = {
     phone: 'Phone',
     hoursAdd: 'Add opening hours',
     hoursRemove: 'Remove opening hours',
+    hoursPhotos: 'Photo of the opening hours',
+    hoursPhotosHint: 'A photo of the opening hours sign at the door. Handy if you do not want to type them in.',
+    addHoursPhotos: 'Add opening hours photo',
+    removeHoursPhoto: 'Remove opening hours photo',
+    uploadingHoursPhotos: (n: number, total: number) => `Uploading opening hours photo ${n} of ${total}…`,
+    hoursPhotosFailed: (n: number) =>
+      n === 1 ? '1 opening hours photo could not be uploaded.' : `${n} opening hours photos could not be uploaded.`,
     access: 'Who can work here?',
     accessNote: 'Access details',
     accessNotePlaceholder: 'e.g. “Book a desk online first”',
