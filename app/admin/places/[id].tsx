@@ -25,6 +25,7 @@ import {
   sortIntervals,
   weekError,
 } from '@/lib/hours';
+import { NO_WORK_REASON_ORDER, NO_WORK_REASONS } from '@/lib/placeReports';
 import { deletePlacePhoto, pickImage, uploadPlacePhoto } from '@/lib/photoUpload';
 import {
   adminDeletePlace,
@@ -89,6 +90,7 @@ const emptyInput = (cityId: string): PlaceInput => ({
   hours_status: null,
   laptop_hours: null,
   laptop_source: null,
+  no_work_reason: null,
   price_level: null,
   day_pass_price_cents: null,
   wifi: 'unknown',
@@ -442,6 +444,20 @@ function Editor({ placeId }: { placeId: string | null }) {
           </View>
         </View>
         <Input label={f.laptopRules} optional value={form.laptop_rules ?? ''} onChangeText={(v) => update('laptop_rules', v)} multiline />
+        <View style={styles.field}>
+          <Text variant="smallStrong">{f.noWorkReason}</Text>
+          <View style={styles.chips}>
+            {NO_WORK_REASON_ORDER.map((r) => (
+              <Chip
+                key={r}
+                label={NO_WORK_REASONS[r].label}
+                icon={NO_WORK_REASONS[r].icon}
+                selected={form.no_work_reason === r}
+                onPress={() => update('no_work_reason', form.no_work_reason === r ? null : r)}
+              />
+            ))}
+          </View>
+        </View>
         <Input
           label={f.lastVerified}
           optional
