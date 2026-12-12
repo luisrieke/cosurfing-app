@@ -9,7 +9,7 @@ import { Badge, Button, Chip, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { REPORT_KINDS } from '@/lib/placeReports';
+import { NO_WORK_REASONS, REPORT_KINDS } from '@/lib/placeReports';
 import { adminGetReports, adminSetReportStatus } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
@@ -68,8 +68,13 @@ export default function AdminReports() {
                 <>
                   <Badge label={r.status} tone={r.status === 'open' ? 'danger' : 'success'} />
                   {r.kind !== 'other' ? (
-                    <Badge label={REPORT_KINDS[r.kind]?.label ?? r.kind} tone={r.kind === 'closed' ? 'warning' : 'accent'} />
+                    <Badge
+                      label={REPORT_KINDS[r.kind]?.label ?? r.kind}
+                      tone={r.kind === 'no_work' ? 'danger' : r.kind === 'closed' ? 'warning' : 'accent'}
+                    />
                   ) : null}
+                  {r.kind === 'no_work' && r.reason ? <Badge label={NO_WORK_REASONS[r.reason].label} tone="danger" /> : null}
+                  {r.kind === 'no_work' && r.place?.no_work_flag ? <Badge label={strings.admin.noWorkFlagShown} tone="warning" /> : null}
                   <Text variant="caption" tone="faint">
                     {formatDateTime(r.created_at)}
                   </Text>
