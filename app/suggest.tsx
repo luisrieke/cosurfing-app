@@ -22,6 +22,7 @@ import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
   MAX_USER_PHOTOS_PER_UPLOAD,
   pickImages,
+  releasePickedImage,
   takePhoto,
   uploadPlaceMenu,
   uploadPlacePhoto,
@@ -354,6 +355,10 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
         }
       }
       await clearSuggestionDraft();
+      for (const uri of [...photos, ...menus, ...hoursPhotos]) releasePickedImage(uri);
+      setPhotos([]);
+      setMenus([]);
+      setHoursPhotos([]);
       setFailedPhotos(failed);
       setFailedMenus(menusFailed);
       setFailedHoursPhotos(hoursFailed);
@@ -583,7 +588,10 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                       <View key={uri} style={styles.thumb}>
                         <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
                         <Pressable
-                          onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                          onPress={() => {
+                            releasePickedImage(uri);
+                            setPhotos((p) => p.filter((u) => u !== uri));
+                          }}
                           disabled={busy}
                           hitSlop={6}
                           accessibilityRole="button"
@@ -686,7 +694,10 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                       loading={hoursPhotoBusy}
                       disabled={busy}
                       onAdd={addHoursPhotos}
-                      onRemove={(uri) => setHoursPhotos((h) => h.filter((u) => u !== uri))}
+                      onRemove={(uri) => {
+                        releasePickedImage(uri);
+                        setHoursPhotos((h) => h.filter((u) => u !== uri));
+                      }}
                     />
                   </DetailsGroup>
 
@@ -740,7 +751,10 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                       loading={menuBusy}
                       disabled={busy}
                       onAdd={addMenus}
-                      onRemove={(uri) => setMenus((m) => m.filter((u) => u !== uri))}
+                      onRemove={(uri) => {
+                        releasePickedImage(uri);
+                        setMenus((m) => m.filter((u) => u !== uri));
+                      }}
                     />
                   </DetailsGroup>
 
