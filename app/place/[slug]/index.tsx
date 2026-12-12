@@ -527,7 +527,7 @@ export default function PlaceScreen() {
     });
   };
   const speedTest = <SpeedTestPanel placeId={place.id} onSaved={onTestSaved} />;
-  const mobileSpeedTest = <SpeedTestPanel placeId={place.id} kind="mobile" onSaved={onTestSaved} />;
+  const mobileSpeedTest = <SpeedTestPanel placeId={place.id} kind="mobile" countryCode={place.city.country_code} onSaved={onTestSaved} />;
 
   const testHistory = (kind: SpeedTestKind, count: number, empty: string) => {
     if (!user) {
