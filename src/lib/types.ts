@@ -251,6 +251,8 @@ export interface Place {
   hours_flags: HoursFlag[];
   laptop_hours: LaptopHours | null;
   laptop_source: LaptopSource | null;
+  /** At least two members reported that you cannot work here (see place_reports kind 'no_work'). */
+  no_work_flag?: NoWorkReason | null;
   last_verified_at: string | null;
   is_example: boolean;
   review_count: number;
@@ -710,7 +712,10 @@ export interface SuggestionResearch {
   error?: string;
 }
 
-export type PlaceReportKind = 'other' | 'closed' | 'name' | 'address' | 'location' | 'hours' | 'contact';
+export type PlaceReportKind = 'other' | 'closed' | 'no_work' | 'name' | 'address' | 'location' | 'hours' | 'contact';
+
+/** Why you cannot work at a place: staff or a sign forbids laptops, or there is simply nowhere to work. */
+export type NoWorkReason = 'not_allowed' | 'unsuitable';
 
 export interface PlaceReport {
   id: string;
@@ -718,6 +723,8 @@ export interface PlaceReport {
   user_id: string;
   body: string;
   kind: PlaceReportKind;
+  /** Set for kind 'no_work' only. */
+  reason?: NoWorkReason | null;
   status: 'open' | 'resolved';
   created_at: string;
 }

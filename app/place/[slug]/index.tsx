@@ -494,6 +494,16 @@ export default function PlaceScreen() {
           />
         ) : null}
       </View>
+      {canReview && !forbidden ? (
+        <Button
+          title={strings.report.noWorkCta}
+          icon="slash"
+          variant="ghost"
+          size="sm"
+          onPress={() => goReport('no_work')}
+          style={styles.selfStart}
+        />
+      ) : null}
     </View>
   );
 
@@ -610,6 +620,24 @@ export default function PlaceScreen() {
           {forbidden ? (
             <View style={styles.notices}>
               <Notice tone="danger" title={strings.map.workForbiddenTitle} body={strings.map.workForbiddenBody} />
+            </View>
+          ) : place.no_work_flag ? (
+            <View style={styles.notices}>
+              <Notice
+                tone={place.no_work_flag === 'not_allowed' ? 'danger' : 'warning'}
+                title={strings.place.noWorkFlagTitle[place.no_work_flag]}
+                body={strings.place.noWorkFlagBody[place.no_work_flag]}
+              >
+                {canReview ? (
+                  <Button
+                    title={strings.place.noWorkFlagCta}
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => goReport('other')}
+                    style={styles.selfStart}
+                  />
+                ) : null}
+              </Notice>
             </View>
           ) : null}
 

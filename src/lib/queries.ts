@@ -978,10 +978,11 @@ export async function createReport(
   placeId: string,
   body: string,
   kind: PlaceReport['kind'] = 'other',
+  reason: PlaceReport['reason'] = null,
 ): Promise<void> {
   const { error } = await requireSupabase()
     .from('place_reports')
-    .insert({ user_id: userId, place_id: placeId, body: body.trim(), kind });
+    .insert({ user_id: userId, place_id: placeId, body: body.trim(), kind, ...(kind === 'no_work' ? { reason } : {}) });
   if (error?.code === '23505') return;
   throwIf(error);
 }
