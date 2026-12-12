@@ -4,14 +4,15 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { AdminShell } from '@/components/admin/AdminShell';
-import { Badge, Button, Card, Input, Notice, Skeleton, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDate, normalizeWebsite } from '@/lib/format';
-import { NO_WORK_REASONS } from '@/lib/placeReports';
-import { adminGetPlacesToVerify, adminReviewPlace, type PlaceReviewDecision, type PlaceToVerify } from '@/lib/queries';
+import { NO_WORK_REASON_ORDER, NO_WORK_REASONS } from '@/lib/placeReports';
+import { adminGetPlacesToVerify, adminReviewPlace, type PlaceFlagReport, type PlaceReviewDecision, type PlaceToVerify } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
+import type { NoWorkReason } from '@/lib/types';
 
 export default function AdminVerify() {
   const { isAdmin } = useAuth();
@@ -44,6 +45,7 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
   const closedReports = place.reports.filter((r) => r.kind === 'closed');
   const noWorkReports = place.reports.filter((r) => r.kind === 'no_work');
   const askExists = place.status === 'needs_review' || closedReports.length > 0;
+  const [reason, setReason] = useState<NoWorkReason>(() => place.no_work_flag ?? mostReported(noWorkReports));
   const mapsQuery = encodeURIComponent([place.name, place.address, place.city?.name].filter(Boolean).join(', '));
 
   const decide = async (decision: PlaceReviewDecision) => {
@@ -51,7 +53,7 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
     setBusy(decision);
     setError(null);
     try {
-      await adminReviewPlace(place.id, decision, url ?? undefined);
+      await adminReviewPlace(place.id, decision, url ?? undefined, decision === 'no_work' ? reason : undefined);
       await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
@@ -114,6 +116,16 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
           keyboardType="url"
         />
       ) : null}
+      {noWorkReports.length > 0 ? (
+        <View style={styles.reasons}>
+          <Text variant="smallStrong">{strings.admin.noWorkConfirmReason}</Text>
+          <View style={styles.actions}>
+            {NO_WORK_REASON_ORDER.map((r) => (
+              <Chip key={r} label={NO_WORK_REASONS[r].label} icon={NO_WORK_REASONS[r].icon} selected={reason === r} onPress={() => setReason(r)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
       {error ? <Notice tone="danger" body={error} /> : null}
       <View style={styles.actions}>
         {askExists ? (
@@ -133,6 +145,14 @@ function VerifyItem({ place, onDone }: { place: PlaceToVerify; onDone: () => Pro
   );
 }
 
+function mostReported(reports: PlaceFlagReport[]): NoWorkReason {
+  const counts = new Map<NoWorkReason, number>();
+  for (const r of reports) if (r.reason) counts.set(r.reason, (counts.get(r.reason) ?? 0) + 1);
+  let best: NoWorkReason = 'not_allowed';
+  for (const [r, n] of counts) if (n > (counts.get(best) ?? 0)) best = r;
+  return best;
+}
+
 const styles = StyleSheet.create({
   card: {
     gap: spacing.sm,
@@ -144,6 +164,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  reasons: {
+    gap: spacing.xs,
   },
   links: {
     flexDirection: 'row',

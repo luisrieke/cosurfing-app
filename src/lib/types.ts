@@ -105,7 +105,13 @@ export type FactKey =
   | 'price_range'
   | 'day_pass'
   | 'week_pass'
-  | 'month_pass';
+  | 'month_pass'
+  | 'internet_fee'
+  | 'power_outlets'
+  | 'focus'
+  | 'calls'
+  | 'outdoor_seating'
+  | 'wheelchair';
 
 /** A pass price. For day_pass an amount of 0 means access is free and no day pass is needed. */
 export interface DayPassValue {
@@ -117,8 +123,9 @@ export interface DayPassValue {
 
 /**
  * Booleans for yes/no facts (wifi also 'unreliable'), 1–4 for price_range, 'welcome' | 'not_allowed'
- * for laptops, a weekly schedule for opening_hours (free text from older app versions) and a weekly
- * laptop policy for laptop_hours.
+ * for laptops, a weekly schedule for opening_hours (free text from older app versions), a weekly
+ * laptop policy for laptop_hours, and the place column values for internet_fee, power_outlets, focus,
+ * calls and wheelchair (outdoor_seating is a boolean).
  */
 export type FactValue = boolean | number | string | DayPassValue | WeeklyHours | LaptopHours;
 
@@ -253,6 +260,8 @@ export interface Place {
   laptop_source: LaptopSource | null;
   /** At least two members reported that you cannot work here (see place_reports kind 'no_work'). */
   no_work_flag?: NoWorkReason | null;
+  /** Confirmed reason when work is forbidden (laptop hours "none" every day from the venue or the team). */
+  no_work_reason?: NoWorkReason | null;
   /** Members with an open "permanently closed / does not exist" report; the place page warns from 1. */
   closed_report_count?: number;
   last_verified_at: string | null;
@@ -423,6 +432,8 @@ export interface PlaceRatingStats {
   quiet_avg: number | null;
   comfort_avg: number | null;
   value_avg: number | null;
+  staff_avg: number | null;
+  welcome_avg: number | null;
   calls_ok_count: number;
   calls_answers: number;
 }
@@ -501,6 +512,8 @@ export interface PlaceReview {
   quiet_rating: number | null;
   comfort_rating: number | null;
   value_rating: number | null;
+  staff_rating: number | null;
+  welcome_rating: number | null;
   calls_ok: boolean | null;
   visited_at: string | null;
   /** True when the review has text, also for locked reviews (text itself is then null). */
@@ -535,6 +548,8 @@ export interface ReviewInput {
   quiet_rating: number | null;
   comfort_rating: number | null;
   value_rating: number | null;
+  staff_rating: number | null;
+  welcome_rating: number | null;
   calls_ok: boolean | null;
 }
 
@@ -666,8 +681,8 @@ export interface PlaceSuggestion {
   lng: number | null;
   location_accuracy_m: number | null;
   photos: { path: string }[];
-  /** Menu / price-list photos; attached as place_menus when the suggestion is published. */
-  menus: { path: string }[];
+  /** Menu / price-list and opening hours photos; attached as place_menus when the suggestion is published. */
+  menus: { path: string; kind?: MenuKind }[];
   research_status: 'pending' | 'running' | 'done' | 'no_match' | 'failed' | null;
   research: SuggestionResearch | null;
   details: SuggestionDetails;
@@ -716,8 +731,8 @@ export interface SuggestionResearch {
 
 export type PlaceReportKind = 'other' | 'closed' | 'no_work' | 'name' | 'address' | 'location' | 'hours' | 'contact';
 
-/** Why you cannot work at a place: staff or a sign forbids laptops, or there is simply nowhere to work. */
-export type NoWorkReason = 'not_allowed' | 'unsuitable';
+/** Why you cannot work at a place. 'unsuitable' is any other reason. See NO_WORK_REASONS. */
+export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'unsuitable';
 
 export interface PlaceReport {
   id: string;
@@ -800,6 +815,7 @@ export interface MapPlace {
   hours_status: HoursStatus | null;
   laptop_hours: LaptopHours | null;
   laptop_source: LaptopSource | null;
+  no_work_reason?: NoWorkReason | null;
 }
 
 /** Row of `search_places`. */
@@ -909,7 +925,6 @@ export interface PlaceEvidenceItem {
   kind: 'work' | 'amenity' | 'access' | 'penalty' | 'blocker';
   source_kind: DiscoverySourceKind;
   url: string;
-  snippet: string | null;
 }
 
 export interface PlaceEvidence {

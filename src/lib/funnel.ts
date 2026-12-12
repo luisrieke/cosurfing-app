@@ -132,6 +132,8 @@ export interface SuggestionDraft {
   photos?: string[];
   /** Local menu / price-list photo URIs, uploaded once the suggestion is sent. */
   menus?: string[];
+  /** Local opening hours photo URIs, uploaded once the suggestion is sent. */
+  hoursPhotos?: string[];
   details?: SuggestionDetails;
   /** Day pass price in euros as typed. */
   dayPass?: string;

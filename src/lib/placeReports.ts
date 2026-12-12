@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/ui/Icon';
+import type { LaptopSource } from '@/lib/hours';
 import { strings } from '@/lib/strings';
 import type { NoWorkReason, Place, PlaceContacts, PlaceReportKind } from '@/lib/types';
 
@@ -35,9 +36,33 @@ export function isReportKind(value: unknown): value is PlaceReportKind {
   return typeof value === 'string' && value in REPORT_KINDS;
 }
 
-export const NO_WORK_REASONS: Record<NoWorkReason, { label: string; hint: string; icon: IconName; body: string }> = {
-  not_allowed: { label: s.noWorkNotAllowed, hint: s.noWorkNotAllowedHint, icon: 'slash', body: s.noWorkNotAllowedBody },
-  unsuitable: { label: s.noWorkUnsuitable, hint: s.noWorkUnsuitableHint, icon: 'thumbs-down', body: s.noWorkUnsuitableBody },
+const NO_WORK_ICONS: Record<NoWorkReason, IconName> = {
+  not_allowed: 'slash',
+  no_seating: 'shopping-bag',
+  too_crowded: 'users',
+  too_loud: 'volume-2',
+  no_wifi_power: 'wifi-off',
+  unsuitable: 'thumbs-down',
 };
 
-export const NO_WORK_REASON_ORDER = Object.keys(NO_WORK_REASONS) as NoWorkReason[];
+export const NO_WORK_REASONS: Record<NoWorkReason, { label: string; hint: string; icon: IconName; body: string }> = Object.fromEntries(
+  (Object.keys(NO_WORK_ICONS) as NoWorkReason[]).map((r) => [r, { ...s.noWorkReasons[r], icon: NO_WORK_ICONS[r] }]),
+) as Record<NoWorkReason, { label: string; hint: string; icon: IconName; body: string }>;
+
+export const NO_WORK_REASON_ORDER = Object.keys(NO_WORK_ICONS) as NoWorkReason[];
+
+/**
+ * What to show on a place where you cannot work (see workForbidden in src/lib/hours.ts). Places marked
+ * before reasons existed only ever meant "laptops not allowed".
+ */
+export function noWorkNotice(reason: NoWorkReason | null | undefined, source: LaptopSource | null | undefined) {
+  const r = reason ?? 'not_allowed';
+  const m = strings.map;
+  return {
+    reason: r,
+    title: m.noWorkTitle[r],
+    short: m.noWorkShort[r],
+    body: (source === 'team' ? m.noWorkBodyTeam : m.noWorkBodyVenue)[r],
+    tone: r === 'not_allowed' ? ('danger' as const) : ('warning' as const),
+  };
+}

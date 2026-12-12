@@ -25,6 +25,7 @@ import type {
   MapPlace,
   MyPlaceContribution,
   NetworkType,
+  NoWorkReason,
   Place,
   PlaceContacts,
   PlaceEvidence,
@@ -699,6 +700,21 @@ export async function getPendingContributions(): Promise<PendingContribution[]> 
   return (data ?? []) as PendingContribution[];
 }
 
+/** Signed full-resolution URLs for photos in the moderation queue, keyed by photo id. */
+export async function getPendingPhotoUrls(photoIds: string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  if (photoIds.length === 0) return urls;
+  const { data, error } = await requireSupabase().from('place_photos').select('id, full_path').in('id', photoIds);
+  throwIf(error);
+  const rows = (data ?? []) as { id: string; full_path: string }[];
+  const signed = await signedPhotoUrls(rows.map((r) => r.full_path));
+  for (const row of rows) {
+    const url = signed.get(row.full_path);
+    if (url) urls.set(row.id, url);
+  }
+  return urls;
+}
+
 export async function moderateContribution(input: {
   kind: PendingContribution['kind'];
   decision: 'approve' | 'reject';
@@ -788,6 +804,8 @@ export async function upsertReview(userId: string, placeId: string, input: Revie
         quiet_rating: input.quiet_rating,
         comfort_rating: input.comfort_rating,
         value_rating: input.value_rating,
+        staff_rating: input.staff_rating,
+        welcome_rating: input.welcome_rating,
         calls_ok: input.calls_ok,
         rights_accepted_at: new Date().toISOString(),
         terms_version: TERMS_VERSION,
@@ -802,7 +820,7 @@ export async function getMyReview(userId: string, placeId: string): Promise<(Rev
   const { data, error } = await requireSupabase()
     .from('reviews')
     .select(
-      'id, rating, body, wifi_rating, power_rating, quiet_rating, comfort_rating, value_rating, calls_ok, edit_status, pending_rating, pending_body, pending_wifi_rating, pending_power_rating, pending_quiet_rating, pending_comfort_rating, pending_value_rating, pending_calls_ok',
+      'id, rating, body, wifi_rating, power_rating, quiet_rating, comfort_rating, value_rating, staff_rating, welcome_rating, calls_ok, edit_status, pending_rating, pending_body, pending_wifi_rating, pending_power_rating, pending_quiet_rating, pending_comfort_rating, pending_value_rating, pending_staff_rating, pending_welcome_rating, pending_calls_ok',
     )
     .eq('user_id', userId)
     .eq('place_id', placeId)
@@ -819,6 +837,8 @@ export async function getMyReview(userId: string, placeId: string): Promise<(Rev
     pending_quiet_rating: number | null;
     pending_comfort_rating: number | null;
     pending_value_rating: number | null;
+    pending_staff_rating: number | null;
+    pending_welcome_rating: number | null;
     pending_calls_ok: boolean | null;
   };
   const pending = row.edit_status === 'pending' && row.pending_rating != null;
@@ -831,6 +851,8 @@ export async function getMyReview(userId: string, placeId: string): Promise<(Rev
     quiet_rating: pending ? row.pending_quiet_rating : row.quiet_rating,
     comfort_rating: pending ? row.pending_comfort_rating : row.comfort_rating,
     value_rating: pending ? row.pending_value_rating : row.value_rating,
+    staff_rating: pending ? row.pending_staff_rating : row.staff_rating,
+    welcome_rating: pending ? row.pending_welcome_rating : row.welcome_rating,
     calls_ok: pending ? row.pending_calls_ok : row.calls_ok,
   };
 }
@@ -1047,6 +1069,7 @@ export const PLACE_INPUT_FIELDS = [
   'hours_status',
   'laptop_hours',
   'laptop_source',
+  'no_work_reason',
   'price_level',
   'day_pass_price_cents',
   'wifi',
@@ -1388,11 +1411,17 @@ export async function adminMarkTaskCopied(id: string, copiedAt: string): Promise
 
 export type PlaceReviewDecision = 'exists' | 'closed' | 'work_ok' | 'no_work';
 
-export async function adminReviewPlace(placeId: string, decision: PlaceReviewDecision, website?: string): Promise<void> {
+export async function adminReviewPlace(
+  placeId: string,
+  decision: PlaceReviewDecision,
+  website?: string,
+  reason?: NoWorkReason,
+): Promise<void> {
   const { error } = await requireSupabase().rpc('review_place', {
     p_place_id: placeId,
     p_decision: decision,
     p_website: website?.trim() || null,
+    p_reason: reason ?? null,
   });
   throwIf(error);
 }
