@@ -281,7 +281,7 @@ export default function HomeScreen() {
   const selectedForbidden = selected !== null && workForbidden(selected.laptop_hours, selected.laptop_source);
   const selectedNoWork = selectedForbidden ? noWorkNotice(selected.no_work_reason, selected.laptop_source) : null;
   const areaCity = selected?.city ?? mostCommonCity(visible);
-  const suggestTarget: SuggestTarget = { city: areaCity?.slug };
+  const suggestTarget: SuggestTarget = { city: areaCity?.slug, from: FROM_MAP };
 
   const openCity = async (c: CityListItem) => {
     setSelectedId(null);

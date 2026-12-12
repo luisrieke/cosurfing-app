@@ -16,6 +16,7 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { normalizeWebsite } from '@/lib/format';
 import { clearSuggestionDraft, loadSuggestionDraft, saveSuggestionDraft, signUpHref, type SuggestionDraft } from '@/lib/funnel';
 import { distanceKm } from '@/lib/geo';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { defaultPreset, normalizeWeek, presetHours, weekError } from '@/lib/hours';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
@@ -90,11 +91,11 @@ function parseDayPass(text: string): number | null | 'invalid' {
 }
 
 export default function SuggestRoute() {
-  const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
-  return <SuggestScreen presetCitySlug={city ?? null} presetName={name?.trim().slice(0, 120) || null} />;
+  const { city, name, from } = useLocalSearchParams<{ city?: string; name?: string; from?: string }>();
+  return <SuggestScreen presetCitySlug={city ?? null} presetName={name?.trim().slice(0, 120) || null} from={from ?? null} />;
 }
 
-function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string | null; presetName: string | null }) {
+function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: string | null; presetName: string | null; from: string | null }) {
   const router = useRouter();
   const { user, ready, isAdmin, isLocalGuide } = useAuth();
   const publishesDirectly = isAdmin || isLocalGuide;
@@ -401,7 +402,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
     });
   };
 
-  const redirect = '/suggest';
+  const redirect = withFrom('/suggest', from);
   const autoSendPending = Boolean(user && awaitingAccount && !sent);
   const showCityPicker = mode === 'address' || noCityNearby || (!position && !locating && Boolean(locationError));
 
@@ -445,7 +446,7 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                 tone="success"
                 body={position && mode === 'gps' ? strings.suggest.publishedHere : isAdmin ? strings.suggest.published : strings.suggest.guidePublished}
               />
-              <Button title={strings.suggest.viewPlace} onPress={() => router.replace(`/place/${publishedSlug}`)} />
+              <Button title={strings.suggest.viewPlace} onPress={() => router.replace(placeHref(publishedSlug, from))} />
               {isAdmin ? <Button title={strings.suggest.reviewQueue} variant="secondary" onPress={() => router.push('/admin')} /> : null}
             </>
           ) : isAdmin ? (
