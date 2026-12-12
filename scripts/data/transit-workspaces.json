@@ -1837,40 +1837,6 @@
   ]
  },
  {
-  "name": "Regus Paris Gare du Nord",
-  "slug": "regus-paris-gare-du-nord",
-  "operator": "Regus (IWG)",
-  "kind": "rail",
-  "city_slug": "paris",
-  "address": "14 Rue de Dunkerque, 75010 Paris",
-  "lat": 48.8804003,
-  "lng": 2.3549733,
-  "osm_type": null,
-  "osm_id": null,
-  "location": "Inside Gare du Nord on level 0, opposite track 19.",
-  "opening_hours": null,
-  "access": "registration",
-  "access_note": "Paid coworking open to anyone: day coworking from EUR 65 (hourly options too); Le Club Place de la Gare members get 1-3 h for EUR 9.",
-  "wifi": "yes",
-  "power_outlets": "unknown",
-  "work_features": "hot desks, day offices, meeting and training rooms, business lounge",
-  "description": "A Regus business centre built into Gare du Nord, renting hot desks, day offices and meeting rooms by the hour or day. It suits travellers on the Eurostar and northern lines who need a proper desk between trains.",
-  "website": "https://www.regus.com/en/fr/4157",
-  "sources": [
-   "https://www.regus.com/en/fr/4157",
-   "https://www.garesetconnexions.sncf/en/stations-services/paris-gare-du-nord/services-shops/regus",
-   "https://leclub.placedelagare.fr/avantages-fidelite/show/OFFRE_REGUS_LF"
-  ],
-  "checked_on": "2026-12-06",
-  "unverified": [
-   "Location 'level 0, opposite track 19' comes from a Gares & Connexions search snippet (page blocked for direct fetch)",
-   "Prices are Regus 'from' prices and vary by date",
-   "Reception hours not published",
-   "Wi-Fi implied by Regus standard offer, sockets not described",
-   "Not mapped in OSM; coordinates are the station"
-  ]
- },
- {
   "name": "Renfe Sala Club Albacete Los Llanos",
   "slug": "renfe-sala-club-albacete-los-llanos",
   "operator": "Renfe",
