@@ -37,7 +37,7 @@ export default function ReportRoute() {
 function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceReportKind }) {
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const { user } = useAuth();
+  const { user, isAdmin, isLocalGuide } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
   const contactsQuery = useQuery(`contacts:${place?.id}:${user?.id ?? ''}`, () => getPlaceContacts(place!.id), Boolean(place && user));
@@ -112,7 +112,18 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
 
       {sent ? (
         <>
-          <Notice tone="success" body={noWork ? strings.report.noWorkSent : closed ? strings.report.closedSent : strings.report.sent} />
+          <Notice
+            tone="success"
+            body={
+              noWork
+                ? isAdmin || isLocalGuide
+                  ? strings.report.noWorkApplied
+                  : strings.report.noWorkSent
+                : closed
+                  ? strings.report.closedSent
+                  : strings.report.sent
+            }
+          />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
         </>
       ) : (
