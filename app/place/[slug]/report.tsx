@@ -1,23 +1,33 @@
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RequireAuth } from '@/components/RequireAuth';
-import { Button, Chip, EmptyState, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
+import { Button, Chip, EmptyState, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
-import { isReportKind, REPORT_KIND_ORDER, REPORT_KINDS } from '@/lib/placeReports';
+import { isReportKind, NO_WORK_REASON_ORDER, NO_WORK_REASONS, REPORT_KIND_ORDER, REPORT_KINDS } from '@/lib/placeReports';
 import { createReport, getPlaceBySlug, getPlaceContacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
-import { spacing } from '@/lib/theme';
-import type { PlaceReportKind } from '@/lib/types';
+import { colors, radius, spacing } from '@/lib/theme';
+import type { NoWorkReason, PlaceReportKind } from '@/lib/types';
 
 export default function ReportRoute() {
   const { slug, kind } = useLocalSearchParams<{ slug: string; kind?: string }>();
   const redirect = isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`;
   return (
-    <RequireAuth title={strings.report.title} message={strings.place.signInToReport} redirect={redirect}>
+    <RequireAuth
+      title={kind === 'no_work' ? strings.report.noWorkTitle : kind === 'closed' ? strings.report.closedTitle : strings.report.title}
+      message={
+        kind === 'no_work'
+          ? strings.place.signInToReportNoWork
+          : kind === 'closed'
+            ? strings.place.signInToReportClosed
+            : strings.place.signInToReport
+      }
+      redirect={redirect}
+    >
       <ReportScreen slug={slug!} initialKind={isReportKind(kind) ? kind : 'other'} />
     </RequireAuth>
   );
@@ -30,16 +40,26 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const place = placeQuery.data ?? null;
   const contactsQuery = useQuery(`contacts:${place?.id}:${user?.id ?? ''}`, () => getPlaceContacts(place!.id), Boolean(place && user));
   const [kind, setKind] = useState<PlaceReportKind>(initialKind);
+  const [reason, setReason] = useState<NoWorkReason | null>(null);
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  const noWork = kind === 'no_work';
+  const closed = kind === 'closed';
+  const quick = noWork || closed;
+  const title = noWork ? strings.report.noWorkTitle : closed ? strings.report.closedTitle : strings.report.title;
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
 
   const submit = async () => {
     if (!user || !place) return;
-    const text = kind === 'closed' && body.trim().length < 5 ? strings.report.closedBody : body;
+    if (noWork && !reason) {
+      setError(strings.report.noWorkWhy);
+      return;
+    }
+    const fallback = noWork && reason ? NO_WORK_REASONS[reason].body : kind === 'closed' ? strings.report.closedBody : null;
+    const text = fallback && body.trim().length < 5 ? fallback : body;
     if (text.trim().length < 5) {
       setError(strings.report.minBody);
       return;
@@ -47,7 +67,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
     setBusy(true);
     setError(null);
     try {
-      await createReport(user.id, place.id, text, kind);
+      await createReport(user.id, place.id, text, kind, noWork ? reason : null);
       setSent(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
@@ -59,7 +79,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   if (placeQuery.loading) {
     return (
       <Screen>
-        <TopBar title={strings.report.title} onBack={back} />
+        <TopBar title={title} onBack={back} />
         <Skeleton height={28} width="60%" />
         <Skeleton height={120} />
       </Screen>
@@ -68,7 +88,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   if (!place) {
     return (
       <Screen>
-        <TopBar title={strings.report.title} onBack={back} />
+        <TopBar title={title} onBack={back} />
         <EmptyState icon="map-pin" title={strings.place.notFound} actionLabel={strings.notFound.home} onAction={() => router.replace('/')} />
       </Screen>
     );
@@ -80,17 +100,17 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   return (
     <Screen>
       <Head>
-        <title>{`${strings.report.title} · ${place.name} · Cosurfing`}</title>
+        <title>{`${title} · ${place.name} · Cosurfing`}</title>
       </Head>
-      <TopBar title={strings.report.title} onBack={back} />
+      <TopBar title={title} onBack={back} />
       <View style={styles.intro}>
         <Text variant="title">{place.name}</Text>
-        <Text tone="muted">{strings.report.intro}</Text>
+        <Text tone="muted">{noWork ? strings.report.noWorkIntro : closed ? strings.report.closedIntro : strings.report.intro}</Text>
       </View>
 
       {sent ? (
         <>
-          <Notice tone="success" body={strings.report.sent} />
+          <Notice tone="success" body={noWork ? strings.report.noWorkSent : closed ? strings.report.closedSent : strings.report.sent} />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
         </>
       ) : (
@@ -112,6 +132,35 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
               ))}
             </View>
           </View>
+          {noWork ? (
+            <View style={styles.block}>
+              <Text variant="smallStrong">{strings.report.noWorkWhy}</Text>
+              {NO_WORK_REASON_ORDER.map((r) => {
+                const selected = reason === r;
+                return (
+                  <Pressable
+                    key={r}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => {
+                      setReason(r);
+                      setError(null);
+                    }}
+                    style={({ pressed }) => [styles.reason, selected && styles.reasonSelected, pressed && styles.reasonPressed]}
+                  >
+                    <Icon name={NO_WORK_REASONS[r].icon} size={20} color={selected ? colors.danger : colors.textMuted} />
+                    <View style={styles.reasonText}>
+                      <Text variant="bodyStrong">{NO_WORK_REASONS[r].label}</Text>
+                      <Text variant="small" tone="muted">
+                        {NO_WORK_REASONS[r].hint}
+                      </Text>
+                    </View>
+                    <Icon name={selected ? 'check-circle' : 'circle'} size={20} color={selected ? colors.danger : colors.borderStrong} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {current ? (
             <Text variant="small" tone="muted">
               {strings.report.currentValue(current)}
@@ -124,9 +173,16 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
             multiline
             maxLength={1000}
             error={error}
-            autoFocus
+            autoFocus={!quick}
           />
-          <Button title={strings.report.submit} size="lg" fullWidth loading={busy} onPress={submit} />
+          <Button
+            title={noWork ? strings.report.noWorkSubmit : closed ? strings.report.closedSubmit : strings.report.submit}
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={noWork && !reason}
+            onPress={submit}
+          />
         </>
       )}
     </Screen>
@@ -144,5 +200,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  reason: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  reasonSelected: {
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerSoft,
+  },
+  reasonPressed: {
+    opacity: 0.85,
+  },
+  reasonText: {
+    flex: 1,
+    gap: 2,
   },
 });
