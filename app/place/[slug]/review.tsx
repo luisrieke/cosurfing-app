@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
@@ -154,6 +154,8 @@ const amountText = (v: FactValue | undefined): string =>
 
 const PASS_DRAFT_FIELD = { day_pass: 'dayPass', week_pass: 'weekPass', month_pass: 'monthPass' } as const;
 const PASS_NOTE_FIELD = { day_pass: 'dayNote', week_pass: 'weekNote', month_pass: 'monthNote' } as const;
+/** Price facts: menu photos sit after the last of these on the review form. */
+const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass', 'price_range'];
 const noteText = (v: FactValue | undefined): string => (v && typeof v === 'object' && 'note' in v && typeof v.note === 'string' ? v.note : '');
 const isPassKey = (key: FactKey): key is keyof typeof PASS_DRAFT_FIELD => key in PASS_DRAFT_FIELD;
 
@@ -367,6 +369,9 @@ function ReviewScreen({
   const [hoursBusy, setHoursBusy] = useState<string | null>(null);
   const [hoursError, setHoursError] = useState<string | null>(null);
   const [hoursSaved, setHoursSaved] = useState(0);
+  const [menuBusy, setMenuBusy] = useState<string | null>(null);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const [menuSaved, setMenuSaved] = useState(0);
   const [converting, setConverting] = useState(false);
 
   // Prefill from the existing review once it has loaded (state adjustment during render, no effect).
@@ -565,6 +570,30 @@ function ReviewScreen({
     }
   };
 
+  const uploadMenus = async () => {
+    if (!user || !place) return;
+    setMenuError(null);
+    setMenuSaved(0);
+    let done = 0;
+    try {
+      const { uris, skipped } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setMenuBusy(strings.review.menuUploading(1, count)));
+      if (uris.length === 0) return;
+      if (skipped > 0) setMenuError(strings.photos.skipped(MAX_MENU_PHOTOS_PER_UPLOAD, skipped));
+      for (const uri of uris) {
+        setMenuBusy(strings.review.menuUploading(done + 1, uris.length));
+        await uploadPlaceMenu(place.id, user.id, uri);
+        done += 1;
+      }
+    } catch (e) {
+      const message = e instanceof MenuLimitError ? strings.review.menuLimit : e instanceof Error ? e.message : strings.common.somethingWentWrong;
+      setMenuError(message);
+    } finally {
+      setMenuBusy(null);
+      setMenuSaved(done);
+      if (done > 0) void menusQuery.refetch(true);
+    }
+  };
+
   const convertLegacyHours = async () => {
     if (!facts.legacyHours) return;
     setConverting(true);
@@ -590,6 +619,16 @@ function ReviewScreen({
       void menusQuery.refetch(true);
     } catch (e) {
       setHoursError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    }
+  };
+
+  const removeMenu = async (m: PlaceMenu) => {
+    setMenuError(null);
+    try {
+      await deletePlaceMenu(m);
+      void menusQuery.refetch(true);
+    } catch (e) {
+      setMenuError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     }
   };
 
@@ -741,6 +780,32 @@ function ReviewScreen({
   const factKeys = FACT_KEYS.filter(
     (k) => factAppliesTo(k, place.category) || summaries.some((s) => s.key === k) || myFactsQuery.data?.[k] !== undefined,
   );
+  const lastPriceKey = [...factKeys].reverse().find((k) => PRICE_FACT_KEYS.includes(k)) ?? null;
+  const myMenuPhotos = (menusQuery.data ?? []).filter((m) => m.kind !== 'hours' && m.is_own);
+  const menuPhotosSection = (
+    <View style={styles.block}>
+      <Text variant="caption" tone="muted">
+        {strings.review.menuPhotosHint}
+      </Text>
+      {myMenuPhotos.length > 0 ? (
+        <MenuGallery showHint={false} menus={myMenuPhotos} onDelete={removeMenu} canDelete={() => true} />
+      ) : null}
+      {menuError ? <Notice tone="danger" body={menuError} /> : null}
+      {menuSaved > 0 ? (
+        <Notice tone="success" body={photosGoLive ? strings.review.menuSaved(menuSaved) : strings.review.menuSavedPending(menuSaved)} />
+      ) : null}
+      <Button
+        title={menuBusy ?? strings.review.addMenuPhotos}
+        icon="camera"
+        variant="secondary"
+        size="sm"
+        loading={menuBusy !== null}
+        disabled={menuBusy !== null}
+        onPress={uploadMenus}
+        style={styles.selfStart}
+      />
+    </View>
+  );
   const confirmable = summaries.filter((s) => {
     const state = factKeys.includes(s.key) ? confirmState(facts, s, web) : null;
     return state !== null && state !== 'confirmed';
@@ -863,8 +928,8 @@ function ReviewScreen({
           if (isPassKey(key)) {
             const currency = dayPassCurrency(web);
             const field = PASS_DRAFT_FIELD[key];
-            return (
-              <View key={key} style={styles.passGroup}>
+            const passBlock = (
+              <View style={styles.passGroup}>
                 <Text variant="bodyStrong">{`${label} (${currency})`}</Text>
                 {key === 'day_pass' ? (
                   <>
@@ -901,6 +966,12 @@ function ReviewScreen({
                 </View>
                 {currentRow}
               </View>
+            );
+            return (
+              <Fragment key={key}>
+                {passBlock}
+                {key === lastPriceKey ? menuPhotosSection : null}
+              </Fragment>
             );
           }
           if (key === 'meeting_room_hour') {
@@ -1072,22 +1143,26 @@ function ReviewScreen({
             );
           }
           return (
-            <View key={key} style={styles.block}>
-              <Text variant="small">{label}</Text>
-              {currentRow}
-              <View style={styles.chips}>
-                {factChoices(key, web).map((c) => (
-                  <Chip
-                    key={String(c.value)}
-                    label={c.label}
-                    selected={facts.choices[key] === c.value}
-                    onPress={() => setChoice(key, c.value)}
-                  />
-                ))}
+            <Fragment key={key}>
+              <View style={styles.block}>
+                <Text variant="small">{label}</Text>
+                {currentRow}
+                <View style={styles.chips}>
+                  {factChoices(key, web).map((c) => (
+                    <Chip
+                      key={String(c.value)}
+                      label={c.label}
+                      selected={facts.choices[key] === c.value}
+                      onPress={() => setChoice(key, c.value)}
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
+              {key === lastPriceKey ? menuPhotosSection : null}
+            </Fragment>
           );
         })}
+        {lastPriceKey ? null : menuPhotosSection}
       </View>
 
       <Input
