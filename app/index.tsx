@@ -23,6 +23,7 @@ import { PLACE_CATEGORIES } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
+import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { getCityBySlug, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
 import { countryPath, countrySlug } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
@@ -473,7 +474,10 @@ export default function HomeScreen() {
         {selected ? (
           <Glass variant="strong" style={styles.sheet}>
             <Pressable
-              onPress={() => router.push(`/place/${selected.slug}?from=map`)}
+              onPress={() => {
+                if (viewport) rememberMapView({ ...viewport.center, zoom: viewport.zoom });
+                router.push(placeHref(selected.slug, FROM_MAP));
+              }}
               accessibilityRole="link"
               accessibilityLabel={selected.name}
               style={styles.placeRow}

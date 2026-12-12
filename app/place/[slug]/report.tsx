@@ -7,6 +7,7 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Button, Chip, EmptyState, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { isReportKind, REPORT_KIND_ORDER, REPORT_KINDS } from '@/lib/placeReports';
 import { createReport, getPlaceBySlug, getPlaceContacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -14,8 +15,8 @@ import { spacing } from '@/lib/theme';
 import type { PlaceReportKind } from '@/lib/types';
 
 export default function ReportRoute() {
-  const { slug, kind } = useLocalSearchParams<{ slug: string; kind?: string }>();
-  const redirect = isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`;
+  const { slug, kind, from } = useLocalSearchParams<{ slug: string; kind?: string; from?: string }>();
+  const redirect = withFrom(isReportKind(kind) ? `/place/${slug}/report?kind=${kind}` : `/place/${slug}/report`, from);
   return (
     <RequireAuth title={strings.report.title} message={strings.place.signInToReport} redirect={redirect}>
       <ReportScreen slug={slug!} initialKind={isReportKind(kind) ? kind : 'other'} />
@@ -25,6 +26,7 @@ export default function ReportRoute() {
 
 function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceReportKind }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { user } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
@@ -35,7 +37,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
   const submit = async () => {
     if (!user || !place) return;
