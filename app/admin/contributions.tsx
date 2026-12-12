@@ -2,16 +2,17 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AdminShell } from '@/components/admin/AdminShell';
 import { SuggestionCityPicker } from '@/components/admin/SuggestionCityPicker';
+import { ImageViewer } from '@/components/ImageViewer';
 import { UserAvatar } from '@/components/UserBadge';
-import { Button, Card, Chip, Notice, Skeleton, Text } from '@/components/ui';
+import { Button, Card, Chip, Icon, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { getPendingContributions, moderateContribution } from '@/lib/queries';
+import { getPendingContributions, getPendingPhotoUrls, moderateContribution } from '@/lib/queries';
 import { menuUrl, previewUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -28,6 +29,12 @@ export default function AdminContributions() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState<ModerationReason>('rules');
+  const [viewing, setViewing] = useState<string | null>(null);
+  const photoIds = useMemo(
+    () => (queue.data ?? []).filter((item) => item.kind === 'photo' && item.id).map((item) => item.id as string),
+    [queue.data],
+  );
+  const fullPhotos = useQuery(`admin-contribution-photos:${photoIds.join(',')}`, () => getPendingPhotoUrls(photoIds), photoIds.length > 0);
 
   const groups = useMemo(() => {
     const map = new Map<
@@ -116,9 +123,23 @@ export default function AdminContributions() {
             {group.items.map((item) => {
               const key = itemKey(item);
               const image = item.image_path ? (item.kind === 'photo' ? previewUrl(item.image_path) : menuUrl(item.image_path)) : null;
+              const full = item.kind === 'photo' && item.id ? (fullPhotos.data?.get(item.id) ?? null) : null;
               return (
                 <View key={key} style={styles.item}>
-                  {image ? <Image source={{ uri: image }} style={styles.image} contentFit="cover" /> : null}
+                  {image ? (
+                    <Pressable
+                      onPress={() => setViewing(full ?? image)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={strings.admin.viewFullscreen}
+                      style={styles.image}
+                    >
+                      <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      {full ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+                      <View style={styles.expand} pointerEvents="none">
+                        <Icon name="maximize-2" size={14} color="#fff" />
+                      </View>
+                    </Pressable>
+                  ) : null}
                   <View style={styles.itemText}>
                     <Text variant="smallStrong">{item.summary}</Text>
                     <Text variant="caption" tone="muted">
@@ -167,6 +188,7 @@ export default function AdminContributions() {
           </Card>
         ))
       )}
+      <ImageViewer uri={viewing} onClose={() => setViewing(null)} />
     </AdminShell>
   );
 }
@@ -199,6 +221,15 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: radius.md,
     backgroundColor: colors.bgMuted,
+    overflow: 'hidden',
+  },
+  expand: {
+    position: 'absolute',
+    right: spacing.xs,
+    bottom: spacing.xs,
+    padding: 3,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   itemText: {
     flex: 1,

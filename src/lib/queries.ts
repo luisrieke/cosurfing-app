@@ -699,6 +699,21 @@ export async function getPendingContributions(): Promise<PendingContribution[]> 
   return (data ?? []) as PendingContribution[];
 }
 
+/** Signed full-resolution URLs for photos in the moderation queue, keyed by photo id. */
+export async function getPendingPhotoUrls(photoIds: string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  if (photoIds.length === 0) return urls;
+  const { data, error } = await requireSupabase().from('place_photos').select('id, full_path').in('id', photoIds);
+  throwIf(error);
+  const rows = (data ?? []) as { id: string; full_path: string }[];
+  const signed = await signedPhotoUrls(rows.map((r) => r.full_path));
+  for (const row of rows) {
+    const url = signed.get(row.full_path);
+    if (url) urls.set(row.id, url);
+  }
+  return urls;
+}
+
 export async function moderateContribution(input: {
   kind: PendingContribution['kind'];
   decision: 'approve' | 'reject';
