@@ -549,6 +549,15 @@ export const strings = {
     hoursSavedPending: (n: number) =>
       n === 1 ? 'Thanks, your photo is in. It goes live after a quick check.' : `Thanks, your ${n} photos are in. They go live after a quick check.`,
     hoursLimit: 'You can upload up to 10 opening hours photos per place. Remove an older one first.',
+    menuPhotosHint: 'Or upload a photo of the menu or price list.',
+    addMenuPhotos: 'Upload photo of the menu',
+    menuUploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
+    menuSaved: (n: number) => (n === 1 ? 'Thanks, your menu photo is live.' : `Thanks, your ${n} menu photos are live.`),
+    menuSavedPending: (n: number) =>
+      n === 1
+        ? 'Thanks, your menu photo is in. It goes live after a quick check.'
+        : `Thanks, your ${n} menu photos are in. They go live after a quick check.`,
+    menuLimit: 'You can upload up to 10 menu photos per place. Remove an older one first.',
     invalidDayPass: 'Please enter the day pass price as a number.',
     meetingRoomPricePlaceholder: (currency: string) => `Price per hour in ${currency}`,
     meetingRoomHint: 'Enter 0 if members can use the rooms for free.',
@@ -1292,6 +1301,12 @@ export const strings = {
     priceLevel: 'Price level',
     dayPass: 'Day pass (€)',
     dayPassHint: 'Leave empty if there is no day pass. 0 means free.',
+    menuPhotos: 'Menu or price list',
+    menuPhotosHint: 'A photo of the menu, drinks card or price list. Prices should be readable.',
+    addMenuPhotos: 'Add menu photo',
+    removeMenuPhoto: 'Remove menu photo',
+    uploadingMenus: (n: number, total: number) => `Uploading menu photo ${n} of ${total}…`,
+    menusFailed: (n: number) => (n === 1 ? '1 menu photo could not be uploaded.' : `${n} menu photos could not be uploaded.`),
     laptopRules: 'Laptop rules',
     laptopRulesPlaceholder: 'e.g. “No laptops at lunch”, “Order something every 2 hours”',
     choiceHint: 'Tap again to clear.',
