@@ -568,11 +568,6 @@ export function VenueFactsList({ facts, web, pendingNote }: { facts: FactSummary
                           {formatDate(src.at)}
                         </Text>
                       ) : null}
-                      {src.snippet ? (
-                        <Text variant="small" tone="muted" style={[styles.sourceMeta, styles.quote]}>
-                          “{src.snippet}”
-                        </Text>
-                      ) : null}
                       {src.url ? (
                         <Pressable onPress={() => void Linking.openURL(src.url!)} accessibilityRole="link" style={styles.sourceMeta}>
                           <Text variant="caption" tone="accent">
@@ -1180,9 +1175,6 @@ const styles = StyleSheet.create({
   },
   sourceMeta: {
     marginLeft: 21,
-  },
-  quote: {
-    fontStyle: 'italic',
   },
   flex: {
     flex: 1,

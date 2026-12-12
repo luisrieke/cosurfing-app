@@ -192,25 +192,49 @@ export function allowedByRobots(rules: string[] | null, url: URL): boolean {
 // Extraction
 // ---------------------------------------------------------------------------
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', shy: '', zwj: '', zwnj: '',
+  euro: '€', pound: '£', yen: '¥', cent: '¢', copy: '©', reg: '®', trade: '™', deg: '°', sect: '§', para: '¶',
+  ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
+  laquo: '«', raquo: '»', lsaquo: '‹', rsaquo: '›', hellip: '…', bull: '•', middot: '·', acute: '´',
+  iexcl: '¡', iquest: '¿', times: '×', divide: '÷', plusmn: '±', frac12: '½', frac14: '¼', frac34: '¾',
+  sup2: '²', sup3: '³', micro: 'µ', ordf: 'ª', ordm: 'º', larr: '←', rarr: '→', uarr: '↑', darr: '↓',
+  harr: '↔', rArr: '⇒', lArr: '⇐', lowast: '∗', diams: '♦', hearts: '♥', spades: '♠', clubs: '♣', star: '☆',
+  check: '✓', dagger: '†', Dagger: '‡', permil: '‰', prime: '′', Prime: '″', thinsp: ' ', ensp: ' ', emsp: ' ',
+  szlig: 'ß', aelig: 'æ', AElig: 'Æ', oelig: 'œ', OElig: 'Œ', oslash: 'ø', Oslash: 'Ø', aring: 'å', Aring: 'Å',
+  ccedil: 'ç', Ccedil: 'Ç', eth: 'ð', ETH: 'Ð', thorn: 'þ', THORN: 'Þ', scaron: 'š', Scaron: 'Š', zcaron: 'ž',
+  Zcaron: 'Ž', yuml: 'ÿ', Yuml: 'Ÿ', infin: '∞',
+};
+const GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ');
+GREEK.forEach((name, i) => {
+  const lower = 0x3b1 + i + (i >= 17 ? 1 : 0);
+  NAMED_ENTITIES[name] = String.fromCodePoint(lower);
+  NAMED_ENTITIES[name[0]!.toUpperCase() + name.slice(1)] = String.fromCodePoint(lower - 0x20);
+});
+NAMED_ENTITIES.sigmaf = 'ς';
+const ACCENTS: Record<string, string> = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308' };
+
+function namedEntity(name: string): string | undefined {
+  if (name in NAMED_ENTITIES) return NAMED_ENTITIES[name];
+  // eacute, Agrave, ocirc, ntilde, uuml …: a letter plus a combining accent, normalised to one character.
+  const m = name.match(/^([a-zA-Z])(acute|grave|circ|tilde|uml)$/);
+  return m ? `${m[1]}${ACCENTS[m[2]!]}`.normalize('NFC') : undefined;
+}
+
+function decodeOnce(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]{1,8});/gi, (whole, ref: string) => {
+    if (ref[0] === '#') {
+      const code = ref[1] === 'x' || ref[1] === 'X' ? parseInt(ref.slice(2), 16) : Number(ref.slice(1));
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return namedEntity(ref) ?? whole;
+  });
+}
+
+/** Decodes HTML entities, including double-encoded ones like `&amp;eacute;`. */
 export function decodeEntities(s: string): string {
-  return s
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&euro;/g, '€')
-    .replace(/&pound;/g, '£')
-    .replace(/&[nm]dash;/g, '–')
-    .replace(/&[lr]squo;/g, "'")
-    .replace(/&[lr]dquo;|&bdquo;/g, '"')
-    .replace(/&hellip;/g, '…')
-    .replace(/&(auml|ouml|uuml|Auml|Ouml|Uuml|szlig);/g, (_, e: string) =>
-      ({ auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß' })[e]!,
-    )
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  const once = decodeOnce(s);
+  return once === s || !/&[#a-z]/i.test(once) ? once : decodeOnce(once);
 }
 
 export function htmlToText(html: string): string {

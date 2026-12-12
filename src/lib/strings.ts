@@ -371,14 +371,19 @@ export const strings = {
       'A hotel with a lobby. If you are not staying, ask nicely at reception: you might be allowed to work there with a laptop, but that is not confirmed until someone reviews it.',
     evidenceTitle: 'Why it is on Cosurfing',
     evidenceIntro: (date: string | null) =>
-      `We checked the venue's own pages${date ? ` on ${date}` : ''}. Each point links to where it says so.`,
+      `We checked the venue's own website${date ? ` on ${date}` : ''}. Each point is in our own words and links to the page that mentions it.`,
     evidenceListing:
       'Listed in OpenStreetMap as an indoor climbing gym. It has no website we could check, so opening hours, Wi‑Fi and drop-in rules are not confirmed yet.',
     evidenceConfidence: { high: 'Well sourced', medium: 'Partly sourced', low: 'Few sources', none: 'No sources yet' } as Record<
       string,
       string
     >,
-    evidenceSourceKind: { website: 'Venue website', manual: 'Checked by the Cosurfing team', osm: 'OpenStreetMap', review: 'Review' } as Record<
+    evidenceSourceKind: {
+      website: 'Mentioned on the venue website',
+      manual: 'Checked by the Cosurfing team',
+      osm: 'Listed in OpenStreetMap',
+      review: 'Review',
+    } as Record<
       string,
       string
     >,
