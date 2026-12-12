@@ -432,6 +432,8 @@ export interface PlaceRatingStats {
   quiet_avg: number | null;
   comfort_avg: number | null;
   value_avg: number | null;
+  staff_avg: number | null;
+  welcome_avg: number | null;
   calls_ok_count: number;
   calls_answers: number;
 }
@@ -510,6 +512,8 @@ export interface PlaceReview {
   quiet_rating: number | null;
   comfort_rating: number | null;
   value_rating: number | null;
+  staff_rating: number | null;
+  welcome_rating: number | null;
   calls_ok: boolean | null;
   visited_at: string | null;
   /** True when the review has text, also for locked reviews (text itself is then null). */
@@ -544,6 +548,8 @@ export interface ReviewInput {
   quiet_rating: number | null;
   comfort_rating: number | null;
   value_rating: number | null;
+  staff_rating: number | null;
+  welcome_rating: number | null;
   calls_ok: boolean | null;
 }
 

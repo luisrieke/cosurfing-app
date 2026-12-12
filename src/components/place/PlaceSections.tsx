@@ -840,6 +840,8 @@ export function DetailRatings({ stats }: { stats: PlaceRatingStats }) {
     { label: p.quiet, v: stats.quiet_avg },
     { label: p.comfort, v: stats.comfort_avg },
     { label: p.value, v: stats.value_avg },
+    { label: p.staff, v: stats.staff_avg },
+    { label: p.welcome, v: stats.welcome_avg },
   ];
   return (
     <View style={styles.box}>

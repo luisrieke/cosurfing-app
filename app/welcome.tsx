@@ -120,6 +120,8 @@ function WelcomeScreen() {
         quiet_rating: null,
         comfort_rating: null,
         value_rating: null,
+        staff_rating: null,
+        welcome_rating: null,
         calls_ok: null,
       }, 'welcome');
     } catch {
@@ -154,6 +156,8 @@ function WelcomeScreen() {
             quiet_rating: null,
             comfort_rating: null,
             value_rating: null,
+            staff_rating: null,
+            welcome_rating: null,
             calls_ok: null,
           }, 'welcome'),
         ),

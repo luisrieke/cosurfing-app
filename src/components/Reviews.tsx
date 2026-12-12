@@ -97,6 +97,8 @@ export function ReviewItem({ review, onUnlock, unlocking }: ReviewItemProps) {
     { label: parts.quiet, value: review.quiet_rating },
     { label: parts.comfort, value: review.comfort_rating },
     { label: parts.value, value: review.value_rating },
+    { label: parts.staff, value: review.staff_rating },
+    { label: parts.welcome, value: review.welcome_rating },
   ];
   const shown = details.filter((d) => d.value !== null);
   const name = review.author_name ?? 'Cosurfer';

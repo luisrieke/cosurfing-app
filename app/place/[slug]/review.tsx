@@ -80,7 +80,7 @@ import {
   type WebFacts,
 } from '@/lib/types';
 
-type DetailKey = 'wifi_rating' | 'power_rating' | 'quiet_rating' | 'comfort_rating' | 'value_rating';
+type DetailKey = 'wifi_rating' | 'power_rating' | 'quiet_rating' | 'comfort_rating' | 'value_rating' | 'staff_rating' | 'welcome_rating';
 
 const DETAILS: { key: DetailKey; label: string }[] = [
   { key: 'wifi_rating', label: strings.review.wifi },
@@ -88,6 +88,8 @@ const DETAILS: { key: DetailKey; label: string }[] = [
   { key: 'quiet_rating', label: strings.review.quiet },
   { key: 'comfort_rating', label: strings.review.comfort },
   { key: 'value_rating', label: strings.review.value },
+  { key: 'staff_rating', label: strings.review.staff },
+  { key: 'welcome_rating', label: strings.review.welcome },
 ];
 
 const EMPTY: ReviewInput = {
@@ -98,6 +100,8 @@ const EMPTY: ReviewInput = {
   quiet_rating: null,
   comfort_rating: null,
   value_rating: null,
+  staff_rating: null,
+  welcome_rating: null,
   calls_ok: null,
 };
 
