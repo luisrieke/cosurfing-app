@@ -62,6 +62,7 @@ import {
 import { openDirections } from '@/lib/geo';
 import { workForbidden } from '@/lib/hours';
 import { lastMapView, mapHref, placeHref, withFrom } from '@/lib/mapReturn';
+import { noWorkNotice } from '@/lib/placeReports';
 import { deletePlaceMenu, deleteWifiNote } from '@/lib/photoUpload';
 import {
   deleteOffer,
@@ -345,6 +346,7 @@ export default function PlaceScreen() {
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
   const description = place.description ?? webFacts.description?.value ?? null;
   const forbidden = workForbidden(place.laptop_hours, place.laptop_source);
+  const noWork = forbidden ? noWorkNotice(place.no_work_reason, place.laptop_source) : null;
   const contentWidth = Math.min(width, layout.maxWideWidth) - spacing.lg * 2 - (wide ? 340 + spacing.xl : 0);
   const galleryHeight = Math.min(Math.round(contentWidth * 0.56), 420);
 
@@ -633,18 +635,14 @@ export default function PlaceScreen() {
             </View>
           ) : null}
 
-          {forbidden ? (
+          {noWork ? (
             <View style={styles.notices}>
-              <Notice
-                tone="danger"
-                title={strings.map.workForbiddenTitle}
-                body={place.laptop_source === 'team' ? strings.map.workForbiddenBodyTeam : strings.map.workForbiddenBody}
-              />
+              <Notice tone={noWork.tone} title={noWork.title} body={noWork.body} />
             </View>
           ) : place.no_work_flag ? (
             <View style={styles.notices}>
               <Notice
-                tone={place.no_work_flag === 'not_allowed' ? 'danger' : 'warning'}
+                tone={noWorkNotice(place.no_work_flag, null).tone}
                 title={strings.place.noWorkFlagTitle[place.no_work_flag]}
                 body={strings.place.noWorkFlagBody[place.no_work_flag]}
               >

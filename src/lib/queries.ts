@@ -25,6 +25,7 @@ import type {
   MapPlace,
   MyPlaceContribution,
   NetworkType,
+  NoWorkReason,
   Place,
   PlaceContacts,
   PlaceEvidence,
@@ -1062,6 +1063,7 @@ export const PLACE_INPUT_FIELDS = [
   'hours_status',
   'laptop_hours',
   'laptop_source',
+  'no_work_reason',
   'price_level',
   'day_pass_price_cents',
   'wifi',
@@ -1403,11 +1405,17 @@ export async function adminMarkTaskCopied(id: string, copiedAt: string): Promise
 
 export type PlaceReviewDecision = 'exists' | 'closed' | 'work_ok' | 'no_work';
 
-export async function adminReviewPlace(placeId: string, decision: PlaceReviewDecision, website?: string): Promise<void> {
+export async function adminReviewPlace(
+  placeId: string,
+  decision: PlaceReviewDecision,
+  website?: string,
+  reason?: NoWorkReason,
+): Promise<void> {
   const { error } = await requireSupabase().rpc('review_place', {
     p_place_id: placeId,
     p_decision: decision,
     p_website: website?.trim() || null,
+    p_reason: reason ?? null,
   });
   throwIf(error);
 }

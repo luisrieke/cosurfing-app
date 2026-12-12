@@ -1,3 +1,5 @@
+import type { NoWorkReason } from '@/lib/types';
+
 /**
  * All user-facing copy lives here. English only for the MVP.
  * Keep keys descriptive so a translation layer can be added later.
@@ -298,12 +300,20 @@ export const strings = {
     signInToReportNoWork: 'Sign in to warn others that you can’t work here',
     noWorkFlagTitle: {
       not_allowed: 'Members say laptops are not allowed',
+      no_seating: 'Members say there are no seats or tables',
+      too_crowded: 'Members say it is too crowded to work',
+      too_loud: 'Members say it is too loud to work',
+      no_wifi_power: 'Members say there is no Wi‑Fi and no power',
       unsuitable: 'Members say this is not a place to work',
-    },
+    } satisfies Record<NoWorkReason, string>,
     noWorkFlagBody: {
       not_allowed: 'Several members were told they can’t work here, or saw a sign saying so. We are checking it.',
-      unsuitable: 'Several members found nowhere to work here, for example no seats or tables, or far too loud. We are checking it.',
-    },
+      no_seating: 'Several members found no seats or tables to work at, only standing room or takeaway. We are checking it.',
+      too_crowded: 'Several members found it so packed that they could not find a seat to work. We are checking it.',
+      too_loud: 'Several members found it far too loud to concentrate or take a call. We are checking it.',
+      no_wifi_power: 'Several members found no Wi‑Fi and no power outlets for guests. We are checking it.',
+      unsuitable: 'Several members found they could not work here. We are checking it.',
+    } satisfies Record<NoWorkReason, string>,
     noWorkFlagCta: 'You could work here? Tell us',
     signInToReportClosed: 'Sign in to tell others this place is gone',
     closedFlagTitle: (n: number) =>
@@ -399,7 +409,7 @@ export const strings = {
     minStay: 'Minimum stay',
     scoreTitle: 'Work score',
     scoreOutOf: '/ 10',
-    scoreWorkForbidden: 'Set to 0: this place does not allow laptop work.',
+    scoreWorkForbidden: 'Set to 0: you cannot work here.',
     scoreProvisional: 'Preliminary score, no reviews yet',
     scoreParts: {
       reviews: 'Reviews',
@@ -895,12 +905,38 @@ export const strings = {
     noWorkTitle: 'You can’t work here?',
     noWorkIntro: 'Tell other remote workers before they come with a laptop. One tap is enough, a few words help us check it.',
     noWorkWhy: 'Why not?',
-    noWorkNotAllowed: 'Laptops not allowed',
-    noWorkNotAllowedHint: 'Staff asked me to stop, a sign or the menu says no laptops',
-    noWorkNotAllowedBody: 'Laptops are not allowed here',
-    noWorkUnsuitable: 'Not a place to work',
-    noWorkUnsuitableHint: 'No seats or tables, far too loud, no power, standing only…',
-    noWorkUnsuitableBody: 'Not suitable for working',
+    noWorkReasons: {
+      not_allowed: {
+        label: 'Laptops not allowed',
+        hint: 'Staff asked me to stop, a sign or the menu says no laptops',
+        body: 'Laptops are not allowed here',
+      },
+      no_seating: {
+        label: 'No seats or tables',
+        hint: 'Standing or takeaway only, just a few bar stools',
+        body: 'No seats or tables to work at',
+      },
+      too_crowded: {
+        label: 'Too crowded',
+        hint: 'Always packed, you hardly ever get a seat',
+        body: 'Too crowded to work here',
+      },
+      too_loud: {
+        label: 'Too loud',
+        hint: 'Loud music or noise, impossible to concentrate or take a call',
+        body: 'Too loud to work here',
+      },
+      no_wifi_power: {
+        label: 'No Wi‑Fi and no power',
+        hint: 'No internet for guests and no outlets to plug in',
+        body: 'No Wi‑Fi and no power outlets',
+      },
+      unsuitable: {
+        label: 'Something else',
+        hint: 'Another reason you can’t work here, tell us below',
+        body: 'Not suitable for working',
+      },
+    },
     noWorkPlaceholder: 'Optional: what happened? For example: the waiter said no laptops on weekends, only bar stools…',
     noWorkSent: 'Thanks for the warning. When another member reports the same, the place shows it to everyone, and we check it.',
     noWorkApplied: 'Done. The place now shows everyone that you can’t work here.',
@@ -1287,10 +1323,39 @@ export const strings = {
     hotelHint:
       'A hotel lobby. If you ask nicely, you might be allowed to work here with a laptop, but that is not confirmed until someone reviews it.',
     pinWorkForbidden: (name: string) => `${name}, working from here is not allowed`,
-    workForbiddenTitle: 'Working here is not allowed',
+    noWorkTitle: {
+      not_allowed: 'Working here is not allowed',
+      no_seating: 'No seats or tables to work at',
+      too_crowded: 'Too crowded to work here',
+      too_loud: 'Too loud to work here',
+      no_wifi_power: 'No Wi‑Fi and no power here',
+      unsuitable: 'Not a place to work',
+    } satisfies Record<NoWorkReason, string>,
     notLaptopFriendly: 'Not laptop friendly',
-    workForbiddenBody: 'This place told us it is forbidden to work from there. Please do not come here with a laptop.',
-    workForbiddenBodyTeam: 'We checked: you cannot work from here. Please do not come here with a laptop.',
+    noWorkShort: {
+      not_allowed: 'No laptops allowed',
+      no_seating: 'No seating',
+      too_crowded: 'Too crowded',
+      too_loud: 'Too loud',
+      no_wifi_power: 'No Wi‑Fi or power',
+      unsuitable: 'Not laptop friendly',
+    } satisfies Record<NoWorkReason, string>,
+    noWorkBodyVenue: {
+      not_allowed: 'The owners told us they do not want laptops here. Please do not come here to work.',
+      no_seating: 'The venue told us there are no seats or tables for guests to work at.',
+      too_crowded: 'The venue told us it is usually packed, so there is no room to work in peace.',
+      too_loud: 'The venue told us it is far too loud here to concentrate or take a call.',
+      no_wifi_power: 'The venue told us there is no Wi‑Fi and no power outlet for guests.',
+      unsuitable: 'This place told us it is not a place to work. Please do not come here with a laptop.',
+    } satisfies Record<NoWorkReason, string>,
+    noWorkBodyTeam: {
+      not_allowed: 'We checked: staff do not allow laptops here. Please do not come here with a laptop.',
+      no_seating: 'We checked: laptops are not forbidden, but there are practically no seats or tables to work at.',
+      too_crowded: 'We checked: it is usually so packed that you will hardly find a seat to work in peace.',
+      too_loud: 'We checked: it is far too loud here to concentrate or take a call.',
+      no_wifi_power: 'We checked: there is no Wi‑Fi and no power outlet for guests, so you cannot really work here.',
+      unsuitable: 'We checked: you cannot work from here. Please do not come here with a laptop.',
+    } satisfies Record<NoWorkReason, string>,
   },
   suggest: {
     title: 'Suggest a place',
@@ -1828,6 +1893,7 @@ export const strings = {
       focus: 'Focus work',
       calls: 'Calls',
       laptopRules: 'Laptop rules / time limits',
+      noWorkReason: 'Why you can’t work here (shown when laptop hours are “none” every day)',
       lastVerified: 'Last checked (YYYY-MM-DD)',
       isExample: 'Example data (never show as real)',
       season: 'Season (coliving)',
@@ -1886,7 +1952,8 @@ export const strings = {
     noWorkReports: (n: number) => `${n} can’t-work report${n === 1 ? '' : 's'}`,
     reportLine: (body: string, date: string) => `“${body}” · ${date}`,
     workOk: 'You can work here, dismiss',
-    noWorkConfirm: 'Confirm: no laptops',
+    noWorkConfirm: 'Confirm: can’t work here',
+    noWorkConfirmReason: 'Reason shown on the place',
     reviewReasons: {
       website_parked: 'Website parked / domain for sale',
       website_dead: 'Website unreachable',

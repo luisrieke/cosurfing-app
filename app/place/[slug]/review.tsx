@@ -29,6 +29,7 @@ import {
   workForbidden,
   type WeeklyHours,
 } from '@/lib/hours';
+import { noWorkNotice } from '@/lib/placeReports';
 import {
   ACCESS_VALUES,
   accessLabel,
@@ -673,7 +674,7 @@ function ReviewScreen({
         <EmptyState
           icon="slash"
           title={strings.review.workForbiddenTitle}
-          body={strings.map.workForbiddenBody}
+          body={noWorkNotice(place.no_work_reason, place.laptop_source).body}
           actionLabel={nextSlug ? strings.review.workForbiddenNext : strings.review.workForbiddenBack}
           onAction={nextSlug ? goNext : () => router.replace(placeHref(slug, from))}
         />

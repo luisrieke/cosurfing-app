@@ -24,6 +24,7 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
+import { noWorkNotice } from '@/lib/placeReports';
 import { getCityBySlug, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
 import { countryPath, countrySlug } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
@@ -278,6 +279,7 @@ export default function HomeScreen() {
   const coverFull = slow ? null : (coverData?.full_url ?? null);
   const reviewedByMe = selected !== null && (mine?.has(selected.id) ?? false);
   const selectedForbidden = selected !== null && workForbidden(selected.laptop_hours, selected.laptop_source);
+  const selectedNoWork = selectedForbidden ? noWorkNotice(selected.no_work_reason, selected.laptop_source) : null;
   const areaCity = selected?.city ?? mostCommonCity(visible);
   const suggestTarget: SuggestTarget = { city: areaCity?.slug };
 
@@ -512,8 +514,8 @@ export default function HomeScreen() {
                   <Text variant="caption" tone="muted" numberOfLines={1} style={styles.placeMetaText}>
                     {[
                       location.location ? formatDistance(distanceKm(location.location, selected)) : null,
-                      selectedForbidden
-                        ? strings.map.notLaptopFriendly
+                      selectedNoWork
+                        ? selectedNoWork.short
                         : selected.review_count > 0
                           ? strings.ranking.reviews(selected.review_count)
                           : strings.map.provisional,
@@ -553,11 +555,11 @@ export default function HomeScreen() {
               size={32}
               style={styles.close}
             />
-            {selectedForbidden ? (
+            {selectedNoWork ? (
               <Notice
-                tone="danger"
-                title={strings.map.workForbiddenTitle}
-                body={selected?.laptop_source === 'team' ? strings.map.workForbiddenBodyTeam : strings.map.workForbiddenBody}
+                tone={selectedNoWork.tone}
+                title={selectedNoWork.title}
+                body={selectedNoWork.body}
                 style={styles.sheetNotice}
               />
             ) : null}

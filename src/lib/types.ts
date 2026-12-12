@@ -253,6 +253,8 @@ export interface Place {
   laptop_source: LaptopSource | null;
   /** At least two members reported that you cannot work here (see place_reports kind 'no_work'). */
   no_work_flag?: NoWorkReason | null;
+  /** Confirmed reason when work is forbidden (laptop hours "none" every day from the venue or the team). */
+  no_work_reason?: NoWorkReason | null;
   /** Members with an open "permanently closed / does not exist" report; the place page warns from 1. */
   closed_report_count?: number;
   last_verified_at: string | null;
@@ -716,8 +718,8 @@ export interface SuggestionResearch {
 
 export type PlaceReportKind = 'other' | 'closed' | 'no_work' | 'name' | 'address' | 'location' | 'hours' | 'contact';
 
-/** Why you cannot work at a place: staff or a sign forbids laptops, or there is simply nowhere to work. */
-export type NoWorkReason = 'not_allowed' | 'unsuitable';
+/** Why you cannot work at a place. 'unsuitable' is any other reason. See NO_WORK_REASONS. */
+export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'unsuitable';
 
 export interface PlaceReport {
   id: string;
@@ -800,6 +802,7 @@ export interface MapPlace {
   hours_status: HoursStatus | null;
   laptop_hours: LaptopHours | null;
   laptop_source: LaptopSource | null;
+  no_work_reason?: NoWorkReason | null;
 }
 
 /** Row of `search_places`. */
