@@ -900,6 +900,7 @@ export const strings = {
     noWorkUnsuitableBody: 'Not suitable for working',
     noWorkPlaceholder: 'Optional: what happened? For example: the waiter said no laptops on weekends, only bar stools…',
     noWorkSent: 'Thanks for the warning. When another member reports the same, the place shows it to everyone, and we check it.',
+    noWorkApplied: 'Done. The place now shows everyone that you can’t work here.',
     noWorkSubmit: 'Send',
     noWorkCta: 'Can’t work here?',
     closedBody: 'Permanently closed / does not exist',
