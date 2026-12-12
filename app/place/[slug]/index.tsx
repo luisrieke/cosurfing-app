@@ -61,6 +61,7 @@ import {
 } from '@/lib/funnel';
 import { openDirections } from '@/lib/geo';
 import { workForbidden } from '@/lib/hours';
+import { lastMapView, mapHref, placeHref, withFrom } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
 import { deletePlaceMenu, deleteWifiNote } from '@/lib/photoUpload';
 import {
@@ -133,6 +134,7 @@ function confirm(message: string, onYes: () => void) {
 export default function PlaceScreen() {
   const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
   const fromMap = from === 'map';
+  const selfHref = placeHref(slug!, from);
   const router = useRouter();
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
@@ -260,7 +262,7 @@ export default function PlaceScreen() {
   const callLocked = !user && hasPhoneQuery.data === true;
   const call = () => {
     if (phone) void Linking.openURL(telUrl(phone));
-    else router.push(signUpHref(`/place/${slug}`, 'signup', 'call'));
+    else router.push(signUpHref(selfHref, 'signup', 'call'));
   };
 
   const requireUser = (next: string) => {
@@ -324,10 +326,10 @@ export default function PlaceScreen() {
   const photos = photosQuery.data ?? [];
   const canReview = place.status === 'published';
   const cityHref = `/${place.city.slug}` as const;
-  const reviewHref = `/place/${slug}/review` as const;
-  const costsHref = `/place/${slug}/costs` as const;
-  const wifiHref = `/place/${slug}/wifi` as const;
-  const hoursHref = `/place/${slug}/hours` as const;
+  const reviewHref = withFrom(`/place/${slug}/review` as const, from);
+  const costsHref = withFrom(`/place/${slug}/costs` as const, from);
+  const wifiHref = withFrom(`/place/${slug}/wifi` as const, from);
+  const hoursHref = withFrom(`/place/${slug}/hours` as const, from);
   const wifiNotes = wifiNotesQuery.data ?? [];
   const lockedWifiNotes = wifiNotes.filter((n) => n.is_locked).length;
   const offers = offersQuery.data ?? [];
@@ -348,11 +350,13 @@ export default function PlaceScreen() {
   const contentWidth = Math.min(width, layout.maxWideWidth) - spacing.lg * 2 - (wide ? 340 + spacing.xl : 0);
   const galleryHeight = Math.min(Math.round(contentWidth * 0.56), 420);
 
-  // Going back keeps the map where the user left it; a reload without history reopens it on the place.
+  // Pops back to the map the user left (past any review or other screens opened since). After a reload the
+  // map under this page never showed the user's view, so a fresh one opens on the place instead.
   const goCrumb = () => {
-    if (!fromMap) router.push(cityHref);
-    else if (router.canGoBack()) router.back();
-    else router.replace(`/?lat=${place.lat}&lng=${place.lng}&zoom=16`);
+    if (!fromMap) return router.push(cityHref);
+    const view = lastMapView();
+    if (view) router.dismissTo(mapHref(view));
+    else router.replace(mapHref({ lat: place.lat, lng: place.lng, zoom: 16 }));
   };
 
   const goReview = () => {
@@ -372,7 +376,7 @@ export default function PlaceScreen() {
   };
 
   const goReport = (kind?: PlaceReportKind) => {
-    const href = kind ? (`/place/${slug}/report?kind=${kind}` as const) : (`/place/${slug}/report` as const);
+    const href = withFrom(kind ? (`/place/${slug}/report?kind=${kind}` as const) : (`/place/${slug}/report` as const), from);
     if (requireUser(href)) router.push(href);
   };
 
@@ -581,7 +585,7 @@ export default function PlaceScreen() {
                 accessibilityLabel={isFav ? strings.place.favorited : strings.place.favorite}
                 color={isFav ? colors.danger : colors.text}
                 onPress={() => {
-                  if (requireUser(`/place/${slug}`)) void toggleFavorite(place.id);
+                  if (requireUser(selfHref)) void toggleFavorite(place.id);
                 }}
               />
             </View>
@@ -739,6 +743,7 @@ export default function PlaceScreen() {
                         height={galleryHeight}
                         loading={false}
                         onDeleted={() => void photosQuery.refetch(true)}
+                        onSignIn={() => requireUser(`/place/${slug}`)}
                       />
                     </View>
                   ) : null}
@@ -746,7 +751,7 @@ export default function PlaceScreen() {
                     <AddPhotos
                       placeId={place.id}
                       userId={user?.id ?? null}
-                      onSignIn={() => requireUser(`/place/${slug}`)}
+                      onSignIn={() => requireUser(selfHref)}
                       onUploaded={() => void photosQuery.refetch(true)}
                     />
                   ) : null}
