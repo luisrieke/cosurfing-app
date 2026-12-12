@@ -2696,20 +2696,20 @@
   "osm_type": "way",
   "osm_id": 1227796123,
   "location": "Inside Gare du Nord, entered from the station concourse opposite track 14.",
-  "opening_hours": "Mo-Fr 06:00-21:00; Sa,Su,PH 07:00-20:00",
+  "opening_hours": "Mo-Fr 06:30-21:00",
   "access": "members",
   "access_note": "Grand Voyageur Le Club members, same-day OPTIMUM/Flex Premiere/1st-class Liberte tickets, 1st-class passes, Railteam status cards with a ticket. One guest allowed. No paid entry.",
   "wifi": "yes",
   "power_outlets": "some",
   "work_features": "work tables with power sockets, phone/privacy booths in some salons, printing via the front desk, ticket exchange desk",
-  "description": "SNCF's TGV INOUI lounge for frequent and first-class travellers at Gare du Nord, used by travellers heading to Lille and northern France. Hosts serve a hot-drinks corner, water, light snacks (pastries in the morning, fruit in the afternoon), newspapers and fast free Wi-Fi.",
+  "description": "SNCF's TGV INOUI lounge for frequent and first-class travellers at Gare du Nord, used by travellers heading to Lille and northern France. Hosts serve a hot-drinks corner, water, light snacks (pastries in the morning, fruit in the afternoon), newspapers and fast free Wi-Fi. Closed on weekends and public holidays: the sign on the door still says 07:00-20:00, but the reception confirmed the salon does not open then.",
   "website": "https://www.tgvinoui.sncf/services/en-gare/salon-grand-voyageur-le-club-tgv-inoui",
   "sources": [
    "https://www.tgvinoui.sncf/services/en-gare/salon-grand-voyageur-le-club-tgv-inoui",
    "https://www.tgvinoui.sncf/medias-publics/2026-06/Paris-Nord_Plan-Acces-SALON_TGV_INOUI.pdf",
    "https://www.sncf-connect.com/aide/grand-voyageur-plus-les-salons-grand-voyageur-sncf"
   ],
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-12",
   "unverified": [
    "Exact number of power sockets not stated (SNCF only says chargers and work tables with sockets are provided)",
    "OSM object way/1227796123 is named 'Salon Grands Voyageurs' and sits at the end of track 14; matched by position, not by an official map",
