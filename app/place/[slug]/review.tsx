@@ -43,7 +43,7 @@ import {
   summarizeFacts,
   type FactSummary,
 } from '@/lib/facts';
-import { FROM_MAP, placeHref } from '@/lib/mapReturn';
+import { FROM_MAP, placeHref, withFrom } from '@/lib/mapReturn';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
   MAX_USER_PHOTOS_PER_UPLOAD,
@@ -346,7 +346,7 @@ function ReviewScreen({
     if (!nextSlug) return;
     router.replace({
       pathname: '/place/[slug]/review',
-      params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source },
+      params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source, ...(from === FROM_MAP ? { from } : {}) },
     });
   };
   const { user, profile, refresh, isAdmin, isLocalGuide } = useAuth();
@@ -756,7 +756,7 @@ function ReviewScreen({
                 {next.map((p) => (
                   <Pressable
                     key={p.id}
-                    onPress={() => router.replace(`/place/${p.slug}/review?src=quick`)}
+                    onPress={() => router.replace(withFrom(`/place/${p.slug}/review?src=quick`, from))}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.nextItem, pressed && styles.pressed]}
                   >
@@ -913,7 +913,7 @@ function ReviewScreen({
             icon="slash"
             variant="ghost"
             size="sm"
-            onPress={() => router.push(`/place/${slug}/report?kind=no_work`)}
+            onPress={() => router.push(withFrom(`/place/${slug}/report?kind=no_work`, from))}
             style={styles.selfStart}
           />
         ) : null}
