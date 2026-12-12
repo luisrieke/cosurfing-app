@@ -5,7 +5,7 @@
  * 'pending' until an admin approves them; storage RLS only allows users their own folder.
  * Re-encoding to JPEG drops EXIF data (including GPS) from user photos.
  */
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, type ImageManipulatorContext, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
@@ -85,7 +85,12 @@ function pickImagesOnWeb(limit: number, onSelected?: (count: number) => void): P
       const all = files.filter((f) => f.type.startsWith('image/') || isHeicFile(f));
       const images = all.slice(0, limit);
       if (images.length > 0) onSelected?.(images.length);
-      Promise.all(images.map(webImageUri)).then((uris) => resolve({ uris, skipped: all.length - images.length }), reject);
+      // One at a time: each full-resolution phone photo is decoded into ~50 MB of pixels.
+      (async () => {
+        const uris: string[] = [];
+        for (const file of images) uris.push(await webImageUri(file));
+        return uris;
+      })().then((uris) => resolve({ uris, skipped: all.length - images.length }), reject);
     };
     input.addEventListener('change', () => finish(Array.from(input.files ?? [])));
     input.addEventListener('cancel', () => finish([]));
@@ -98,10 +103,15 @@ function isHeicFile(file: File): boolean {
   return /^image\/hei[cf](-sequence)?$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
 }
 
+/** Widest size any upload needs (city covers); picked photos are scaled down to it on web. */
+const MAX_PICKED_WIDTH = CITY_COVER_WIDTH;
+
 /**
- * Copies the photo into memory and checks the browser can decode it. A picked File is only read
- * from disk when used, and files handed over by the macOS photo library or iCloud can be gone
- * by the time the form is submitted.
+ * Copies the photo into memory, scaled down to MAX_PICKED_WIDTH, and checks the browser can
+ * decode it. A picked File is only read from disk when used, and files handed over by the macOS
+ * photo library or iCloud can be gone by the time the form is submitted. Full-resolution phone
+ * photos kept in memory (thumbnails, resizing on upload) exhaust the tab's memory on iOS, which
+ * leaves a blank page.
  */
 async function webImageUri(file: File): Promise<string> {
   let image: Blob;
@@ -113,17 +123,85 @@ async function webImageUri(file: File): Promise<string> {
     } else {
       image = new Blob([await file.arrayBuffer()], { type: file.type });
     }
-    (await createImageBitmap(image)).close();
+    image = await downscaleOnWeb(image, MAX_PICKED_WIDTH);
   } catch {
     throw new Error(`"${file.name}" could not be read. Please export it as JPEG and try again.`);
   }
   return URL.createObjectURL(image);
 }
 
-async function resizeToJpeg(uri: string, width: number, compress: number): Promise<string> {
-  const image = await ImageManipulator.manipulate(uri).resize({ width }).renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress });
-  return saved.uri;
+/** Decodes through an <img>, like expo-image-manipulator, so EXIF orientation is applied the same way. */
+async function downscaleOnWeb(image: Blob, maxWidth: number): Promise<Blob> {
+  const url = URL.createObjectURL(image);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (img.naturalWidth <= maxWidth) return image;
+    const canvas = document.createElement('canvas');
+    canvas.width = maxWidth;
+    canvas.height = Math.max(1, Math.round((img.naturalHeight * maxWidth) / img.naturalWidth));
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return image;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const scaled = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+      return scaled ?? image;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function revokeBlobUrl(uri: string): void {
+  if (Platform.OS === 'web' && uri.startsWith('blob:')) URL.revokeObjectURL(uri);
+}
+
+/** Frees a photo returned by pickImage(s) once it is no longer shown or uploaded. */
+export function releasePickedImage(uri: string): void {
+  revokeBlobUrl(uri);
+}
+
+/**
+ * On web every step allocates canvases and blobs that stay alive until released, so a few
+ * uploads in a row would otherwise pile up hundreds of MB.
+ */
+async function renderJpeg(context: ImageManipulatorContext, compress: number): Promise<ArrayBuffer> {
+  try {
+    const image = await context.renderAsync();
+    try {
+      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress });
+      try {
+        return await readBytes(saved.uri);
+      } finally {
+        revokeBlobUrl(saved.uri);
+      }
+    } finally {
+      image.release();
+    }
+  } finally {
+    context.release();
+  }
+}
+
+function resizeToJpeg(uri: string, width: number, compress: number): Promise<ArrayBuffer> {
+  return renderJpeg(ImageManipulator.manipulate(uri).resize({ width }), compress);
+}
+
+async function imageSize(uri: string): Promise<{ width: number; height: number }> {
+  const context = ImageManipulator.manipulate(uri);
+  try {
+    const image = await context.renderAsync();
+    const size = { width: image.width, height: image.height };
+    image.release();
+    return size;
+  } finally {
+    context.release();
+  }
 }
 
 async function readBytes(uri: string): Promise<ArrayBuffer> {
@@ -158,11 +236,10 @@ export async function uploadPlacePhoto(
   asUser?: UploadAsUser,
 ): Promise<UploadedPhoto> {
   const sb = requireSupabase();
-  const [fullUri, previewUri] = await Promise.all([
+  const [fullBytes, previewBytes] = await Promise.all([
     resizeToJpeg(sourceUri, FULL_WIDTH, 0.82),
     resizeToJpeg(sourceUri, PREVIEW_WIDTH, 0.6),
   ]);
-  const [fullBytes, previewBytes] = await Promise.all([readBytes(fullUri), readBytes(previewUri)]);
   const path = asUser ? `${placeId}/${asUser.userId}/${randomId()}.jpg` : `${placeId}/${randomId()}.jpg`;
 
   const full = await sb.storage.from(PHOTO_BUCKET).upload(path, fullBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
@@ -194,11 +271,10 @@ export async function uploadPlacePhoto(
  */
 export async function uploadSuggestionPhoto(suggestionId: string, userId: string, sourceUri: string): Promise<void> {
   const sb = requireSupabase();
-  const [fullUri, previewUri] = await Promise.all([
+  const [fullBytes, previewBytes] = await Promise.all([
     resizeToJpeg(sourceUri, FULL_WIDTH, 0.82),
     resizeToJpeg(sourceUri, PREVIEW_WIDTH, 0.6),
   ]);
-  const [fullBytes, previewBytes] = await Promise.all([readBytes(fullUri), readBytes(previewUri)]);
   const path = `suggestions/${userId}/${suggestionId}/${randomId()}.jpg`;
   const remove = () => Promise.all([sb.storage.from(PHOTO_BUCKET).remove([path]), sb.storage.from(PREVIEW_BUCKET).remove([path])]);
 
@@ -222,7 +298,7 @@ export async function uploadSuggestionPhoto(suggestionId: string, userId: string
  */
 export async function uploadSuggestionMenu(suggestionId: string, userId: string, sourceUri: string): Promise<void> {
   const sb = requireSupabase();
-  const bytes = await readBytes(await resizeToJpeg(sourceUri, MENU_WIDTH, 0.85));
+  const bytes = await resizeToJpeg(sourceUri, MENU_WIDTH, 0.85);
   const path = `suggestions/${userId}/${suggestionId}/${randomId()}.jpg`;
   const upload = await sb.storage.from(MENU_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
   if (upload.error) throw new Error(upload.error.message);
@@ -236,14 +312,14 @@ export async function uploadSuggestionMenu(suggestionId: string, userId: string,
 /** Center-crops to a square, uploads to avatars/{user}/… and returns the storage path. */
 export async function uploadAvatar(userId: string, sourceUri: string): Promise<string> {
   const sb = requireSupabase();
-  const original = await ImageManipulator.manipulate(sourceUri).renderAsync();
+  const original = await imageSize(sourceUri);
   const side = Math.min(original.width, original.height);
-  const image = await ImageManipulator.manipulate(sourceUri)
-    .crop({ originX: (original.width - side) / 2, originY: (original.height - side) / 2, width: side, height: side })
-    .resize({ width: Math.min(side, AVATAR_SIZE) })
-    .renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
-  const bytes = await readBytes(saved.uri);
+  const bytes = await renderJpeg(
+    ImageManipulator.manipulate(sourceUri)
+      .crop({ originX: (original.width - side) / 2, originY: (original.height - side) / 2, width: side, height: side })
+      .resize({ width: Math.min(side, AVATAR_SIZE) }),
+    0.85,
+  );
   const path = `${userId}/${randomId()}.jpg`;
   const { error } = await sb.storage.from(AVATAR_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
   if (error) throw new Error(error.message);
@@ -260,7 +336,7 @@ export class MenuLimitError extends Error {
 /** Uploads a menu or opening hours photo to place-menus/{place}/{user}/… and inserts the place_menus row; live right away. */
 export async function uploadPlaceMenu(placeId: string, userId: string, sourceUri: string, kind: MenuKind = 'menu'): Promise<void> {
   const sb = requireSupabase();
-  const bytes = await readBytes(await resizeToJpeg(sourceUri, MENU_WIDTH, 0.85));
+  const bytes = await resizeToJpeg(sourceUri, MENU_WIDTH, 0.85);
   const path = `${placeId}/${userId}/${randomId()}.jpg`;
   const upload = await sb.storage.from(MENU_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
   if (upload.error) throw new Error(upload.error.message);
@@ -302,7 +378,7 @@ export async function createWifiNote(
   const sb = requireSupabase();
   let path: string | null = null;
   if (input.photoUri) {
-    const bytes = await readBytes(await resizeToJpeg(input.photoUri, MENU_WIDTH, 0.85));
+    const bytes = await resizeToJpeg(input.photoUri, MENU_WIDTH, 0.85);
     path = `${placeId}/${userId}/${randomId()}.jpg`;
     const upload = await sb.storage.from(WIFI_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
     if (upload.error) throw new Error(upload.error.message);
@@ -352,15 +428,14 @@ export interface CityCoverSubmission {
 /** Uploads a cover suggestion to city-covers/{city}/{user}/… and inserts a pending city_cover_submissions row. */
 export async function uploadCityCover(cityId: string, userId: string, sourceUri: string): Promise<CityCoverSubmission> {
   const sb = requireSupabase();
-  const original = await ImageManipulator.manipulate(sourceUri).renderAsync();
+  const original = await imageSize(sourceUri);
   if (original.height >= original.width) throw new CityCoverShapeError('portrait');
   if (original.width < CITY_COVER_MIN_WIDTH) throw new CityCoverShapeError('too_small');
 
-  const [fullUri, thumbUri] = await Promise.all([
+  const [fullBytes, thumbBytes] = await Promise.all([
     resizeToJpeg(sourceUri, Math.min(original.width, CITY_COVER_WIDTH), 0.82),
     resizeToJpeg(sourceUri, CITY_COVER_THUMB_WIDTH, 0.75),
   ]);
-  const [fullBytes, thumbBytes] = await Promise.all([readBytes(fullUri), readBytes(thumbUri)]);
   const base = `${cityId}/${userId}/${randomId()}`;
   const fullPath = `${base}.jpg`;
   const thumbPath = `${base}-thumb.jpg`;

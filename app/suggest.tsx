@@ -21,6 +21,7 @@ import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
   MAX_USER_PHOTOS_PER_UPLOAD,
   pickImages,
+  releasePickedImage,
   takePhoto,
   uploadPlaceMenu,
   uploadPlacePhoto,
@@ -326,6 +327,9 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
         }
       }
       await clearSuggestionDraft();
+      for (const uri of [...photos, ...menus]) releasePickedImage(uri);
+      setPhotos([]);
+      setMenus([]);
       setFailedPhotos(failed);
       setFailedMenus(menusFailed);
       setPublishedSlug(result.placeSlug);
@@ -553,7 +557,10 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                       <View key={uri} style={styles.thumb}>
                         <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
                         <Pressable
-                          onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                          onPress={() => {
+                            releasePickedImage(uri);
+                            setPhotos((p) => p.filter((u) => u !== uri));
+                          }}
                           disabled={busy}
                           hitSlop={6}
                           accessibilityRole="button"
@@ -701,7 +708,10 @@ function SuggestScreen({ presetCitySlug, presetName }: { presetCitySlug: string 
                             <View key={uri} style={styles.thumb}>
                               <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
                               <Pressable
-                                onPress={() => setMenus((m) => m.filter((u) => u !== uri))}
+                                onPress={() => {
+                                  releasePickedImage(uri);
+                                  setMenus((m) => m.filter((u) => u !== uri));
+                                }}
                                 disabled={busy}
                                 hitSlop={6}
                                 accessibilityRole="button"
