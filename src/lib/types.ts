@@ -105,7 +105,13 @@ export type FactKey =
   | 'price_range'
   | 'day_pass'
   | 'week_pass'
-  | 'month_pass';
+  | 'month_pass'
+  | 'internet_fee'
+  | 'power_outlets'
+  | 'focus'
+  | 'calls'
+  | 'outdoor_seating'
+  | 'wheelchair';
 
 /** A pass price. For day_pass an amount of 0 means access is free and no day pass is needed. */
 export interface DayPassValue {
@@ -117,8 +123,9 @@ export interface DayPassValue {
 
 /**
  * Booleans for yes/no facts (wifi also 'unreliable'), 1–4 for price_range, 'welcome' | 'not_allowed'
- * for laptops, a weekly schedule for opening_hours (free text from older app versions) and a weekly
- * laptop policy for laptop_hours.
+ * for laptops, a weekly schedule for opening_hours (free text from older app versions), a weekly
+ * laptop policy for laptop_hours, and the place column values for internet_fee, power_outlets, focus,
+ * calls and wheelchair (outdoor_seating is a boolean).
  */
 export type FactValue = boolean | number | string | DayPassValue | WeeklyHours | LaptopHours;
 
