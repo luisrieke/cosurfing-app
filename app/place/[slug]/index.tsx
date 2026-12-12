@@ -697,6 +697,7 @@ export default function PlaceScreen() {
                         height={galleryHeight}
                         loading={false}
                         onDeleted={() => void photosQuery.refetch(true)}
+                        onSignIn={() => requireUser(`/place/${slug}`)}
                       />
                     </View>
                   ) : null}
