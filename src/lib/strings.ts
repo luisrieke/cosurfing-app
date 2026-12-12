@@ -95,7 +95,7 @@ export const strings = {
     howSteps: [
       { title: 'Every place on the map', body: 'We collect coworking spaces, cafés with Wi‑Fi, libraries, climbing gyms with workspaces and laptop-friendly hotel lobbies from OpenStreetMap and read the facts on their own websites.' },
       { title: 'Measured, not guessed', body: 'Members run speed tests on site. Download speed counts more than any claim on a website.' },
-      { title: 'Rated by people who work there', body: 'Wi‑Fi, outlets, noise, comfort and value — rated separately, so the score means something.' },
+      { title: 'Rated by people who work there', body: 'Wi‑Fi, outlets, noise, comfort, value and how welcome you feel — rated separately, so the score means something.' },
     ],
   },
   city: {
@@ -508,6 +508,8 @@ export const strings = {
       quiet: 'Quiet',
       comfort: 'Comfort',
       value: 'Value',
+      staff: 'Friendly staff',
+      welcome: 'Welcoming',
     },
     callsOkShare: (pct: number, n: number) => `${pct}% say calls are fine (${n} ${n === 1 ? 'answer' : 'answers'})`,
     speedTests: 'Speed tests',
@@ -548,6 +550,8 @@ export const strings = {
     quiet: 'Quiet',
     comfort: 'Comfort (seats, desks, light)',
     value: 'Value for money',
+    staff: 'Friendly staff',
+    welcome: 'Welcome to stay and work',
     wifiUnreliable: 'Yes, but unreliable',
     callsOk: 'Can you take video calls here?',
     callsOkYes: 'Calls OK',
