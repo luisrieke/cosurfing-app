@@ -43,6 +43,7 @@ const NEAR_ME_TARGET = 80;
 // MapLibre (web) uses 512px tiles, react-native-maps' zoom maths 256px.
 const TILE_SIZE = Platform.OS === 'web' ? 512 : 256;
 const PLACE_ZOOM = 16;
+const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
@@ -298,7 +299,7 @@ export default function HomeScreen() {
   const openArea = (a: SearchArea) => {
     setSelectedId(null);
     setPickedCountry(a.kind === 'country' ? a : null);
-    mapRef.current?.fitBounds(a);
+    mapRef.current?.fitBounds(a, undefined, a.kind === 'district' ? DISTRICT_MAX_ZOOM : undefined);
   };
 
   const openPlace = (p: PlaceSearchResult) => {

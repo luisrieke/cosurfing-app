@@ -14,6 +14,9 @@ interface PhotonFeature {
     countrycode?: string;
     state?: string;
     county?: string;
+    city?: string;
+    /** [west, north, east, south]; only for features OpenStreetMap has as an area. */
+    extent?: number[];
     osm_value?: string;
     osm_key?: string;
     type?: string;
@@ -49,6 +52,67 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
       region: p.state,
     });
     if (results.length >= 6) break;
+  }
+  return results;
+}
+
+export interface DistrictCandidate {
+  name: string;
+  cityName: string;
+  countryCode: string;
+  countryName: string;
+  south: number;
+  north: number;
+  west: number;
+  east: number;
+}
+
+const districtPlaceTypes = new Set(['suburb', 'quarter', 'neighbourhood', 'borough', 'city_district']);
+// Half the side of the box around a neighbourhood that OpenStreetMap only has as a point (about 1.3 km across).
+const POINT_HALF_SPAN = 0.006;
+
+/**
+ * Neighbourhoods and city districts ("Montmartre", "11e Arrondissement", "Kreuzberg") from Photon, with
+ * the box each one covers. Hamlets and villages are left out: those are towns, not parts of a city.
+ */
+export async function searchDistrictCandidates(query: string, signal?: AbortSignal): Promise<DistrictCandidate[]> {
+  const q = query.trim();
+  if (q.length < 3) return [];
+  const params = new URLSearchParams({ q, limit: '10', lang: 'en' });
+  const url = `${PHOTON_URL}?${params.toString()}&layer=district&layer=locality`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`District search failed (${res.status})`);
+  const json = (await res.json()) as { features?: PhotonFeature[] };
+  const seen = new Set<string>();
+  const results: DistrictCandidate[] = [];
+  for (const f of json.features ?? []) {
+    const p = f.properties;
+    if (!p.name || !p.city || !p.countrycode || !p.country) continue;
+    const isPlace = p.osm_key === 'place' && p.osm_value !== undefined && districtPlaceTypes.has(p.osm_value);
+    const isBoundary = p.osm_key === 'boundary' && p.osm_value === 'administrative';
+    if (!isPlace && !isBoundary) continue;
+    if (p.name.toLowerCase() === p.city.toLowerCase()) continue;
+    const key = `${p.name.toLowerCase()}|${p.city.toLowerCase()}|${p.countrycode.toUpperCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const [lng, lat] = f.geometry.coordinates;
+    const [west, north, east, south] = p.extent ?? [];
+    const box =
+      west !== undefined && north !== undefined && east !== undefined && south !== undefined
+        ? { west, north, east, south }
+        : {
+            south: lat - POINT_HALF_SPAN,
+            north: lat + POINT_HALF_SPAN,
+            west: lng - POINT_HALF_SPAN / Math.cos((lat * Math.PI) / 180),
+            east: lng + POINT_HALF_SPAN / Math.cos((lat * Math.PI) / 180),
+          };
+    results.push({
+      name: p.name,
+      cityName: p.city,
+      countryCode: p.countrycode.toUpperCase(),
+      countryName: p.country,
+      ...box,
+    });
   }
   return results;
 }

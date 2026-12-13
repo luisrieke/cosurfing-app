@@ -710,12 +710,15 @@ export const strings = {
     rankingsTitle: (country: string) => `Rankings for ${country}`,
   },
   globalSearch: {
-    placeholder: 'Search a country, city, region or place…',
+    placeholder: 'Search a country, city, neighbourhood or place…',
     areas: 'Regions & countries',
     cities: 'Cities',
+    districts: 'Neighbourhoods',
     places: 'Places',
     noMatch: 'No city or place matches your search.',
-    areaKind: { island: 'Island', region: 'Region', country: 'Country' },
+    areaKind: { island: 'Island', region: 'Region', country: 'Country', district: 'Neighbourhood' },
+    districtMeta: (city: string, country: string, places: number) =>
+      `${city}, ${country} · ${places.toLocaleString('en-US')} ${places === 1 ? 'place' : 'places'}`,
     areaMeta: (kind: string, country: string | null, places: number, cities: number) =>
       [
         kind,

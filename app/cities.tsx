@@ -118,7 +118,7 @@ export default function CitiesScreen() {
                   router.push(countryPath(countrySlug(a.name)));
                   return;
                 }
-                const view = boundsView(a);
+                const view = boundsView(a, undefined, a.kind === 'district' ? 15 : 13);
                 router.push({
                   pathname: '/',
                   params: { lat: String(view.center.lat), lng: String(view.center.lng), zoom: String(view.zoom) },
