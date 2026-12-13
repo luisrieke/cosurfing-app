@@ -1,3 +1,4 @@
+import { searchDistrictCandidates } from './citySearch';
 import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
@@ -424,6 +425,41 @@ export async function searchAreas(q: string, limit = 3): Promise<SearchArea[]> {
   if (error?.code === 'PGRST202') return [];
   throwIf(error);
   return (data ?? []) as SearchArea[];
+}
+
+/**
+ * Neighbourhoods matching the search ("Montmartre", "Le Marais", "Kreuzberg") that have published
+ * places, with the number of places in the box each one covers.
+ */
+export async function searchDistricts(q: string, limit = 3): Promise<SearchArea[]> {
+  const candidates = await searchDistrictCandidates(q);
+  if (candidates.length === 0) return [];
+  const { data, error } = await requireSupabase().rpc('count_places_in_boxes', {
+    p_boxes: candidates.map(({ south, north, west, east }) => ({ south, north, west, east })),
+  });
+  // PGRST202: the RPC does not exist yet (database without the district search migration).
+  if (error?.code === 'PGRST202') return [];
+  throwIf(error);
+  const counts = new Map(((data ?? []) as { idx: number; place_count: number }[]).map((r) => [r.idx, r.place_count]));
+  return candidates
+    .map(
+      (c, i): SearchArea => ({
+        key: `district:${c.countryCode}:${c.cityName}:${c.name}`,
+        kind: 'district',
+        name: c.name,
+        country_code: c.countryCode,
+        country_name: c.countryName,
+        city_name: c.cityName,
+        city_count: 1,
+        place_count: counts.get(i) ?? 0,
+        south: c.south,
+        north: c.north,
+        west: c.west,
+        east: c.east,
+      }),
+    )
+    .filter((d) => d.place_count > 0)
+    .slice(0, limit);
 }
 
 /** Every live city that has places, for the zoomed-out map overview (paged: the API caps rows at 1,000). */

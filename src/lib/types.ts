@@ -834,15 +834,20 @@ export interface PlaceSearchResult {
   country_name: string;
 }
 
-export type SearchAreaKind = 'island' | 'region' | 'country';
+export type SearchAreaKind = 'island' | 'region' | 'country' | 'district';
 
-/** Row of `search_areas`: an island, region or country, with the box its cities span. */
+/**
+ * Row of `search_areas`: an island, region or country, with the box its cities span. A district is a
+ * neighbourhood found in OpenStreetMap (`searchDistricts`), with the box it covers and its city.
+ */
 export interface SearchArea {
   key: string;
   kind: SearchAreaKind;
   name: string;
   country_code: string;
   country_name: string;
+  /** Districts only: the city the neighbourhood belongs to. */
+  city_name?: string | null;
   city_count: number;
   place_count: number;
   south: number;

@@ -9,13 +9,14 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { useQuery } from '@/hooks/useQuery';
 import { isSupabaseConfigured } from '@/lib/env';
-import { listCities, searchAreas, searchPlaces } from '@/lib/queries';
+import { listCities, searchAreas, searchDistricts, searchPlaces } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import type { CityListItem, PlaceSearchResult, SearchArea } from '@/lib/types';
 
 const MAX_AREAS = 3;
 const MAX_CITIES = 4;
+const MAX_DISTRICTS = 3;
 const MAX_PLACES = 6;
 
 interface GlobalSearchProps {
@@ -35,7 +36,7 @@ type Row =
   | { kind: 'place'; place: PlaceSearchResult };
 
 /**
- * One search field for regions, cities and places. Results drop down in three groups; picking one hands
+ * One search field for regions, cities, neighbourhoods and places. Results drop down in groups; picking one hands
  * it to the screen, which decides what to do (fly the map there, open the page, ...). Enter picks the
  * first result.
  */
@@ -52,6 +53,8 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
     () => listCities({ q, sort: 'population', limit: MAX_CITIES, offset: 0 }),
     searchable,
   );
+  // Neighbourhoods come from OpenStreetMap; a failed lookup only leaves their group out.
+  const districts = useQuery(`global-search-districts:${q}`, () => searchDistricts(q, MAX_DISTRICTS).catch(() => []), searchable);
   const places = useQuery(`global-search-places:${q}`, () => searchPlaces(q, MAX_PLACES), searchable);
 
   useEffect(
@@ -63,13 +66,17 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
 
   const areaRows = searchable ? (areas.data ?? []) : [];
   const cityRows = searchable ? (cities.data?.items ?? []) : [];
+  // A neighbourhood that is also one of our cities ("Brooklyn") is shown as the city.
+  const cityNames = new Set(cityRows.map((c) => c.name.toLowerCase()));
+  const districtRows = searchable ? (districts.data ?? []).filter((d) => !cityNames.has(d.name.toLowerCase())) : [];
   const placeRows = searchable ? (places.data ?? []) : [];
   const rows: Row[] = [
     ...areaRows.map((area): Row => ({ kind: 'area', area })),
     ...cityRows.map((city): Row => ({ kind: 'city', city })),
+    ...districtRows.map((area): Row => ({ kind: 'area', area })),
     ...placeRows.map((place): Row => ({ kind: 'place', place })),
   ];
-  const loading = searchable && (areas.loading || cities.loading || places.loading);
+  const loading = searchable && (areas.loading || cities.loading || districts.loading || places.loading);
   const typing = query.trim().length >= 2;
   // Results of an older query stay visible until the new ones arrive, so the list does not flicker.
   const show = open && typing;
@@ -101,6 +108,43 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
     onClose: () => setOpen(false),
   });
 
+  const areaRow = (area: SearchArea, i: number) => (
+    <Pressable
+      key={area.key}
+      onPress={() => pick({ kind: 'area', area })}
+      onHoverIn={() => nav.setActive(i)}
+      accessibilityRole="button"
+      accessibilityLabel={
+        area.kind === 'country'
+          ? area.name
+          : area.kind === 'district'
+            ? `${area.name}, ${area.city_name}, ${area.country_name}`
+            : `${area.name}, ${area.country_name}`
+      }
+      accessibilityState={{ selected: nav.active === i }}
+      style={({ pressed }) => [styles.row, (pressed || nav.active === i) && styles.pressed]}
+    >
+      <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+        <Icon name={area.kind === 'country' ? 'flag' : area.kind === 'district' ? 'compass' : 'map'} size={16} color={colors.accent} />
+      </View>
+      <View style={styles.rowText}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {area.name}
+        </Text>
+        <Text variant="caption" tone="muted" numberOfLines={1}>
+          {area.kind === 'district'
+            ? strings.globalSearch.districtMeta(area.city_name ?? '', area.country_name, area.place_count)
+            : strings.globalSearch.areaMeta(
+                strings.globalSearch.areaKind[area.kind],
+                area.kind === 'country' ? null : area.country_name,
+                area.place_count,
+                area.city_count,
+              )}
+        </Text>
+      </View>
+    </Pressable>
+  );
+
   return (
     <View style={[styles.wrap, style]}>
       <SearchField
@@ -129,34 +173,7 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
       {show ? (
         <Glass variant="strong" style={[styles.dropdown, large && styles.dropdownLarge]}>
           {areaRows.length > 0 ? <Text variant="caption" tone="muted" style={styles.group}>{strings.globalSearch.areas}</Text> : null}
-          {areaRows.map((area, i) => (
-            <Pressable
-              key={area.key}
-              onPress={() => pick({ kind: 'area', area })}
-              onHoverIn={() => nav.setActive(i)}
-              accessibilityRole="button"
-              accessibilityLabel={area.kind === 'country' ? area.name : `${area.name}, ${area.country_name}`}
-              accessibilityState={{ selected: nav.active === i }}
-              style={({ pressed }) => [styles.row, (pressed || nav.active === i) && styles.pressed]}
-            >
-              <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
-                <Icon name={area.kind === 'country' ? 'flag' : 'map'} size={16} color={colors.accent} />
-              </View>
-              <View style={styles.rowText}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {area.name}
-                </Text>
-                <Text variant="caption" tone="muted" numberOfLines={1}>
-                  {strings.globalSearch.areaMeta(
-                    strings.globalSearch.areaKind[area.kind],
-                    area.kind === 'country' ? null : area.country_name,
-                    area.place_count,
-                    area.city_count,
-                  )}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+          {areaRows.map((area, i) => areaRow(area, i))}
           {cityRows.length > 0 ? <Text variant="caption" tone="muted" style={styles.group}>{strings.globalSearch.cities}</Text> : null}
           {cityRows.map((city, k) => {
             const i = areaRows.length + k;
@@ -184,9 +201,11 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
               </Pressable>
             );
           })}
+          {districtRows.length > 0 ? <Text variant="caption" tone="muted" style={styles.group}>{strings.globalSearch.districts}</Text> : null}
+          {districtRows.map((area, k) => areaRow(area, areaRows.length + cityRows.length + k))}
           {placeRows.length > 0 ? <Text variant="caption" tone="muted" style={styles.group}>{strings.globalSearch.places}</Text> : null}
           {placeRows.map((place, j) => {
-            const i = areaRows.length + cityRows.length + j;
+            const i = areaRows.length + cityRows.length + districtRows.length + j;
             return (
               <Pressable
                 key={place.id}
