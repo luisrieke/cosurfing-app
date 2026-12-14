@@ -18,6 +18,12 @@ const MAX_AREAS = 3;
 const MAX_CITIES = 4;
 const MAX_DISTRICTS = 3;
 const MAX_PLACES = 6;
+/** Regions and cities are searched from two letters on; places, of which there are far more, from three. */
+const MIN_PLACE_QUERY = 3;
+/** Wait for a pause in typing before searching. */
+const DEBOUNCE_MS = 250;
+/** Results stay reusable this long, so deleting a letter shows the earlier results at once. */
+const CACHE_MS = 5 * 60_000;
 
 interface GlobalSearchProps {
   onSelectArea: (area: SearchArea) => void;
@@ -44,18 +50,26 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const q = useDebounced(query.trim(), 200);
+  const q = useDebounced(query.trim(), DEBOUNCE_MS);
   const searchable = q.length >= 2 && isSupabaseConfigured;
+  const placesSearchable = searchable && q.length >= MIN_PLACE_QUERY;
+  const cache = { cacheMs: CACHE_MS };
 
-  const areas = useQuery(`global-search-areas:${q}`, () => searchAreas(q, MAX_AREAS), searchable);
+  const areas = useQuery(`global-search-areas:${q}`, () => searchAreas(q, MAX_AREAS), searchable, cache);
   const cities = useQuery(
     `global-search-cities:${q}`,
     () => listCities({ q, sort: 'population', limit: MAX_CITIES, offset: 0 }),
     searchable,
+    cache,
   );
   // Neighbourhoods come from OpenStreetMap; a failed lookup only leaves their group out.
-  const districts = useQuery(`global-search-districts:${q}`, () => searchDistricts(q, MAX_DISTRICTS).catch(() => []), searchable);
-  const places = useQuery(`global-search-places:${q}`, () => searchPlaces(q, MAX_PLACES), searchable);
+  const districts = useQuery(
+    `global-search-districts:${q}`,
+    () => searchDistricts(q, MAX_DISTRICTS).catch(() => []),
+    searchable,
+    cache,
+  );
+  const places = useQuery(`global-search-places:${q}`, () => searchPlaces(q, MAX_PLACES), placesSearchable, cache);
 
   useEffect(
     () => () => {
@@ -69,14 +83,15 @@ export function GlobalSearch({ onSelectArea, onSelectCity, onSelectPlace, onChan
   // A neighbourhood that is also one of our cities ("Brooklyn") is shown as the city.
   const cityNames = new Set(cityRows.map((c) => c.name.toLowerCase()));
   const districtRows = searchable ? (districts.data ?? []).filter((d) => !cityNames.has(d.name.toLowerCase())) : [];
-  const placeRows = searchable ? (places.data ?? []) : [];
+  const placeRows = placesSearchable ? (places.data ?? []) : [];
   const rows: Row[] = [
     ...areaRows.map((area): Row => ({ kind: 'area', area })),
     ...cityRows.map((city): Row => ({ kind: 'city', city })),
     ...districtRows.map((area): Row => ({ kind: 'area', area })),
     ...placeRows.map((place): Row => ({ kind: 'place', place })),
   ];
-  const loading = searchable && (areas.loading || cities.loading || districts.loading || places.loading);
+  const loading =
+    searchable && (areas.loading || cities.loading || districts.loading || (placesSearchable && places.loading));
   const typing = query.trim().length >= 2;
   // Results of an older query stay visible until the new ones arrive, so the list does not flicker.
   const show = open && typing;

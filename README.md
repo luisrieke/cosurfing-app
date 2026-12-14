@@ -26,6 +26,10 @@ app/                     Expo Router routes
   country/[country]/     Country page (/country/sri-lanka, /country/sri-lanka/coworkings): best places of
                          every town in the country, region filter, town list, share link (get_country,
                          get_country_ranking); countries are found by the search and on the map
+  area/[area]/           Area page (/area/bali, /area/sri-lanka-south-coast, /area/southern-province-sri-lanka):
+                         the same page for an island, a curated travel region (public.areas) or a province /
+                         state from cities.region (slug "<region>-<country>"); opened from the search
+                         (get_area, get_area_ranking, get_area_cities, list_areas)
   place/[slug]/          Place profile (score, hard facts, website facts, reviews, speed test), review form, report
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
