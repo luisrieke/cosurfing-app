@@ -13,7 +13,7 @@ import { formatDate, slugify } from '@/lib/format';
 import type { WeeklyHours } from '@/lib/hours';
 import { formatWeekSummary } from '@/lib/hoursText';
 import { adminApproveSuggestion, adminGetSuggestions, adminSetSuggestionStatus } from '@/lib/queries';
-import { signedPhotoUrls } from '@/lib/storage';
+import { menuUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceSuggestion } from '@/lib/types';
@@ -200,7 +200,8 @@ function SuggestionFindings({ s, photoUrls }: { s: PlaceSuggestion; photoUrls: M
   if (s.research_status === 'failed' && r?.error) lines.push(`Research failed: ${r.error}`);
   const point = suggestionPoint(s);
   const photos = s.status === 'pending' ? s.photos : [];
-  if (lines.length === 0 && photos.length === 0) return null;
+  const menus = s.status === 'pending' ? (s.menus ?? []) : [];
+  if (lines.length === 0 && photos.length === 0 && menus.length === 0) return null;
   return (
     <View style={styles.notes}>
       {lines.map((line) => (
@@ -228,6 +229,15 @@ function SuggestionFindings({ s, photoUrls }: { s: PlaceSuggestion; photoUrls: M
               </View>
             );
           })}
+        </View>
+      ) : null}
+      {menus.length > 0 ? (
+        <View style={styles.thumbs}>
+          {menus.map((p) => (
+            <View key={p.path} style={styles.thumb}>
+              <Image source={{ uri: menuUrl(p.path) }} style={styles.thumbImage} contentFit="cover" />
+            </View>
+          ))}
         </View>
       ) : null}
     </View>

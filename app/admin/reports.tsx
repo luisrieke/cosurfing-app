@@ -9,7 +9,7 @@ import { Badge, Button, Chip, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { REPORT_KINDS } from '@/lib/placeReports';
+import { NO_WORK_REASONS, REPORT_KINDS } from '@/lib/placeReports';
 import { adminGetReports, adminSetReportStatus } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
@@ -68,8 +68,13 @@ export default function AdminReports() {
                 <>
                   <Badge label={r.status} tone={r.status === 'open' ? 'danger' : 'success'} />
                   {r.kind !== 'other' ? (
-                    <Badge label={REPORT_KINDS[r.kind]?.label ?? r.kind} tone={r.kind === 'closed' ? 'warning' : 'accent'} />
+                    <Badge
+                      label={REPORT_KINDS[r.kind]?.label ?? r.kind}
+                      tone={r.kind === 'no_work' ? 'danger' : r.kind === 'closed' ? 'warning' : 'accent'}
+                    />
                   ) : null}
+                  {r.kind === 'no_work' && r.reason ? <Badge label={NO_WORK_REASONS[r.reason].label} tone="danger" /> : null}
+                  {r.kind === 'no_work' && r.place?.no_work_flag ? <Badge label={strings.admin.noWorkFlagShown} tone="warning" /> : null}
                   <Text variant="caption" tone="faint">
                     {formatDateTime(r.created_at)}
                   </Text>
@@ -78,7 +83,9 @@ export default function AdminReports() {
               right={
                 <View style={styles.rowActions}>
                   {r.place ? <Button title="Edit place" size="sm" variant="ghost" onPress={() => router.push(`/admin/places/${r.place!.id}`)} /> : null}
-                  {r.status === 'open' ? (
+                  {r.status === 'open' && (r.kind === 'closed' || r.kind === 'no_work') ? (
+                    <Button title={strings.admin.decideOnVerify} size="sm" variant="secondary" onPress={() => router.push('/admin/verify')} />
+                  ) : r.status === 'open' ? (
                     <Button title={strings.admin.resolve} size="sm" variant="secondary" loading={busy === r.id} onPress={() => setStatus(r.id, 'resolved')} />
                   ) : (
                     <Button title={strings.admin.reopen} size="sm" variant="ghost" loading={busy === r.id} onPress={() => setStatus(r.id, 'open')} />

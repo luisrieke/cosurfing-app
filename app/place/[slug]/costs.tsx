@@ -8,6 +8,7 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Button, CategoryBadge, EmptyState, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { MAX_MENU_PHOTOS_PER_UPLOAD, MenuLimitError, deletePlaceMenu, pickImages, uploadPlaceMenu } from '@/lib/photoUpload';
 import { deleteOffer, getPlaceBySlug, getPlaceMenus, getPlaceOffers } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -15,9 +16,9 @@ import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceMenu, PlaceOffer } from '@/lib/types';
 
 export default function CostsRoute() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
   return (
-    <RequireAuth title={strings.costs.screenTitle} message={strings.costs.signIn} redirect={`/place/${slug}/costs`}>
+    <RequireAuth title={strings.costs.screenTitle} message={strings.costs.signIn} redirect={withFrom(`/place/${slug}/costs`, from)}>
       <CostsScreen key={slug} slug={slug!} />
     </RequireAuth>
   );
@@ -25,6 +26,7 @@ export default function CostsRoute() {
 
 function CostsScreen({ slug }: { slug: string }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { user } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
@@ -38,7 +40,7 @@ function CostsScreen({ slug }: { slug: string }) {
   const [menuError, setMenuError] = useState<string | null>(null);
   const [menuSaved, setMenuSaved] = useState(0);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
   const removeOffer = async (o: PlaceOffer) => {
     setOfferError(null);
@@ -152,7 +154,7 @@ function CostsScreen({ slug }: { slug: string }) {
         </View>
       ) : null}
 
-      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
     </Screen>
   );
 }

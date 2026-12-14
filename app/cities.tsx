@@ -26,6 +26,7 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
 import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
+import { boundsView } from '@/lib/geo';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { findCityByNameAndCountry, listCities } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -112,7 +113,18 @@ export default function CitiesScreen() {
             </Text>
             <GlobalSearch
               onChangeQuery={setQuery}
-              onSelectArea={(a) => router.push(searchAreaPath(a))}
+              onSelectArea={(a) => {
+                // Islands, regions and countries have their own page; a neighbourhood opens on the map.
+                if (a.kind !== 'district') {
+                  router.push(searchAreaPath(a));
+                  return;
+                }
+                const view = boundsView(a, undefined, 15);
+                router.push({
+                  pathname: '/',
+                  params: { lat: String(view.center.lat), lng: String(view.center.lng), zoom: String(view.zoom) },
+                });
+              }}
               onSelectCity={(c) => router.push(`/${c.slug}`)}
               onSelectPlace={(p) => router.push(`/place/${p.slug}`)}
               large

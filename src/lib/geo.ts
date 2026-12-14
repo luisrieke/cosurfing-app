@@ -51,13 +51,14 @@ export async function openDirections(target: LatLng, label: string): Promise<voi
 export function boundsView(
   b: { south: number; north: number; west: number; east: number },
   size: { width: number; height: number } = { width: 360, height: 480 },
+  maxZoom = 13,
 ): { center: LatLng; zoom: number } {
   const center = { lat: (b.south + b.north) / 2, lng: (b.west + b.east) / 2 };
   const lngSpan = Math.max(b.east - b.west, 0.01);
   const latSpan = Math.max(b.north - b.south, 0.01);
   const zoomLng = Math.log2((360 * size.width) / (256 * lngSpan));
   const zoomLat = Math.log2((360 * Math.cos((center.lat * Math.PI) / 180) * size.height) / (256 * latSpan));
-  const zoom = Math.min(13, Math.max(3, Math.min(zoomLng, zoomLat)));
+  const zoom = Math.min(maxZoom, Math.max(3, Math.min(zoomLng, zoomLat)));
   return { center, zoom: Math.floor(zoom * 10) / 10 };
 }
 

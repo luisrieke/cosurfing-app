@@ -1,6 +1,6 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -25,10 +25,21 @@ const navigationTheme = {
   },
 };
 
+// On web the provider derives insets from its own position, so whenever iOS Safari scrolls the document
+// (toolbar collapse, keyboard, rubber band) the scroll offset turned into a top inset and pushed the floating
+// header down into the page. Pinning the app to the viewport keeps that offset at zero.
+const webViewport = {
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+} as unknown as ViewStyle;
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider style={Platform.OS === 'web' ? webViewport : undefined}>
         <AuthProvider>
           <ThemeProvider value={navigationTheme}>
             <StatusBar style="dark" />
