@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SignupGate } from '@/components/SignupGate';
-import { Button, Icon, Input, Notice, Text } from '@/components/ui';
+import { Button, Chip, Icon, Input, Notice, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { carriersFor, normalizeCarrier } from '@/lib/carriers';
 import { stashSpeedTest, takeStashedSpeedTest } from '@/lib/funnel';
 import { saveSpeedTest } from '@/lib/queries';
 import {
@@ -28,10 +29,13 @@ type State =
 export function SpeedTestPanel({
   placeId,
   kind = 'wifi',
+  countryCode,
   onSaved,
 }: {
   placeId: string;
   kind?: SpeedTestKind;
+  /** Country of the place, to offer its mobile carriers. */
+  countryCode?: string | null;
   onSaved: () => void;
 }) {
   const { user, refresh } = useAuth();
@@ -46,12 +50,12 @@ export function SpeedTestPanel({
     if (!mobile) return;
     let cancelled = false;
     void getSavedCarrier().then((c) => {
-      if (!cancelled) setCarrier((current) => current || c);
+      if (!cancelled && c) setCarrier((current) => current || normalizeCarrier(c, countryCode));
     });
     return () => {
       cancelled = true;
     };
-  }, [mobile]);
+  }, [mobile, countryCode]);
 
   // A result measured before signing up comes back here after the sign-in redirect.
   useEffect(() => {
@@ -100,7 +104,7 @@ export function SpeedTestPanel({
     if (!user || state.kind !== 'done') return;
     setSaving(true);
     setMessage(null);
-    const carrierName = mobile ? carrier.trim() : '';
+    const carrierName = mobile ? normalizeCarrier(carrier, countryCode) : '';
     try {
       const { verification } = await saveSpeedTest({
         placeId,
@@ -168,17 +172,7 @@ export function SpeedTestPanel({
       {state.kind === 'done' ? (
         user ? (
           <>
-            {mobile ? (
-              <Input
-                label={strings.mobile.carrierLabel}
-                optional
-                value={carrier}
-                onChangeText={setCarrier}
-                placeholder={strings.mobile.carrierPlaceholder}
-                hint={strings.mobile.carrierHint}
-                maxLength={60}
-              />
-            ) : null}
+            {mobile ? <CarrierPicker countryCode={countryCode} value={carrier} onChange={setCarrier} /> : null}
             <Input
               label={mobile ? strings.mobile.noteLabel : strings.speedtest.noteLabel}
               optional
@@ -210,6 +204,78 @@ export function SpeedTestPanel({
       )}
       <Text variant="caption" tone="faint">
         {strings.speedtest.locationNote} {strings.speedtest.provider}
+      </Text>
+    </View>
+  );
+}
+
+function CarrierPicker({
+  countryCode,
+  value,
+  onChange,
+}: {
+  countryCode?: string | null;
+  value: string;
+  onChange: (carrier: string) => void;
+}) {
+  const { local, esim } = carriersFor(countryCode);
+  const [custom, setCustom] = useState(false);
+  const listed = local.includes(value) || esim.includes(value);
+  const typing = local.length === 0 || custom || (value !== '' && !listed);
+
+  const pick = (name: string) => {
+    setCustom(false);
+    onChange(value === name ? '' : name);
+  };
+
+  return (
+    <View style={styles.carrier}>
+      <Text variant="smallStrong">
+        {strings.mobile.carrierLabel}
+        <Text variant="small" tone="muted">
+          {'  '}optional
+        </Text>
+      </Text>
+      {local.length ? (
+        <View style={styles.chips}>
+          {local.map((name) => (
+            <Chip key={name} label={name} selected={value === name} onPress={() => pick(name)} />
+          ))}
+          <Chip
+            label={strings.mobile.carrierOther}
+            icon="edit-2"
+            selected={typing}
+            onPress={() => {
+              if (typing) {
+                setCustom(false);
+                onChange('');
+              } else {
+                setCustom(true);
+                if (listed) onChange('');
+              }
+            }}
+          />
+        </View>
+      ) : null}
+      <Text variant="caption" tone="muted">
+        {strings.mobile.carrierEsim}
+      </Text>
+      <View style={styles.chips}>
+        {esim.map((name) => (
+          <Chip key={name} label={name} selected={value === name} onPress={() => pick(name)} />
+        ))}
+      </View>
+      {typing ? (
+        <Input
+          value={value}
+          onChangeText={onChange}
+          placeholder={strings.mobile.carrierPlaceholder}
+          maxLength={60}
+          autoFocus={custom}
+        />
+      ) : null}
+      <Text variant="small" tone="muted">
+        {strings.mobile.carrierHint}
       </Text>
     </View>
   );
@@ -276,6 +342,14 @@ const styles = StyleSheet.create({
   },
   note: {
     minHeight: 72,
+  },
+  carrier: {
+    gap: spacing.sm,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   actions: {
     flexDirection: 'row',

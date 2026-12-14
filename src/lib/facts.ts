@@ -15,11 +15,19 @@ export const FACT_KEYS: FactKey[] = [
   'month_pass',
   'price_range',
   'wifi',
+  'internet_fee',
+  'power_outlets',
+  'focus',
+  'calls',
   'meeting_rooms',
   'meeting_room_hour',
   'meeting_room_details',
   'phone_booths',
+  'outdoor_seating',
+  'wheelchair',
 ];
+
+const ALL_CATEGORIES: PlaceCategory[] = ['coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'];
 
 const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
   access: ['coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'],
@@ -36,7 +44,49 @@ const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
   meeting_room_hour: ['coworking', 'library', 'coliving', 'hotel'],
   meeting_room_details: ['coworking', 'library', 'coliving', 'hotel'],
   phone_booths: ['coworking', 'library', 'coliving', 'active', 'hotel'],
+  internet_fee: ALL_CATEGORIES,
+  power_outlets: ALL_CATEGORIES,
+  focus: ALL_CATEGORIES,
+  calls: ALL_CATEGORIES,
+  outdoor_seating: ['coworking', 'cafe', 'library', 'active', 'hotel'],
+  wheelchair: ALL_CATEGORIES,
 };
+
+/**
+ * Facts answered with one of the values of the place column of the same name, in the order members
+ * choose from. Keep in sync with place_fact_value_ok.
+ */
+export const CHOICE_FACT_VALUES = {
+  internet_fee: ['no', 'customers', 'yes'],
+  power_outlets: ['plenty', 'some', 'none'],
+  focus: ['great', 'okay', 'poor'],
+  calls: ['yes', 'limited', 'no'],
+  wheelchair: ['yes', 'limited', 'no'],
+} as const;
+
+export type ChoiceFactKey = keyof typeof CHOICE_FACT_VALUES;
+
+export function isChoiceFactKey(key: FactKey): key is ChoiceFactKey {
+  return key in CHOICE_FACT_VALUES;
+}
+
+export function choiceFactLabel(key: ChoiceFactKey, value: string): string {
+  const s = strings.place;
+  const labels: Record<ChoiceFactKey, Record<string, string>> = {
+    internet_fee: { no: s.internetFee_no, customers: s.internetFee_customers, yes: s.internetFee_yes },
+    power_outlets: { plenty: s.power_plenty, some: s.power_some, none: s.power_none },
+    focus: { great: s.focus_great, okay: s.focus_okay, poor: s.focus_poor },
+    calls: { yes: s.calls_yes, limited: s.calls_limited, no: s.calls_no },
+    wheelchair: { yes: strings.common.yes, limited: s.wheelchair_limited, no: strings.common.no },
+  };
+  return labels[key][value] ?? value;
+}
+
+/** What members say about a place column, if they said anything; otherwise what we have on the place. */
+export function effectiveChoice<T extends string>(key: ChoiceFactKey, current: T, summaries: FactSummary[]): T {
+  const v = communityFact(summaries, key)?.value;
+  return typeof v === 'string' && (CHOICE_FACT_VALUES[key] as readonly string[]).includes(v) ? (v as T) : current;
+}
 
 /** Facts the review form asks about for this kind of place. */
 export function factAppliesTo(key: FactKey, category: PlaceCategory): boolean {
@@ -51,7 +101,6 @@ export interface FactSource {
   author: string | null;
   isOwn: boolean;
   at: string | null;
-  snippet: string | null;
   url: string | null;
 }
 
@@ -88,12 +137,14 @@ export function passNote(v: FactValue): string | null {
 }
 
 function webSource(key: FactKey, web: WebFacts): FactSource | null {
-  if (key === 'laptop_hours' || key === 'meeting_room_details' || key === 'access') return null;
+  if (key === 'laptop_hours' || key === 'meeting_room_details' || key === 'access' || key === 'outdoor_seating' || isChoiceFactKey(key)) {
+    return null;
+  }
   const f: WebFact | undefined = key === 'wifi' ? web.wifi_mentioned : web[key];
   if (!f) return null;
   let value = f.value as FactValue;
   if (key === 'price_range' && typeof value === 'string') value = priceLevel(value)?.level ?? value;
-  return { id: 'web', from: 'web', value, author: null, isOwn: false, at: null, snippet: f.snippet, url: f.url };
+  return { id: 'web', from: 'web', value, author: null, isOwn: false, at: null, url: f.url };
 }
 
 /** Currency for day pass entries: the one on the venue website, otherwise euros. */
@@ -143,6 +194,7 @@ export function formatFactValue(key: FactKey, value: FactValue, web: WebFacts): 
   if (typeof value === 'boolean') return value ? strings.common.yes : strings.common.no;
   if (key === 'wifi' && value === 'unreliable') return s.wifi_unreliable;
   if (key === 'access' && typeof value === 'string') return accessLabel(value as PlaceAccess);
+  if (isChoiceFactKey(key) && typeof value === 'string') return choiceFactLabel(key, value);
   if (key === 'price_range' && typeof value === 'number') return priceSymbol(web).repeat(Math.min(4, Math.max(1, Math.round(value))));
   if (key === 'meeting_room_hour' && isDayPass(value)) {
     return value.amount === 0 ? s.meetingRoomFree : s.perHour(formatMoney(value.amount, value.currency));
@@ -226,7 +278,6 @@ export function summarizeFacts(web: WebFacts, entries: PlaceFactEntry[]): FactSu
         author: e.author_name,
         isOwn: e.is_own,
         at: e.updated_at,
-        snippet: null,
         url: null,
       }));
     const fromWeb = webSource(key, web);
