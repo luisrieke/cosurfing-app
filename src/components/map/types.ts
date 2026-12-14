@@ -2,11 +2,14 @@ import type { ViewStyle } from 'react-native';
 
 import type { LatLng, MyPlaceContribution, PlaceCategory } from '@/lib/types';
 
+/** What a pin stands for: a place of some category, or a time-limited retreat. */
+export type MarkerKind = PlaceCategory | 'retreat';
+
 export interface MapMarker {
   id: string;
   lat: number;
   lng: number;
-  category: PlaceCategory;
+  category: MarkerKind;
   name: string;
   /** Drawn as a green ring: light for a review or photos without a review, dark for a review with photos. */
   mine?: MyPlaceContribution;

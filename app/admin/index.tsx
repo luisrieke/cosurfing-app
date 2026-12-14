@@ -61,6 +61,12 @@ export default function AdminHome() {
           meta={counts.data && counts.data.outreachOpen > 0 ? <Badge label={strings.admin.outreachOpen(counts.data.outreachOpen)} tone="accent" /> : null}
           onPress={() => router.push('/admin/outreach')}
         />
+        <AdminRow
+          icon="calendar"
+          title={strings.retreats.admin.title}
+          subtitle={strings.retreats.admin.row}
+          onPress={() => router.push('/admin/retreats')}
+        />
         <AdminRow icon="key" title={strings.owner.admin.title} subtitle={strings.owner.admin.row} onPress={() => router.push('/admin/owners')} />
         <AdminRow icon="user-plus" title={strings.admin.members.title} subtitle={strings.admin.members.row} onPress={() => router.push('/admin/members')} />
         <AdminRow icon="award" title={strings.admin.guides.title} subtitle={strings.admin.guides.row} onPress={() => router.push('/admin/guides')} />

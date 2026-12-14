@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { categoryIcon } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { colors, shadow } from '@/lib/theme';
-import type { MyPlaceContribution, PlaceCategory } from '@/lib/types';
+import type { MyPlaceContribution } from '@/lib/types';
 
 import { FORBIDDEN_PIN_OPACITY, pinColor, pinRingColor } from './pinSvg';
+import type { MarkerKind } from './types';
 
 export function Pin({
   category,
@@ -13,7 +14,7 @@ export function Pin({
   mine,
   forbidden,
 }: {
-  category: PlaceCategory;
+  category: MarkerKind;
   selected?: boolean;
   mine?: MyPlaceContribution;
   forbidden?: boolean;

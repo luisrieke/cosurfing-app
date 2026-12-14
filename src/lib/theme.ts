@@ -27,6 +27,9 @@ export const colors = {
   activeSoft: '#D5EEEB',
   hotel: '#C0568A',
   hotelSoft: '#F8E1EC',
+  /** Retreats: time-limited events, not places. */
+  retreat: '#5B5BD6',
+  retreatSoft: '#E4E4FB',
   scoreGreat: '#2F8551',
   scoreGood: '#7BAA3A',
   scoreOkay: '#E0A21F',
