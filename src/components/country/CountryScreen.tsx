@@ -31,8 +31,9 @@ import { useAuth } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { formatMbps } from '@/lib/format';
 import { boundsView } from '@/lib/geo';
-import { getCountryCities, getCountryRanking } from '@/lib/queries';
+import { getAreaCities, getAreaRanking, getCountryCities, getCountryRanking, listCountryAreas } from '@/lib/queries';
 import {
+  areaPath,
   categoryFromSlug,
   countryDescription,
   countryPath,
@@ -45,7 +46,7 @@ import {
 import { coverUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, fontFamily, layout, radius, spacing, typography } from '@/lib/theme';
-import type { Country, GlobalRankedPlace, PlaceCategory } from '@/lib/types';
+import type { Area, Country, GlobalRankedPlace, PlaceCategory } from '@/lib/types';
 
 const PAGE_SIZE = 30;
 const GATE_AFTER = 10;
@@ -55,11 +56,14 @@ const TABS: (PlaceCategory | 'all')[] = ['all', 'coworking', 'cafe', 'library', 
 const OPTIONAL_TABS = new Set<PlaceCategory | 'all'>(['coliving', 'active', 'hotel']);
 
 /**
- * The best places across one country (/country/sri-lanka): one ranking over all its towns, filtered by
- * category and province, and every town with a link to its own ranking. The URL follows the category
- * tab, so a shared link opens the same list.
+ * The best places across one country (/country/sri-lanka) or one island or region (/area/bali): one
+ * ranking over all its towns, filtered by category and province, and every town with a link to its own
+ * ranking. The URL follows the category tab, so a shared link opens the same list.
  */
-export function CountryScreen({ country, initialCategory = null }: { country: Country; initialCategory?: RankedCategory | null }) {
+export function CountryScreen({ country, initialCategory = null }: { country: Country | Area; initialCategory?: RankedCategory | null }) {
+  const area = 'kind' in country ? country : null;
+  const scopeKey = area ? `area:${area.slug}` : `country:${country.country_code}`;
+  const pathFor = (c: RankedCategory | null = null) => (area ? areaPath(area.slug, c) : countryPath(country.slug, c));
   const router = useRouter();
   const { isDesktop, width } = useBreakpoint();
   const slow = useSlowConnection();
@@ -74,11 +78,16 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
   }, []);
 
   const ranking = usePaged<GlobalRankedPlace>(
-    `country:${country.country_code}:${category}:${region ?? ''}`,
-    (offset, limit) => getCountryRanking(country.country_code, category === 'all' ? null : category, region, limit, offset),
+    `${scopeKey}:${category}:${region ?? ''}`,
+    (offset, limit) =>
+      area
+        ? getAreaRanking(area.slug, category === 'all' ? null : category, region, limit, offset)
+        : getCountryRanking(country.country_code, category === 'all' ? null : category, region, limit, offset),
     PAGE_SIZE,
   );
-  const towns = useQuery(`country-towns:${country.country_code}`, () => getCountryCities(country.country_code));
+  const towns = useQuery(`towns:${scopeKey}`, () => (area ? getAreaCities(area.slug) : getCountryCities(country.country_code)));
+  // A country page links to its islands and regions.
+  const areas = useQuery(`country-areas:${country.country_code}`, () => listCountryAreas(country.country_code), !area);
 
   const compact = width < 640;
   const sideBySide = width >= 1024;
@@ -87,7 +96,7 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
   const year = new Date().getFullYear();
   const title = countryTitle(country.name, rankedCategory, year);
   const heading = rankedCategory ? `${RANKING_COPY[rankedCategory].best} in ${country.name}` : strings.country.heading(country.name);
-  const path = countryPath(country.slug, rankedCategory);
+  const path = pathFor(rankedCategory);
   const pageUrl = `${env.siteUrl}${path}`;
 
   const heroSource = (slow ? country.cover_thumb_url : null) ?? country.cover_url;
@@ -110,7 +119,7 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
     setCategory(t);
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const s = slugForCategory(t);
-    window.history.replaceState(window.history.state, '', countryPath(country.slug, s ? categoryFromSlug(s) : null));
+    window.history.replaceState(window.history.state, '', pathFor(s ? categoryFromSlug(s) : null));
   };
 
   const showFlash = (text: string) => {
@@ -195,16 +204,24 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
           ) : null}
           <Shade colors={['rgba(23,21,15,0.2)', 'rgba(23,21,15,0.35)', 'rgba(23,21,15,0.8)']} locations={[0, 0.45, 1]} />
           <View style={styles.heroInner}>
-            <Pressable onPress={() => router.push('/cities')} accessibilityRole="link" style={styles.back}>
+            <Pressable
+              onPress={() => router.push(area ? countryPath(area.country_slug) : '/cities')}
+              accessibilityRole="link"
+              style={styles.back}
+            >
               <Icon name="arrow-left" size={14} color="#fff" />
               <Text variant="smallStrong" style={styles.light}>
-                {strings.country.allCountries}
+                {area ? strings.area.backToCountry(area.country_name) : strings.country.allCountries}
               </Text>
             </Pressable>
             <Text variant={isDesktop ? 'display' : 'title'} style={styles.light} role="heading" aria-level={1}>
               {heading}
             </Text>
-            <Text style={styles.lightMuted}>{strings.country.subtitle(country.live_city_count, country.place_count)}</Text>
+            <Text style={styles.lightMuted}>
+              {area
+                ? strings.area.subtitle(strings.globalSearch.areaKind[area.kind], area.country_name, country.live_city_count, country.place_count)
+                : strings.country.subtitle(country.live_city_count, country.place_count)}
+            </Text>
           </View>
         </View>
 
@@ -353,19 +370,33 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
               {strings.country.rankingsTitle(country.name)}
             </Text>
             <View style={styles.linkRow}>
-              <Link href={countryPath(country.slug)} style={styles.rankingLink}>
+              <Link href={pathFor()} style={styles.rankingLink}>
                 {strings.country.heading(country.name)}
               </Link>
               {RANKING_SLUGS.map((s) => {
                 const c = categoryFromSlug(s)!;
                 return counts[c] > 0 ? (
-                  <Link key={s} href={countryPath(country.slug, c)} style={styles.rankingLink}>
+                  <Link key={s} href={pathFor(c)} style={styles.rankingLink}>
                     {`${RANKING_COPY[c].best} in ${country.name}`}
                   </Link>
                 ) : null;
               })}
             </View>
           </View>
+          {!area && (areas.data?.length ?? 0) > 0 ? (
+            <View style={styles.rankingLinks}>
+              <Text variant="heading" role="heading" aria-level={2}>
+                {strings.area.listTitle(country.name)}
+              </Text>
+              <View style={styles.linkRow}>
+                {areas.data!.map((a) => (
+                  <Link key={a.slug} href={areaPath(a.slug)} style={styles.rankingLink}>
+                    {strings.area.linkLabel(a.name, a.place_count)}
+                  </Link>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {!sideBySide ? <SuggestPlaceCta style={styles.suggest} /> : null}
         </View>
         <SiteFooter extra={country.cover_attribution ? strings.city.coverCredit(country.cover_attribution) : null} />
