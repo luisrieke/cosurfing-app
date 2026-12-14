@@ -7,8 +7,9 @@
  *   node scripts/import-db-lounges.mjs > /tmp/db-lounges.sql
  *
  * DB Lounges are not a category of their own: they are coworking spaces with access "members",
- * because only travellers with a qualifying ticket, BahnCard 100 or BahnBonus status get in. Hours,
- * free Wi-Fi, laptop desks and outlets are as DB states them, so they are stored as venue facts.
+ * because only travellers with a qualifying ticket, BahnCard 100 or BahnBonus status get in. Free
+ * Wi-Fi, laptop desks and outlets are as DB states them, so the laptop policy is stored as a venue fact.
+ * The hours are read from the listing text like any other place's, so member corrections still win.
  *
  * - A lounge that is on the map already (same slug, or the same OpenStreetMap object, e.g. crawled
  *   as a café) is updated in place and keeps its reviews and speed tests.
@@ -24,34 +25,12 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEBSITE = 'https://www.bahn.de/service/zug/db-lounge';
 const DAYS = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'];
-const DAY_NAMES = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
 const ACCESS_NOTE =
   'Entry with a same-day 1st class DB Flexpreis ticket, a BahnCard 100 1st class, or BahnBonus status plus a same-day DB long-distance ticket. BahnCard 100 and status holders may bring one guest.';
 const LOCKED = [
   'name', 'category', 'status', 'description', 'address', 'lat', 'lng', 'website', 'access', 'access_note',
   'opening_hours', 'hours', 'laptop_hours', 'wifi', 'internet_fee', 'power_outlets',
 ];
-
-function minutes(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
-
-/** Weekly schedule from the simple OSM opening_hours used in the data file (public holidays are skipped). */
-function weeklyHours(text) {
-  const hours = Object.fromEntries(DAYS.map((d) => [d, []]));
-  for (const rule of text.split(';').map((r) => r.trim())) {
-    const [days, range] = rule.split(' ');
-    const [start, end] = range.split('-').map(minutes);
-    for (const part of days.split(',')) {
-      if (part === 'PH') continue;
-      const [from, to = from] = part.split('-').map((d) => DAY_NAMES[d]);
-      if (from === undefined || to === undefined) throw new Error(`Cannot read "${text}"`);
-      for (let d = from; d <= to; d++) hours[DAYS[d]] = [[start, end]];
-    }
-  }
-  return hours;
-}
 
 if (ACCESS_NOTE.length > 200) throw new Error('ACCESS_NOTE is longer than 200 characters');
 
@@ -75,7 +54,6 @@ const items = entries.map((e) => {
     osm_type: e.osm_type ?? null,
     osm_id: e.osm_id ?? null,
     opening_hours: e.opening_hours,
-    hours: weeklyHours(e.opening_hours),
     laptop_hours: Object.fromEntries(DAYS.map((d) => [d, { mode: 'all' }])),
   };
 });
@@ -87,7 +65,7 @@ const locked = `array[${LOCKED.map((f) => `'${f}'`).join(', ')}]`;
 process.stdout.write(`with items as (
   select * from jsonb_to_recordset('${json}'::jsonb) as x(
     slug text, city_slug text, name text, description text, address text, lat double precision,
-    lng double precision, osm_type text, osm_id bigint, opening_hours text, hours jsonb, laptop_hours jsonb
+    lng double precision, osm_type text, osm_id bigint, opening_hours text, laptop_hours jsonb
   )
 ),
 matched as (
@@ -110,8 +88,7 @@ updated as (
          access = 'members',
          access_note = '${ACCESS_NOTE.replace(/'/g, "''")}',
          opening_hours = i.opening_hours,
-         hours = i.hours,
-         hours_source = 'venue',
+         hours_source = null,
          laptop_hours = i.laptop_hours,
          laptop_source = 'venue',
          wifi = 'yes',
@@ -127,12 +104,12 @@ updated as (
 inserted as (
   insert into public.places (
     city_id, slug, name, category, status, source, description, address, lat, lng, website, access, access_note,
-    opening_hours, hours, hours_source, laptop_hours, laptop_source, wifi, internet_fee, power_outlets,
+    opening_hours, laptop_hours, laptop_source, wifi, internet_fee, power_outlets,
     osm_type, osm_id, last_verified_at, locked_fields
   )
   select c.id, i.slug, i.name, 'coworking', 'published', 'admin', i.description, i.address, i.lat, i.lng,
          '${WEBSITE}', 'members', '${ACCESS_NOTE.replace(/'/g, "''")}',
-         i.opening_hours, i.hours, 'venue', i.laptop_hours, 'venue', 'yes', 'no', 'plenty',
+         i.opening_hours, i.laptop_hours, 'venue', 'yes', 'no', 'plenty',
          case when i.osm_id is not null then i.osm_type end, i.osm_id, date '${checkedOn}', ${locked}
     from items i
     join public.cities c on c.slug = i.city_slug and c.status = 'active'

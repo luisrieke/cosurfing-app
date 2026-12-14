@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { ReportButton } from '@/components/ReportButton';
-import { Icon, Text, categoryIcon } from '@/components/ui';
+import { Button, Icon, Text, categoryIcon } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
@@ -31,7 +31,11 @@ interface PhotoGalleryProps {
   loading?: boolean;
   /** Called after an admin deleted a photo. */
   onDeleted?: () => void;
+  /** Opens sign-in; photos past FREE_PHOTOS are blurred for signed-out visitors. */
+  onSignIn?: () => void;
 }
+
+const FREE_PHOTOS = 2;
 
 function confirm(message: string, onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -44,7 +48,7 @@ function confirm(message: string, onYes: () => void) {
   ]);
 }
 
-export function PhotoGallery({ photos: allPhotos, category, width, height, loading, onDeleted }: PhotoGalleryProps) {
+export function PhotoGallery({ photos: allPhotos, category, width, height, loading, onDeleted, onSignIn }: PhotoGalleryProps) {
   const [deleted, setDeleted] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<string | null>(null);
   const photos = deleted.size > 0 ? allPhotos.filter((p) => !deleted.has(p.id)) : allPhotos;
@@ -53,7 +57,9 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
   const [stars, setStars] = useState<Record<string, number>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { isDesktop } = useBreakpoint();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const isLocked = (i: number) => !user && i >= FREE_PHOTOS;
+  const lockedCount = user ? 0 : Math.max(0, photos.length - FREE_PHOTOS);
   const reach = useSlowConnection() ? 0 : 1;
   const loadUpTo = Math.max(reached, index) + reach;
   const showArrows = Platform.OS === 'web' && isDesktop && photos.length > 1;
@@ -123,20 +129,38 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
         scrollEventThrottle={32}
         style={{ width, height }}
       >
-        {photos.map((photo, i) => (
-          <View key={photo.id} style={{ width, height }}>
-            <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} />
-            {photo.full_url && i <= loadUpTo ? (
-              <Image
-                source={{ uri: photo.full_url }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                transition={200}
-                priority={i === index ? 'high' : 'low'}
-              />
-            ) : null}
-          </View>
-        ))}
+        {photos.map((photo, i) =>
+          isLocked(i) ? (
+            <View key={photo.id} style={{ width, height }}>
+              <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={30} />
+              <View style={styles.lockScrim}>
+                <View style={styles.lockCard}>
+                  <Icon name="lock" size={22} color="#fff" />
+                  <Text variant="heading" style={styles.lockText}>
+                    {strings.place.photosLockedTitle}
+                  </Text>
+                  <Text variant="small" style={styles.lockSubtext}>
+                    {strings.place.photosLockedBody(lockedCount)}
+                  </Text>
+                  {onSignIn ? <Button title={strings.place.photosLockedCta} size="sm" onPress={onSignIn} /> : null}
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View key={photo.id} style={{ width, height }}>
+              <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} />
+              {photo.full_url && i <= loadUpTo ? (
+                <Image
+                  source={{ uri: photo.full_url }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  transition={200}
+                  priority={i === index ? 'high' : 'low'}
+                />
+              ) : null}
+            </View>
+          ),
+        )}
       </ScrollView>
       {showArrows && index > 0 ? (
         <Pressable
@@ -158,7 +182,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
           <Icon name="chevron-right" size={22} color={colors.text} />
         </Pressable>
       ) : null}
-      {current ? (
+      {current && !isLocked(Math.min(index, photos.length - 1)) ? (
         <View style={styles.actions}>
           {isAdmin ? (
             <Pressable
@@ -231,6 +255,27 @@ const styles = StyleSheet.create({
   },
   starCount: {
     color: '#fff',
+  },
+  lockScrim: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  lockCard: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    maxWidth: 320,
+  },
+  lockText: {
+    color: '#fff',
+    textAlign: 'center',
+  },
+  lockSubtext: {
+    color: 'rgba(255,255,255,0.85)',
+    textAlign: 'center',
+    marginBottom: spacing.xs,
   },
   placeholder: {
     alignItems: 'center',

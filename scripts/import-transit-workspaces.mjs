@@ -21,6 +21,8 @@
  * - The rest is added as a published place with source "admin" in the city named by `city_slug`,
  *   linked to its OpenStreetMap object when it has one so the crawler does not add a second pin.
  * - Every field set here is locked, so the city crawler no longer overwrites it.
+ * - The hours are read from the listing text like any other place's (they are researched, not entered
+ *   by the venue), so member corrections still win.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -97,7 +99,6 @@ const items = entries.map((e) => {
     access: e.access,
     access_note: e.access_note,
     opening_hours: e.opening_hours ?? null,
-    hours,
     laptop_hours: hours ? Object.fromEntries(DAYS.map((d) => [d, { mode: 'all' }])) : null,
     wifi: e.wifi,
     power_outlets: e.power_outlets,
@@ -112,7 +113,7 @@ process.stdout.write(`with items as (
   select * from jsonb_to_recordset('${json}'::jsonb) as x(
     slug text, city_slug text, name text, description text, address text, lat double precision,
     lng double precision, osm_type text, osm_id bigint, website text, access text, access_note text,
-    opening_hours text, hours jsonb, laptop_hours jsonb, wifi text, power_outlets text, checked_on date
+    opening_hours text, laptop_hours jsonb, wifi text, power_outlets text, checked_on date
   )
 ),
 matched as (
@@ -135,8 +136,7 @@ updated as (
          access = i.access,
          access_note = i.access_note,
          opening_hours = i.opening_hours,
-         hours = i.hours,
-         hours_source = case when i.hours is not null then 'venue' end,
+         hours_source = null,
          laptop_hours = i.laptop_hours,
          laptop_source = case when i.laptop_hours is not null then 'venue' end,
          wifi = i.wifi,
@@ -151,13 +151,12 @@ updated as (
 inserted as (
   insert into public.places (
     city_id, slug, name, category, status, source, description, address, lat, lng, website, access, access_note,
-    opening_hours, hours, hours_source, laptop_hours, laptop_source, wifi, power_outlets,
+    opening_hours, laptop_hours, laptop_source, wifi, power_outlets,
     osm_type, osm_id, last_verified_at, locked_fields
   )
   select c.id, i.slug, i.name, 'coworking', 'published', 'admin', i.description, i.address, i.lat, i.lng,
          i.website, i.access, i.access_note,
-         i.opening_hours, i.hours, case when i.hours is not null then 'venue' end,
-         i.laptop_hours, case when i.laptop_hours is not null then 'venue' end, i.wifi, i.power_outlets,
+         i.opening_hours, i.laptop_hours, case when i.laptop_hours is not null then 'venue' end, i.wifi, i.power_outlets,
          i.osm_type, i.osm_id, i.checked_on, ${locked}
     from items i
     join public.cities c on c.slug = i.city_slug and c.status = 'active'

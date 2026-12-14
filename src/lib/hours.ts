@@ -287,11 +287,11 @@ export function laptopWeekRanges(
 }
 
 /**
- * The venue itself told us laptops are never welcome: its stated policy is "none" on every day.
- * Team or community observations do not count, because the warning quotes the venue.
+ * Laptops are never welcome: "none" on every day, stated by the venue or confirmed by the team
+ * (for example after members reported it). Community answers alone do not count.
  */
 export function workForbidden(laptop: LaptopHours | null | undefined, source: LaptopSource | null | undefined): boolean {
-  if (source !== 'venue' || !laptop) return false;
+  if ((source !== 'venue' && source !== 'team') || !laptop) return false;
   return DAY_KEYS.every((d) => laptop[d]?.mode === 'none');
 }
 

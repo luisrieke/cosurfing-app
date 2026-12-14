@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
@@ -29,9 +29,12 @@ import {
   workForbidden,
   type WeeklyHours,
 } from '@/lib/hours';
+import { noWorkNotice } from '@/lib/placeReports';
 import {
   ACCESS_VALUES,
   accessLabel,
+  CHOICE_FACT_VALUES,
+  choiceFactLabel,
   FACT_KEYS,
   dayPassCurrency,
   factAppliesTo,
@@ -40,6 +43,7 @@ import {
   summarizeFacts,
   type FactSummary,
 } from '@/lib/facts';
+import { FROM_MAP, placeHref, withFrom } from '@/lib/mapReturn';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
   MAX_USER_PHOTOS_PER_UPLOAD,
@@ -76,7 +80,7 @@ import {
   type WebFacts,
 } from '@/lib/types';
 
-type DetailKey = 'wifi_rating' | 'power_rating' | 'quiet_rating' | 'comfort_rating' | 'value_rating';
+type DetailKey = 'wifi_rating' | 'power_rating' | 'quiet_rating' | 'comfort_rating' | 'value_rating' | 'staff_rating' | 'welcome_rating';
 
 const DETAILS: { key: DetailKey; label: string }[] = [
   { key: 'wifi_rating', label: strings.review.wifi },
@@ -84,6 +88,8 @@ const DETAILS: { key: DetailKey; label: string }[] = [
   { key: 'quiet_rating', label: strings.review.quiet },
   { key: 'comfort_rating', label: strings.review.comfort },
   { key: 'value_rating', label: strings.review.value },
+  { key: 'staff_rating', label: strings.review.staff },
+  { key: 'welcome_rating', label: strings.review.welcome },
 ];
 
 const EMPTY: ReviewInput = {
@@ -94,6 +100,8 @@ const EMPTY: ReviewInput = {
   quiet_rating: null,
   comfort_rating: null,
   value_rating: null,
+  staff_rating: null,
+  welcome_rating: null,
   calls_ok: null,
 };
 
@@ -115,6 +123,12 @@ function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: st
       ];
     case 'price_range':
       return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
+    case 'internet_fee':
+    case 'power_outlets':
+    case 'focus':
+    case 'calls':
+    case 'wheelchair':
+      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
     case 'opening_hours':
     case 'laptop_hours':
     case 'day_pass':
@@ -154,6 +168,8 @@ const amountText = (v: FactValue | undefined): string =>
 
 const PASS_DRAFT_FIELD = { day_pass: 'dayPass', week_pass: 'weekPass', month_pass: 'monthPass' } as const;
 const PASS_NOTE_FIELD = { day_pass: 'dayNote', week_pass: 'weekNote', month_pass: 'monthNote' } as const;
+/** Price facts: menu photos sit after the last of these on the review form. */
+const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass', 'price_range'];
 const noteText = (v: FactValue | undefined): string => (v && typeof v === 'object' && 'note' in v && typeof v.note === 'string' ? v.note : '');
 const isPassKey = (key: FactKey): key is keyof typeof PASS_DRAFT_FIELD => key in PASS_DRAFT_FIELD;
 
@@ -288,7 +304,8 @@ export default function ReviewRoute() {
     of,
     rating: ratingParam,
     src,
-  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string }>();
+    from,
+  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string }>();
   // Places the visitor picked on the "which places do you know?" screen, still to review after this one.
   const queue = (queueParam ?? '').split(',').filter(Boolean);
   const total = Math.max(queue.length + 1, Number(of) || 0);
@@ -302,6 +319,7 @@ export default function ReviewRoute() {
   }
   if (startRating) params.set('rating', String(startRating));
   if (src) params.set('src', src);
+  if (from === FROM_MAP) params.set('from', from);
   const search = params.toString() ? `?${params.toString()}` : '';
   return (
     <RequireAuth title={strings.review.title} message={strings.place.signInToReview} redirect={`/place/${slug}/review${search}`}>
@@ -324,6 +342,7 @@ function ReviewScreen({
   source: ReviewSource;
 }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const inQueue = total > 1;
   const position = total - queue.length;
   const nextSlug = queue[0] ?? null;
@@ -331,7 +350,7 @@ function ReviewScreen({
     if (!nextSlug) return;
     router.replace({
       pathname: '/place/[slug]/review',
-      params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source },
+      params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source, ...(from === FROM_MAP ? { from } : {}) },
     });
   };
   const { user, profile, refresh, isAdmin, isLocalGuide } = useAuth();
@@ -367,6 +386,9 @@ function ReviewScreen({
   const [hoursBusy, setHoursBusy] = useState<string | null>(null);
   const [hoursError, setHoursError] = useState<string | null>(null);
   const [hoursSaved, setHoursSaved] = useState(0);
+  const [menuBusy, setMenuBusy] = useState<string | null>(null);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const [menuSaved, setMenuSaved] = useState(0);
   const [converting, setConverting] = useState(false);
 
   // Prefill from the existing review once it has loaded (state adjustment during render, no effect).
@@ -387,7 +409,7 @@ function ReviewScreen({
   );
   const nextPlaceQuery = useQuery(`place:${nextSlug}`, () => getPlaceBySlug(nextSlug!), Boolean(nextSlug && done));
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
   const set = <K extends keyof ReviewInput>(key: K, value: ReviewInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const submit = async () => {
@@ -565,6 +587,30 @@ function ReviewScreen({
     }
   };
 
+  const uploadMenus = async () => {
+    if (!user || !place) return;
+    setMenuError(null);
+    setMenuSaved(0);
+    let done = 0;
+    try {
+      const { uris, skipped } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setMenuBusy(strings.review.menuUploading(1, count)));
+      if (uris.length === 0) return;
+      if (skipped > 0) setMenuError(strings.photos.skipped(MAX_MENU_PHOTOS_PER_UPLOAD, skipped));
+      for (const uri of uris) {
+        setMenuBusy(strings.review.menuUploading(done + 1, uris.length));
+        await uploadPlaceMenu(place.id, user.id, uri);
+        done += 1;
+      }
+    } catch (e) {
+      const message = e instanceof MenuLimitError ? strings.review.menuLimit : e instanceof Error ? e.message : strings.common.somethingWentWrong;
+      setMenuError(message);
+    } finally {
+      setMenuBusy(null);
+      setMenuSaved(done);
+      if (done > 0) void menusQuery.refetch(true);
+    }
+  };
+
   const convertLegacyHours = async () => {
     if (!facts.legacyHours) return;
     setConverting(true);
@@ -593,13 +639,23 @@ function ReviewScreen({
     }
   };
 
+  const removeMenu = async (m: PlaceMenu) => {
+    setMenuError(null);
+    try {
+      await deletePlaceMenu(m);
+      void menusQuery.refetch(true);
+    } catch (e) {
+      setMenuError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    }
+  };
+
   const remove = async () => {
     if (!user || !place) return;
     setBusy(true);
     try {
       await deleteReview(user.id, place.id);
       void refresh();
-      router.replace(`/place/${slug}`);
+      router.replace(placeHref(slug, from));
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
       setBusy(false);
@@ -630,9 +686,9 @@ function ReviewScreen({
         <EmptyState
           icon="slash"
           title={strings.review.workForbiddenTitle}
-          body={strings.map.workForbiddenBody}
+          body={noWorkNotice(place.no_work_reason, place.laptop_source).body}
           actionLabel={nextSlug ? strings.review.workForbiddenNext : strings.review.workForbiddenBack}
-          onAction={nextSlug ? goNext : () => router.replace(`/place/${slug}`)}
+          onAction={nextSlug ? goNext : () => router.replace(placeHref(slug, from))}
         />
       </Screen>
     );
@@ -648,7 +704,7 @@ function ReviewScreen({
         <Head>
           <title>{`${strings.review.saved} · Cosurfing`}</title>
         </Head>
-        <TopBar title={place.name} onBack={() => router.replace(`/place/${slug}`)} />
+        <TopBar title={place.name} onBack={() => router.replace(placeHref(slug, from))} />
         <View style={styles.thanks}>
           <Text variant="title">
             {photosGoLive ? strings.review.saved : done.isNew ? strings.review.savedPending : strings.review.editPendingNote}
@@ -682,12 +738,12 @@ function ReviewScreen({
               <Text tone="muted">{strings.review.nextBody}</Text>
             </View>
             <Button title={strings.review.queueNextButton(queue.length)} icon="arrow-right" size="lg" fullWidth onPress={goNext} />
-            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
           </>
         ) : inQueue ? (
           <>
             <Notice tone="success" body={strings.review.queueFinished} />
-            <Button title={strings.review.nextSkip} size="lg" fullWidth onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} size="lg" fullWidth onPress={() => router.replace(placeHref(slug, from))} />
           </>
         ) : (
           <>
@@ -704,7 +760,7 @@ function ReviewScreen({
                 {next.map((p) => (
                   <Pressable
                     key={p.id}
-                    onPress={() => router.replace(`/place/${p.slug}/review?src=quick`)}
+                    onPress={() => router.replace(withFrom(`/place/${p.slug}/review?src=quick`, from))}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.nextItem, pressed && styles.pressed]}
                   >
@@ -729,7 +785,7 @@ function ReviewScreen({
                 ))}
               </View>
             )}
-            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+            <Button title={strings.review.nextSkip} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
           </>
         )}
       </Screen>
@@ -740,6 +796,32 @@ function ReviewScreen({
   const summaries = summarizeFacts(web, factsQuery.data ?? []);
   const factKeys = FACT_KEYS.filter(
     (k) => factAppliesTo(k, place.category) || summaries.some((s) => s.key === k) || myFactsQuery.data?.[k] !== undefined,
+  );
+  const lastPriceKey = [...factKeys].reverse().find((k) => PRICE_FACT_KEYS.includes(k)) ?? null;
+  const myMenuPhotos = (menusQuery.data ?? []).filter((m) => m.kind !== 'hours' && m.is_own);
+  const menuPhotosSection = (
+    <View style={styles.block}>
+      <Text variant="caption" tone="muted">
+        {strings.review.menuPhotosHint}
+      </Text>
+      {myMenuPhotos.length > 0 ? (
+        <MenuGallery showHint={false} menus={myMenuPhotos} onDelete={removeMenu} canDelete={() => true} />
+      ) : null}
+      {menuError ? <Notice tone="danger" body={menuError} /> : null}
+      {menuSaved > 0 ? (
+        <Notice tone="success" body={photosGoLive ? strings.review.menuSaved(menuSaved) : strings.review.menuSavedPending(menuSaved)} />
+      ) : null}
+      <Button
+        title={menuBusy ?? strings.review.addMenuPhotos}
+        icon="camera"
+        variant="secondary"
+        size="sm"
+        loading={menuBusy !== null}
+        disabled={menuBusy !== null}
+        onPress={uploadMenus}
+        style={styles.selfStart}
+      />
+    </View>
   );
   const confirmable = summaries.filter((s) => {
     const state = factKeys.includes(s.key) ? confirmState(facts, s, web) : null;
@@ -753,6 +835,66 @@ function ReviewScreen({
       else choices[key] = value;
       return { ...f, choices };
     });
+
+  const photosCard = (
+    <View style={styles.card}>
+      <View style={styles.block}>
+        <View style={styles.labelRow}>
+          <Text variant="bodyStrong">{`${strings.review.photos} (${strings.common.optional})`}</Text>
+          {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
+        </View>
+        <Text variant="caption" tone="muted">
+          {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
+        </Text>
+      </View>
+      {photos.length > 0 ? (
+        <View style={styles.thumbs}>
+          {photos.map((uri) => (
+            <View key={uri} style={styles.thumb}>
+              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+              <Pressable
+                onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                disabled={busy}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={strings.review.removePhoto}
+                style={styles.thumbRemove}
+              >
+                <Icon name="x" size={14} color={colors.surface} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+        <Button
+          title={strings.review.addPhotos}
+          icon="camera"
+          variant="secondary"
+          size="sm"
+          onPress={addPhotos}
+          disabled={busy}
+          style={styles.selfStart}
+        />
+      ) : null}
+      {photos.length > 0 ? (
+        <Text variant="caption" tone="muted">
+          {strings.photos.rules}
+          {photosGoLive ? '' : ` ${strings.photos.reviewNote}`}
+        </Text>
+      ) : null}
+      {photoError ? <Notice tone="danger" body={photoError} /> : null}
+    </View>
+  );
+  const submitButton = (
+    <Button
+      title={progress ?? (own ? strings.review.update : strings.review.submit)}
+      size="lg"
+      fullWidth
+      loading={busy}
+      onPress={submit}
+    />
+  );
 
   return (
     <Screen>
@@ -769,25 +911,68 @@ function ReviewScreen({
         <CategoryBadge category={place.category} />
         <Text variant="title">{place.name}</Text>
         <Text tone="muted">{place.address ?? place.city.name}</Text>
+        {!own ? (
+          <Button
+            title={strings.review.noWorkInstead}
+            icon="slash"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push(withFrom(`/place/${slug}/report?kind=no_work`, from))}
+            style={styles.selfStart}
+          />
+        ) : null}
       </View>
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
-      <View style={styles.block}>
-        <View style={styles.labelRow}>
-          <Text variant="smallStrong">{strings.review.rating}</Text>
-          {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+      <View style={[styles.card, styles.essentials]}>
+        <View style={styles.block}>
+          <Text variant="heading">{strings.review.essentials}</Text>
+          <Text variant="caption" tone="muted">
+            {strings.review.essentialsHint}
+          </Text>
         </View>
-        <Text variant="caption" tone="muted">
-          {strings.review.ratingHint}
+        <View style={styles.block}>
+          <View style={styles.labelRow}>
+            <Text variant="smallStrong">{strings.review.rating}</Text>
+            {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+          </View>
+          <Text variant="caption" tone="muted">
+            {strings.review.ratingHint}
+          </Text>
+          <View style={styles.starsRow}>
+            <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
+            {form.rating > 0 ? (
+              <Text variant="small" tone="muted">
+                {form.rating} / 5
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Input
+          label={strings.review.bodyLabel}
+          value={form.body}
+          onChangeText={(v) => set('body', v)}
+          placeholder={strings.review.bodyPlaceholder}
+          multiline
+          maxLength={2000}
+          error={error}
+          hint={
+            own
+              ? `${form.body.trim().length} / 2000`
+              : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
+          }
+        />
+      </View>
+
+      {photosCard}
+      {submitButton}
+      {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
+
+      <View style={styles.optionalHeader}>
+        <Text variant="heading">{strings.review.optionalTitle}</Text>
+        <Text variant="small" tone="muted">
+          {strings.review.optionalHint}
         </Text>
-        <View style={styles.starsRow}>
-          <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
-          {form.rating > 0 ? (
-            <Text variant="small" tone="muted">
-              {form.rating} / 5
-            </Text>
-          ) : null}
-        </View>
       </View>
 
       <View style={styles.card}>
@@ -863,8 +1048,8 @@ function ReviewScreen({
           if (isPassKey(key)) {
             const currency = dayPassCurrency(web);
             const field = PASS_DRAFT_FIELD[key];
-            return (
-              <View key={key} style={styles.passGroup}>
+            const passBlock = (
+              <View style={styles.passGroup}>
                 <Text variant="bodyStrong">{`${label} (${currency})`}</Text>
                 {key === 'day_pass' ? (
                   <>
@@ -901,6 +1086,12 @@ function ReviewScreen({
                 </View>
                 {currentRow}
               </View>
+            );
+            return (
+              <Fragment key={key}>
+                {passBlock}
+                {key === lastPriceKey ? menuPhotosSection : null}
+              </Fragment>
             );
           }
           if (key === 'meeting_room_hour') {
@@ -1072,95 +1263,30 @@ function ReviewScreen({
             );
           }
           return (
-            <View key={key} style={styles.block}>
-              <Text variant="small">{label}</Text>
-              {currentRow}
-              <View style={styles.chips}>
-                {factChoices(key, web).map((c) => (
-                  <Chip
-                    key={String(c.value)}
-                    label={c.label}
-                    selected={facts.choices[key] === c.value}
-                    onPress={() => setChoice(key, c.value)}
-                  />
-                ))}
+            <Fragment key={key}>
+              <View style={styles.block}>
+                <Text variant="small">{label}</Text>
+                {currentRow}
+                <View style={styles.chips}>
+                  {factChoices(key, web).map((c) => (
+                    <Chip
+                      key={String(c.value)}
+                      label={c.label}
+                      selected={facts.choices[key] === c.value}
+                      onPress={() => setChoice(key, c.value)}
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
+              {key === lastPriceKey ? menuPhotosSection : null}
+            </Fragment>
           );
         })}
+        {lastPriceKey ? null : menuPhotosSection}
       </View>
 
-      <Input
-        label={`${strings.review.bodyLabel} (${strings.common.optional})`}
-        value={form.body}
-        onChangeText={(v) => set('body', v)}
-        placeholder={strings.review.bodyPlaceholder}
-        multiline
-        maxLength={2000}
-        error={error}
-        hint={
-          own
-            ? `${form.body.trim().length} / 2000`
-            : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
-        }
-      />
-
-      <View style={styles.card}>
-        <View style={styles.block}>
-          <View style={styles.labelRow}>
-            <Text variant="bodyStrong">{`${strings.review.photos} (${strings.common.optional})`}</Text>
-            {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
-          </View>
-          <Text variant="caption" tone="muted">
-            {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
-          </Text>
-        </View>
-        {photos.length > 0 ? (
-          <View style={styles.thumbs}>
-            {photos.map((uri) => (
-              <View key={uri} style={styles.thumb}>
-                <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
-                <Pressable
-                  onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
-                  disabled={busy}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={strings.review.removePhoto}
-                  style={styles.thumbRemove}
-                >
-                  <Icon name="x" size={14} color={colors.surface} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
-          <Button
-            title={strings.review.addPhotos}
-            icon="camera"
-            variant="secondary"
-            size="sm"
-            onPress={addPhotos}
-            disabled={busy}
-            style={styles.selfStart}
-          />
-        ) : null}
-        {photos.length > 0 ? (
-          <Text variant="caption" tone="muted">
-            {strings.photos.rules}
-            {photosGoLive ? '' : ` ${strings.photos.reviewNote}`}
-          </Text>
-        ) : null}
-        {photoError ? <Notice tone="danger" body={photoError} /> : null}
-      </View>
-
-      <Button
-        title={progress ?? (own ? strings.review.update : strings.review.submit)}
-        size="lg"
-        fullWidth
-        loading={busy}
-        onPress={submit}
-      />
+      {error ? <Notice tone="danger" body={error} /> : null}
+      {submitButton}
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
       ) : null}
@@ -1224,6 +1350,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  essentials: {
+    backgroundColor: colors.surface,
+    borderColor: colors.accent,
+    borderWidth: 2,
+  },
+  optionalHeader: {
+    gap: spacing.xs,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   detailRow: {
     flexDirection: 'row',
