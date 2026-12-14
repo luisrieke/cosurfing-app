@@ -493,6 +493,8 @@ export async function searchDistricts(q: string, limit = 3): Promise<SearchArea[
     .map(
       (c, i): SearchArea => ({
         key: `district:${c.countryCode}:${c.cityName}:${c.name}`,
+        // Neighbourhoods have no area page.
+        slug: null,
         kind: 'district',
         name: c.name,
         country_code: c.countryCode,

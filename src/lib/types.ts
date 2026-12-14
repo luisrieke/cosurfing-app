@@ -842,8 +842,8 @@ export type SearchAreaKind = 'island' | 'region' | 'country' | 'district';
  */
 export interface SearchArea {
   key: string;
-  /** Page slug: /country/<slug> for countries, /area/<slug> for islands and regions; none for districts. */
-  slug?: string | null;
+  /** Page slug: /country/<slug> for countries, /area/<slug> otherwise. */
+  slug: string | null;
   kind: SearchAreaKind;
   name: string;
   country_code: string;

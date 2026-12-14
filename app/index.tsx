@@ -298,7 +298,7 @@ export default function HomeScreen() {
 
   const openArea = (a: SearchArea) => {
     setSelectedId(null);
-    // Neighbourhoods have no page of their own, so no link pill for them.
+    // Neighbourhoods have no area page, so they get no "see the ranking" link.
     setPickedArea(a.kind === 'district' ? null : a);
     mapRef.current?.fitBounds(a, undefined, a.kind === 'district' ? DISTRICT_MAX_ZOOM : undefined);
   };

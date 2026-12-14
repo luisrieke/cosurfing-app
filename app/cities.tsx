@@ -114,7 +114,7 @@ export default function CitiesScreen() {
             <GlobalSearch
               onChangeQuery={setQuery}
               onSelectArea={(a) => {
-                // Islands, regions and countries have their own page; a neighbourhood opens on the map.
+                // Neighbourhoods have no page of their own: they open on the map.
                 if (a.kind !== 'district') {
                   router.push(searchAreaPath(a));
                   return;
