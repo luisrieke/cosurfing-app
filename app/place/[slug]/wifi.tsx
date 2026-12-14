@@ -9,6 +9,7 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Button, CategoryBadge, EmptyState, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { placeHref, withFrom } from '@/lib/mapReturn';
 import { WifiNoteLimitError, createWifiNote, deleteWifiNote, pickImage } from '@/lib/photoUpload';
 import { getPlaceBySlug, getPlaceWifiNotes } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -16,9 +17,9 @@ import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceWifiNote } from '@/lib/types';
 
 export default function WifiRoute() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
   return (
-    <RequireAuth title={strings.wifi.screenTitle} message={strings.wifi.signIn} redirect={`/place/${slug}/wifi`}>
+    <RequireAuth title={strings.wifi.screenTitle} message={strings.wifi.signIn} redirect={withFrom(`/place/${slug}/wifi`, from)}>
       <WifiScreen key={slug} slug={slug!} />
     </RequireAuth>
   );
@@ -26,6 +27,7 @@ export default function WifiRoute() {
 
 function WifiScreen({ slug }: { slug: string }) {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { user } = useAuth();
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
@@ -37,7 +39,7 @@ function WifiScreen({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/place/${slug}`));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
   const choosePhoto = async () => {
     setError(null);
@@ -164,7 +166,7 @@ function WifiScreen({ slug }: { slug: string }) {
         </View>
       ) : null}
 
-      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(`/place/${slug}`)} />
+      <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
     </Screen>
   );
 }

@@ -10,12 +10,15 @@ export interface SuggestTarget {
   city?: string | null;
   /** Prefills the place name, e.g. from a search that found nothing. */
   name?: string | null;
+  /** `map` when opened from the map, so the new place's page offers "Back to map". */
+  from?: string | null;
 }
 
-export function suggestRoute({ city, name }: SuggestTarget = {}) {
+export function suggestRoute({ city, name, from }: SuggestTarget = {}) {
   const params: Record<string, string> = {};
   if (city) params.city = city;
   if (name?.trim()) params.name = name.trim();
+  if (from) params.from = from;
   return { pathname: '/suggest' as const, params };
 }
 

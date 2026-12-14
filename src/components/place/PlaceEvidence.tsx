@@ -21,7 +21,7 @@ function host(url: string): string {
   }
 }
 
-/** The quotes behind a place the discovery pipeline added, each linking to the page it came from. */
+/** Why the discovery pipeline added a place, in our own words, each point linking to the page that mentions it. */
 export function PlaceEvidence({ evidence }: { evidence: Evidence }) {
   const s = strings.place;
   const seen = new Set<string>();
@@ -67,11 +67,6 @@ function EvidenceRow({ item }: { item: PlaceEvidenceItem }) {
       <Icon name={negative ? 'alert-triangle' : 'check-circle'} size={14} color={negative ? colors.warning : colors.success} />
       <View style={styles.flex}>
         <Text variant="smallStrong">{item.label}</Text>
-        {item.snippet ? (
-          <Text variant="small" tone="muted">
-            {`“${item.snippet}”`}
-          </Text>
-        ) : null}
         <Pressable
           onPress={() => void Linking.openURL(item.url)}
           accessibilityRole="link"

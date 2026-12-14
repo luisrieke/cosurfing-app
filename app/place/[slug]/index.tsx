@@ -12,6 +12,7 @@ import { VenueOffersSection } from '@/components/place/VenueOffers';
 import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
+import { PlaceQrModal } from '@/components/place/PlaceQrModal';
 import {
   DetailRatings,
   FactTable,
@@ -60,6 +61,8 @@ import {
 } from '@/lib/funnel';
 import { openDirections } from '@/lib/geo';
 import { workForbidden } from '@/lib/hours';
+import { lastMapView, mapHref, placeHref, withFrom } from '@/lib/mapReturn';
+import { noWorkNotice } from '@/lib/placeReports';
 import { deletePlaceMenu, deleteWifiNote } from '@/lib/photoUpload';
 import {
   deleteOffer,
@@ -131,6 +134,7 @@ function confirm(message: string, onYes: () => void) {
 export default function PlaceScreen() {
   const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
   const fromMap = from === 'map';
+  const selfHref = placeHref(slug!, from);
   const router = useRouter();
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
@@ -144,6 +148,7 @@ export default function PlaceScreen() {
   const [wifiError, setWifiError] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [scoreInfo, setScoreInfo] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
@@ -257,7 +262,7 @@ export default function PlaceScreen() {
   const callLocked = !user && hasPhoneQuery.data === true;
   const call = () => {
     if (phone) void Linking.openURL(telUrl(phone));
-    else router.push(signUpHref(`/place/${slug}`, 'signup', 'call'));
+    else router.push(signUpHref(selfHref, 'signup', 'call'));
   };
 
   const requireUser = (next: string) => {
@@ -321,10 +326,10 @@ export default function PlaceScreen() {
   const photos = photosQuery.data ?? [];
   const canReview = place.status === 'published';
   const cityHref = `/${place.city.slug}` as const;
-  const reviewHref = `/place/${slug}/review` as const;
-  const costsHref = `/place/${slug}/costs` as const;
-  const wifiHref = `/place/${slug}/wifi` as const;
-  const hoursHref = `/place/${slug}/hours` as const;
+  const reviewHref = withFrom(`/place/${slug}/review` as const, from);
+  const costsHref = withFrom(`/place/${slug}/costs` as const, from);
+  const wifiHref = withFrom(`/place/${slug}/wifi` as const, from);
+  const hoursHref = withFrom(`/place/${slug}/hours` as const, from);
   const wifiNotes = wifiNotesQuery.data ?? [];
   const lockedWifiNotes = wifiNotes.filter((n) => n.is_locked).length;
   const offers = offersQuery.data ?? [];
@@ -341,14 +346,17 @@ export default function PlaceScreen() {
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
   const description = place.description ?? webFacts.description?.value ?? null;
   const forbidden = workForbidden(place.laptop_hours, place.laptop_source);
+  const noWork = forbidden ? noWorkNotice(place.no_work_reason, place.laptop_source) : null;
   const contentWidth = Math.min(width, layout.maxWideWidth) - spacing.lg * 2 - (wide ? 340 + spacing.xl : 0);
   const galleryHeight = Math.min(Math.round(contentWidth * 0.56), 420);
 
-  // Going back keeps the map where the user left it; a reload without history reopens it on the place.
+  // Pops back to the map the user left (past any review or other screens opened since). After a reload the
+  // map under this page never showed the user's view, so a fresh one opens on the place instead.
   const goCrumb = () => {
-    if (!fromMap) router.push(cityHref);
-    else if (router.canGoBack()) router.back();
-    else router.replace(`/?lat=${place.lat}&lng=${place.lng}&zoom=16`);
+    if (!fromMap) return router.push(cityHref);
+    const view = lastMapView();
+    if (view) router.dismissTo(mapHref(view));
+    else router.replace(mapHref({ lat: place.lat, lng: place.lng, zoom: 16 }));
   };
 
   const goReview = () => {
@@ -368,7 +376,7 @@ export default function PlaceScreen() {
   };
 
   const goReport = (kind?: PlaceReportKind) => {
-    const href = kind ? (`/place/${slug}/report?kind=${kind}` as const) : (`/place/${slug}/report` as const);
+    const href = withFrom(kind ? (`/place/${slug}/report?kind=${kind}` as const) : (`/place/${slug}/report` as const), from);
     if (requireUser(href)) router.push(href);
   };
 
@@ -492,6 +500,14 @@ export default function PlaceScreen() {
           />
         ) : null}
       </View>
+      {canReview ? (
+        <View style={styles.flagActions}>
+          {!forbidden ? (
+            <Button title={strings.report.noWorkCta} icon="slash" variant="ghost" size="sm" onPress={() => goReport('no_work')} />
+          ) : null}
+          <Button title={strings.report.closedCta} icon="x-circle" variant="ghost" size="sm" onPress={() => goReport('closed')} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -511,7 +527,7 @@ export default function PlaceScreen() {
     });
   };
   const speedTest = <SpeedTestPanel placeId={place.id} onSaved={onTestSaved} />;
-  const mobileSpeedTest = <SpeedTestPanel placeId={place.id} kind="mobile" onSaved={onTestSaved} />;
+  const mobileSpeedTest = <SpeedTestPanel placeId={place.id} kind="mobile" countryCode={place.city.country_code} onSaved={onTestSaved} />;
 
   const testHistory = (kind: SpeedTestKind, count: number, empty: string) => {
     if (!user) {
@@ -562,13 +578,14 @@ export default function PlaceScreen() {
               </Text>
             </Pressable>
             <View style={styles.crumbActions}>
+              <IconButton icon="qr-code" accessibilityLabel={strings.place.qrCode} onPress={() => setQrOpen(true)} />
               <IconButton icon="share" accessibilityLabel={strings.common.share} onPress={share} />
               <IconButton
                 icon="heart"
                 accessibilityLabel={isFav ? strings.place.favorited : strings.place.favorite}
                 color={isFav ? colors.danger : colors.text}
                 onPress={() => {
-                  if (requireUser(`/place/${slug}`)) void toggleFavorite(place.id);
+                  if (requireUser(selfHref)) void toggleFavorite(place.id);
                 }}
               />
             </View>
@@ -604,9 +621,41 @@ export default function PlaceScreen() {
             </View>
           </View>
 
-          {forbidden ? (
+          {canReview && (place.closed_report_count ?? 0) > 0 ? (
             <View style={styles.notices}>
-              <Notice tone="danger" title={strings.map.workForbiddenTitle} body={strings.map.workForbiddenBody} />
+              <Notice tone="warning" title={strings.place.closedFlagTitle(place.closed_report_count!)} body={strings.place.closedFlagBody}>
+                <Button
+                  title={strings.place.closedFlagCta}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => goReport('other')}
+                  style={styles.selfStart}
+                />
+              </Notice>
+            </View>
+          ) : null}
+
+          {noWork ? (
+            <View style={styles.notices}>
+              <Notice tone={noWork.tone} title={noWork.title} body={noWork.body} />
+            </View>
+          ) : place.no_work_flag ? (
+            <View style={styles.notices}>
+              <Notice
+                tone={noWorkNotice(place.no_work_flag, null).tone}
+                title={strings.place.noWorkFlagTitle[place.no_work_flag]}
+                body={strings.place.noWorkFlagBody[place.no_work_flag]}
+              >
+                {canReview ? (
+                  <Button
+                    title={strings.place.noWorkFlagCta}
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => goReport('other')}
+                    style={styles.selfStart}
+                  />
+                ) : null}
+              </Notice>
             </View>
           ) : null}
 
@@ -694,6 +743,7 @@ export default function PlaceScreen() {
                         height={galleryHeight}
                         loading={false}
                         onDeleted={() => void photosQuery.refetch(true)}
+                        onSignIn={() => requireUser(`/place/${slug}`)}
                       />
                     </View>
                   ) : null}
@@ -701,7 +751,7 @@ export default function PlaceScreen() {
                     <AddPhotos
                       placeId={place.id}
                       userId={user?.id ?? null}
-                      onSignIn={() => requireUser(`/place/${slug}`)}
+                      onSignIn={() => requireUser(selfHref)}
                       onUploaded={() => void photosQuery.refetch(true)}
                     />
                   ) : null}
@@ -1049,6 +1099,7 @@ export default function PlaceScreen() {
       </ScrollView>
       <SignupBanner />
       <ScoreInfoModal place={place} visible={scoreInfo} onClose={() => setScoreInfo(false)} />
+      <PlaceQrModal name={place.name} url={pageUrl} visible={qrOpen} onClose={() => setQrOpen(false)} />
       <SignupInterstitial
         visible={interstitial}
         onClose={() => {
@@ -1158,6 +1209,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  flagActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   reviews: {
     gap: spacing.lg,

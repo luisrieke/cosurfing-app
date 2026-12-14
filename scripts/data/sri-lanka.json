@@ -1,0 +1,166 @@
+{
+  "checked_on": "2026-12-11",
+  "note": "Researched from search-engine summaries of listing pages (venue sites, booking and map listings could not be opened directly). Coordinates come from the listing named in sources; where two listings give coordinates they agree within about 20 m. Venues with no published coordinates (Office One Kandy, Catalyst by HUB9, KiXi Galle, Mellow Coworking Galle) are left out until someone can place them on a map.",
+  "places": [
+    {
+      "slug": "plan-b-coliving-coworking-weligama",
+      "name": "Plan B Coliving & Coworking",
+      "category": "coworking",
+      "description": "Coworking and coliving on the Weligama bypass with air conditioning, fast Wi-Fi and its own café. Day passes and short passes are sold at the door and can be spent as café credit.",
+      "address": "223/1 Weligama By Pass Road, Weligama 81700",
+      "lat": 5.972141,
+      "lng": 80.428735,
+      "website": null,
+      "phone": null,
+      "opening_hours": "Mo-Su 08:00-23:00",
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Day pass about LKR 4,500; 2 hours LKR 2,000, 8 hours LKR 4,000 (2025 listings, check at the door).",
+      "sources": [
+        "https://www.booking.com/hotel/lk/plan-b-coliving-amp-coworking.en-gb.html",
+        "https://www.travelmyth.com/Weligama/Hotels/Plan-B-Coliving-Coworking_tmid6782398",
+        "https://www.thedigitalnomad.asia/coworking-spaces/sri-lanka/coworking-and-coliving-in-sri-lanka/"
+      ]
+    },
+    {
+      "slug": "wake-n-flow-weligama",
+      "name": "Wake N Flow",
+      "category": "coworking",
+      "description": "Surf and yoga resort a few hundred metres from Weligama beach with a coworking space for guests and remote workers.",
+      "address": "617/3 Matara Road (A2), Weligama 81700",
+      "lat": 5.974655,
+      "lng": 80.438046,
+      "website": "https://wakenflow.com/",
+      "phone": "+94 76 193 9791",
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "on_request",
+      "access_note": "Coworking is part of the resort; ask about day use for non-guests.",
+      "sources": [
+        "https://wakenflow.com/",
+        "https://www.wakenflow.com/contact",
+        "https://www.agoda.com/wake-n-flow-weligama-coworking-coliving/hotel/weligama-lk.html",
+        "https://global.almosafer.com/en/hotel/details/atg/wake-n-flow-weligama---coworking--coliving-3908903"
+      ]
+    },
+    {
+      "slug": "nomads-coworking-space-arugam-bay",
+      "name": "Nomads Coworking Space",
+      "category": "coworking",
+      "description": "Arugam Bay's longest-running coworking space, German-run, with desks, air conditioning and backup internet. It moved to the Mezzanine Centre in the Siam View complex on Panama Road in 2024.",
+      "address": "Mezzanine Centre, Siam View, Panama Road, Arugam Bay 32500",
+      "lat": 6.840363,
+      "lng": 81.83333,
+      "website": null,
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Monthly membership about USD 79 (2025 guide). Location is the Siam View complex; the exact unit may differ by a few metres.",
+      "sources": [
+        "https://www.friday.lk/coworking/nomads-coworking-space-arugam-bay",
+        "https://www.arugam.info/",
+        "https://www.tripadvisor.com/Hotel_Review-g608525-d1047644-Reviews-SVH_Siam_View_Hotel-Pottuvil_Arugam_Bay_Eastern_Province.html",
+        "https://www.mapquest.com/lk/siam-view-hotel-svh-524992495"
+      ]
+    },
+    {
+      "slug": "gypcey-lounge-arugam-bay",
+      "name": "Gypcey Lounge",
+      "category": "cafe",
+      "description": "Restaurant and lounge on Manal Road that doubles as a coworking spot; popular with remote workers in Arugam Bay.",
+      "address": "Manal Road, Arugam Bay 32500",
+      "lat": 6.845332,
+      "lng": 81.830376,
+      "website": null,
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "open",
+      "access_note": null,
+      "sources": [
+        "https://www.tripadvisor.com/Restaurant_Review-g3348959-d28130355-Reviews-Gypcey_Lounge-Arugam_Bay_Eastern_Province.html",
+        "https://www.findmeglutenfree.com/lk/arugam-bay"
+      ]
+    },
+    {
+      "slug": "verse-collective-dikwella",
+      "name": "Verse Collective",
+      "category": "cafe",
+      "description": "Café, restaurant and coliving above Hiriketiya with ocean views, a coworking area on 100 Mbps fibre and pods for video calls.",
+      "address": "Pehebiya Road, Dikwella 81200",
+      "lat": 5.963341,
+      "lng": 80.699701,
+      "website": null,
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "open",
+      "access_note": null,
+      "sources": [
+        "https://www.tripadvisor.com/Restaurant_Review-g644046-d13748411-Reviews-Verse_Collective-Dikwella_Southern_Province.html",
+        "https://www.mapquest.com/lk/verse-collective-525620497",
+        "https://www.srilanka-places.com/places/verse-collective-dikwella",
+        "https://coliving-love.pages.dev/colivings/verse-collective/"
+      ]
+    },
+    {
+      "slug": "nest-by-hub9-colombo",
+      "name": "Nest by HUB9",
+      "category": "coworking",
+      "description": "HUB9's Colombo 8 coworking space with hot desks, dedicated desks and private offices; tea, coffee, printing and air conditioning are included in the day pass.",
+      "address": "7 Turnour Road, Colombo 00800",
+      "lat": 6.9144048,
+      "lng": 79.8805847,
+      "website": "https://www.hub9.space/",
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Day pass LKR 2,000 (only at Nest, not at Catalyst by HUB9).",
+      "sources": [
+        "https://www.hub9.space/",
+        "https://www.hub9.space/hot-desks",
+        "https://www.hub9.space/guides/catalyst-or-nest-hub9-colombo"
+      ]
+    },
+    {
+      "slug": "regus-parkland-building-colombo",
+      "name": "Regus – Parkland Building",
+      "category": "coworking",
+      "description": "Regus business centre on level 12 of the Parkland Building in Colombo 2 with coworking desks, private offices and meeting rooms.",
+      "address": "Level 12, Parkland Building, 33 Park Street, Colombo 00200",
+      "lat": 6.917249,
+      "lng": 79.858851,
+      "website": "https://www.regus.com/en-us/sri-lanka/colombo/parkland-building-4135",
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Coworking day pass from LKR 3,900 (Regus Colombo price).",
+      "sources": [
+        "https://www.regus.com/en-us/sri-lanka/colombo/parkland-building-4135",
+        "https://www.regus.com/en-gb/sri-lanka/colombo/coworking"
+      ]
+    },
+    {
+      "slug": "the-executive-centre-world-trade-center-colombo",
+      "name": "The Executive Centre – World Trade Center",
+      "category": "coworking",
+      "description": "Serviced offices and coworking on levels 35 and 37 of the West Tower of the World Trade Center in Colombo Fort, with harbour and city views.",
+      "address": "Level 35 & 37, West Tower, World Trade Center, 1 Bank of Ceylon Mawatha, Colombo 00100",
+      "lat": 6.9325,
+      "lng": 79.84389,
+      "website": null,
+      "phone": null,
+      "opening_hours": null,
+      "wifi": "yes",
+      "access": "on_request",
+      "access_note": "Coworking by booking. Location is the World Trade Center building (Wikipedia coordinates).",
+      "sources": [
+        "https://www.coworker.com/sri-lanka/colombo/the-executive-centre-world-trade-center-colombo",
+        "https://en.wikipedia.org/wiki/World_Trade_Center_Colombo"
+      ]
+    }
+  ]
+}
