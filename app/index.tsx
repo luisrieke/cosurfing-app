@@ -6,6 +6,8 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clusterCities, type MapCluster, type MapHandle, type MapViewport, PlacesMap } from '@/components/map';
+import type { MarkerKind } from '@/components/map/types';
+import { RetreatSheet } from '@/components/map/RetreatSheet';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { HoursStatusLine } from '@/components/hours';
 import { pinColor } from '@/components/map/pinSvg';
@@ -25,7 +27,8 @@ import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
-import { getCityBySlug, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
+import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
+import { currentRetreats, localIsoDate } from '@/lib/retreats';
 import { countryPath, countrySlug } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -47,6 +50,9 @@ const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
+/** Everything the legend can switch: the place categories, then retreats. */
+const MAP_KINDS: MarkerKind[] = [...PLACE_CATEGORIES, 'retreat'];
+const RETREAT_PREFIX = 'retreat:';
 
 const SELECTED_HINTS: Partial<Record<PlaceCategory, string>> = {
   coliving: strings.map.colivingsHint,
@@ -94,7 +100,7 @@ function LegendChip({
   filtering,
   onPress,
 }: {
-  category: PlaceCategory;
+  category: MarkerKind;
   shown: boolean;
   picked: boolean;
   filtering: boolean;
@@ -148,7 +154,7 @@ export default function HomeScreen() {
   // A country picked in the search: the map shows it, and a link leads to its ranking page.
   const [pickedCountry, setPickedCountry] = useState<SearchArea | null>(null);
   // Nothing picked means every category is shown.
-  const [picked, setPicked] = useState<ReadonlySet<PlaceCategory>>(() => new Set());
+  const [picked, setPicked] = useState<ReadonlySet<MarkerKind>>(() => new Set());
   const [reviewed, setReviewed] = useState(params.reviewed === '1');
   const [openNow, setOpenNow] = useState(false);
   const [workNow, setWorkNow] = useState(false);
@@ -171,16 +177,16 @@ export default function HomeScreen() {
   useTimeFilterRefresh(timeFilter, now, () => setRequery((n) => n + 1));
   const filtering = picked.size > 0;
   const hidden = useMemo(
-    () => new Set(filtering ? PLACE_CATEGORIES.filter((c) => !picked.has(c)) : []),
+    () => new Set<MarkerKind>(filtering ? MAP_KINDS.filter((c) => !picked.has(c)) : []),
     [picked, filtering],
   );
   const shownCategories = useMemo(() => PLACE_CATEGORIES.filter((c) => !hidden.has(c)), [hidden]);
-  const toggleCategory = (category: PlaceCategory) =>
+  const toggleCategory = (category: MarkerKind) =>
     setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(category)) next.delete(category);
       else next.add(category);
-      return next.size === PLACE_CATEGORIES.length ? new Set() : next;
+      return next.size === MAP_KINDS.length ? new Set() : next;
     });
 
   // On web the address bar follows the camera, so a copied or shared link opens the same view.
@@ -273,6 +279,26 @@ export default function HomeScreen() {
       })),
     [visible, mine],
   );
+  // Retreats are few, so they load once for the whole world and show at every zoom level. They
+  // have no reviews or opening hours, so those filters hide them.
+  const today = localIsoDate(now);
+  const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
+  const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
+  const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
+  const allMarkers = useMemo(
+    () =>
+      retreatsShown
+        ? [
+            ...markers,
+            ...retreats.map((r) => ({ id: `${RETREAT_PREFIX}${r.id}`, lat: r.lat, lng: r.lng, category: 'retreat' as const, name: r.name })),
+          ]
+        : markers,
+    [markers, retreats, retreatsShown],
+  );
+  const selectedRetreat =
+    retreatsShown && selectedId?.startsWith(RETREAT_PREFIX)
+      ? (retreats.find((r) => `${RETREAT_PREFIX}${r.id}` === selectedId) ?? null)
+      : null;
   const selected = visible.find((p) => p.id === selectedId) ?? null;
   const cover = useQuery(`map-cover:${selected?.id}`, () => getPlaceCover(selected!.id), Boolean(selected));
   // While the next place's photo loads, the previous place's must not linger.
@@ -308,7 +334,7 @@ export default function HomeScreen() {
       if (prev.size === 0 || prev.has(p.category)) return prev;
       const next = new Set(prev);
       next.add(p.category);
-      return next.size === PLACE_CATEGORIES.length ? new Set() : next;
+      return next.size === MAP_KINDS.length ? new Set() : next;
     });
     setReviewed(false);
     setOpenNow(false);
@@ -387,7 +413,7 @@ export default function HomeScreen() {
         ref={mapRef}
         center={initial.center}
         zoom={initial.zoom}
-        markers={markers}
+        markers={allMarkers}
         clusters={clusters}
         selectedId={selectedId}
         onSelect={setSelectedId}
@@ -450,7 +476,7 @@ export default function HomeScreen() {
         </View>
         {zoomedIn ? (
           <View pointerEvents="box-none" style={styles.legend}>
-            {PLACE_CATEGORIES.map((category) => (
+            {MAP_KINDS.map((category) => (
               <LegendChip
                 key={category}
                 category={category}
@@ -464,6 +490,17 @@ export default function HomeScreen() {
             <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
             <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
           </View>
+        ) : retreats.length > 0 && isSupabaseConfigured ? (
+          // Zoomed out only retreats are drawn as pins, so only they can be switched.
+          <View pointerEvents="box-none" style={styles.legend}>
+            <LegendChip
+              category="retreat"
+              shown={!hidden.has('retreat')}
+              picked={picked.has('retreat')}
+              filtering={filtering}
+              onPress={() => toggleCategory('retreat')}
+            />
+          </View>
         ) : null}
         {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
         {selected && SELECTED_HINTS[selected.category] ? (
@@ -474,7 +511,9 @@ export default function HomeScreen() {
       </View>
 
       <View pointerEvents="box-none" style={[styles.overlayBottom, { paddingBottom: insets.bottom + spacing.lg }]}>
-        {selected ? (
+        {selectedRetreat ? (
+          <RetreatSheet retreat={selectedRetreat} today={today} onClose={() => setSelectedId(null)} />
+        ) : selected ? (
           <Glass variant="strong" style={styles.sheet}>
             <Pressable
               onPress={() => {

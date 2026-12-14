@@ -15,6 +15,7 @@ type Tone =
   | 'coliving'
   | 'active'
   | 'hotel'
+  | 'retreat'
   | 'plus' | 'success' | 'warning' | 'danger' | 'accent';
 
 const tones: Record<Tone, { bg: string; fg: string }> = {
@@ -25,6 +26,7 @@ const tones: Record<Tone, { bg: string; fg: string }> = {
   coliving: { bg: colors.colivingSoft, fg: colors.coliving },
   active: { bg: colors.activeSoft, fg: colors.active },
   hotel: { bg: colors.hotelSoft, fg: colors.hotel },
+  retreat: { bg: colors.retreatSoft, fg: colors.retreat },
   plus: { bg: colors.plusSoft, fg: colors.plus },
   success: { bg: colors.successSoft, fg: colors.success },
   warning: { bg: colors.warningSoft, fg: colors.warning },
@@ -51,16 +53,18 @@ export function Badge({ label, tone = 'neutral', icon, style }: BadgeProps) {
   );
 }
 
-const CATEGORY_ICONS: Record<PlaceCategory, IconName> = {
+const CATEGORY_ICONS: Record<PlaceCategory | 'retreat', IconName> = {
   coworking: 'briefcase',
   cafe: 'coffee',
   library: 'book-open',
   coliving: 'home',
   active: 'mountain',
   hotel: 'hotel',
+  retreat: 'calendar',
 };
 
-export function categoryIcon(category: PlaceCategory): IconName {
+/** Also takes 'retreat', the map pin of a time-limited event. */
+export function categoryIcon(category: PlaceCategory | 'retreat'): IconName {
   return CATEGORY_ICONS[category];
 }
 

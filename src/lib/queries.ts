@@ -2,6 +2,7 @@ import { searchDistrictCandidates } from './citySearch';
 import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
+import type { Retreat, RetreatInput } from './retreats';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
@@ -2018,5 +2019,42 @@ export async function adminSeedDiscovery(category: 'active' | 'hotel' | 'campus'
 
 export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
   const { error } = await requireSupabase().rpc('admin_set_discovery_auto_publish', { p_on: on });
+  throwIf(error);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Retreats (time-limited events on the map)
+
+const RETREAT_COLUMNS =
+  'id, name, organizer, description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at';
+
+/** Published retreats that have not ended on the viewer's calendar day `today` (YYYY-MM-DD). */
+export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('published', true)
+    .gte('ends_on', today)
+    .order('starts_on')
+    .limit(1000);
+  throwIf(error);
+  return (data ?? []) as Retreat[];
+}
+
+/** Every retreat, past ones included, newest start first. */
+export async function adminGetRetreats(): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase().from('retreats').select(RETREAT_COLUMNS).order('starts_on', { ascending: false });
+  throwIf(error);
+  return (data ?? []) as Retreat[];
+}
+
+export async function adminSaveRetreat(id: string | null, input: RetreatInput): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = id ? await sb.from('retreats').update(input).eq('id', id) : await sb.from('retreats').insert(input);
+  throwIf(error);
+}
+
+export async function adminDeleteRetreat(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('retreats').delete().eq('id', id);
   throwIf(error);
 }

@@ -4,11 +4,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { StyleSheet, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
-import type { PlaceCategory } from '@/lib/types';
 
 import { clusterCountLabel, clusterSize } from './cluster';
 import { FORBIDDEN_PIN_OPACITY, pinColor, pinIconPaths, pinLabel } from './pinSvg';
-import type { MapCluster, MapHandle, MapProps } from './types';
+import type { MapCluster, MapHandle, MapProps, MarkerKind } from './types';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const CSS_ID = 'cosurfing-map-css';
@@ -87,7 +86,7 @@ function ensureCss() {
   document.head.appendChild(style);
 }
 
-function buildPin(category: PlaceCategory, name: string): { root: HTMLDivElement; button: HTMLButtonElement } {
+function buildPin(category: MarkerKind, name: string): { root: HTMLDivElement; button: HTMLButtonElement } {
   const root = document.createElement('div');
   root.className = 'cs-marker';
   const button = document.createElement('button');
