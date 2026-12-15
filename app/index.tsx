@@ -113,7 +113,12 @@ function LegendChip({
       accessibilityState={{ checked: picked }}
       accessibilityLabel={strings.map.toggleCategory(label, picked, filtering)}
       onPress={onPress}
-      style={({ pressed }) => [styles.legendChip, chipGlass, pressed && { backgroundColor: colors.surface }]}
+      style={({ pressed }) => [
+        styles.legendChip,
+        chipGlass,
+        picked && { borderColor: pinColor(category) },
+        pressed && { backgroundColor: colors.surface },
+      ]}
     >
       <View style={[styles.legendDot, { backgroundColor: shown ? pinColor(category) : colors.bgMuted }]}>
         <Icon name={categoryIcon(category)} size={12} color={shown ? colors.onAccent : colors.textMuted} />
@@ -125,6 +130,7 @@ function LegendChip({
       >
         {label}
       </Text>
+      {picked ? <Icon name="check" size={14} color={pinColor(category)} /> : null}
     </Pressable>
   );
 }
