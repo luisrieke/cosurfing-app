@@ -1,24 +1,105 @@
 import Head from 'expo-router/head';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { type MapHandle, PlacesMap } from '@/components/map';
+import { type MapHandle, type MapMarker, PlacesMap } from '@/components/map';
 import { Stars } from '@/components/Reviews';
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
-import { Badge, Button, Card, CategoryBadge, EmptyState, Icon, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  categoryIcon,
+  categoryLabel,
+  EmptyState,
+  Icon,
+  type IconName,
+  Notice,
+  Screen,
+  Section,
+  Skeleton,
+  Text,
+  TopBar,
+} from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
-import { formatRating } from '@/lib/format';
-import { getOrganizerPlaces, getOrganizerRetreats, getRetreatOrganizer } from '@/lib/queries';
-import { currentRetreats, formatRetreatDates, localIsoDate, organizerRating, spreadRetreatPins, type Retreat } from '@/lib/retreats';
+import { formatRating, hostFromUrl, telUrl } from '@/lib/format';
+import { getOrganizerPlaces, getOrganizerRetreats, getRetreatOrganizer, type OrganizerPlace } from '@/lib/queries';
+import {
+  currentRetreats,
+  formatRetreatDates,
+  localIsoDate,
+  organizerRating,
+  spreadRetreatPins,
+  type Retreat,
+  type RetreatOrganizer,
+} from '@/lib/retreats';
 import { strings } from '@/lib/strings';
-import { colors, radius, spacing } from '@/lib/theme';
+import { colors, radius, shadow, spacing } from '@/lib/theme';
+import type { PlaceCategory } from '@/lib/types';
 
 const RETREAT_PREFIX = 'retreat:';
+const COVER_HEIGHT = 260;
+const AVATAR_SIZE = 84;
 
 export default function OrganizerRoute() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   return <OrganizerScreen slug={typeof slug === 'string' ? slug : ''} />;
+}
+
+interface ContactRow {
+  key: string;
+  icon: IconName;
+  label: string;
+  value: string;
+  url: string;
+}
+
+function contactRows(org: RetreatOrganizer): ContactRow[] {
+  const c = strings.contact;
+  const s = strings.retreats.organizer;
+  const rows: ContactRow[] = [];
+  if (org.email) rows.push({ key: 'email', icon: 'mail', label: c.email, value: org.email, url: `mailto:${org.email}` });
+  if (org.phone) rows.push({ key: 'phone', icon: 'phone', label: c.phone, value: org.phone, url: telUrl(org.phone) });
+  if (org.website) rows.push({ key: 'website', icon: 'globe', label: c.website, value: hostFromUrl(org.website), url: org.website });
+  if (org.address) {
+    rows.push({
+      key: 'address',
+      icon: 'map-pin',
+      label: s.office,
+      value: org.address,
+      url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(org.address)}`,
+    });
+  }
+  if (org.instagram) {
+    rows.push({ key: 'instagram', icon: 'instagram', label: c.instagram, value: `@${org.instagram}`, url: `https://www.instagram.com/${org.instagram}/` });
+  }
+  if (org.facebook) {
+    rows.push({ key: 'facebook', icon: 'facebook', label: c.facebook, value: org.facebook, url: `https://www.facebook.com/${org.facebook}` });
+  }
+  if (org.linkedin) {
+    rows.push({ key: 'linkedin', icon: 'linkedin', label: s.linkedin, value: org.linkedin, url: `https://www.linkedin.com/company/${org.linkedin}/` });
+  }
+  return rows;
+}
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 0 ? words.slice(0, 2).map((w) => [...w][0]).join('') : '?').toUpperCase();
+}
+
+/** The category most of their places share; it colours the avatar. */
+function mainCategory(places: OrganizerPlace[]): PlaceCategory | null {
+  const counts = new Map<PlaceCategory, number>();
+  for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+  let best: PlaceCategory | null = null;
+  for (const [category, n] of counts) if (best === null || n > (counts.get(best) ?? 0)) best = category;
+  return best;
+}
+
+function unique<T>(items: (T | null)[]): T[] {
+  return [...new Set(items.filter((x): x is T => x !== null))];
 }
 
 function OrganizerScreen({ slug }: { slug: string }) {
@@ -35,21 +116,26 @@ function OrganizerScreen({ slug }: { slug: string }) {
   );
   const placesQuery = useQuery(`organizer-places:${organizerId}`, () => getOrganizerPlaces(organizerId!), Boolean(organizerId));
   const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
+  const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
   const mapRef = useRef<MapHandle>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const markers = useMemo(() => {
+  const markers = useMemo<MapMarker[]>(() => {
     const spots = spreadRetreatPins(retreats, [], 6);
-    return retreats.map((r) => ({
-      id: `${RETREAT_PREFIX}${r.id}`,
-      ...(spots.get(r.id) ?? { lat: r.lat, lng: r.lng }),
-      category: 'retreat' as const,
-      name: r.name,
-    }));
-  }, [retreats]);
+    return [
+      ...places.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, category: p.category, name: p.name })),
+      ...retreats.map((r) => ({
+        id: `${RETREAT_PREFIX}${r.id}`,
+        ...(spots.get(r.id) ?? { lat: r.lat, lng: r.lng }),
+        category: 'retreat' as const,
+        name: r.name,
+      })),
+    ];
+  }, [places, retreats]);
 
   useEffect(() => {
     if (markers.length < 2) return;
-    const timer = setTimeout(() => mapRef.current?.fitMarkers({ top: 40, right: 40, bottom: 40, left: 40 }), 400);
+    const timer = setTimeout(() => mapRef.current?.fitMarkers({ top: 64, right: 56, bottom: 72, left: 56 }), 400);
     return () => clearTimeout(timer);
   }, [markers]);
 
@@ -59,7 +145,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
     return (
       <Screen>
         <TopBar title={s.title} onBack={back} />
-        <Skeleton height={140} />
+        <Skeleton height={COVER_HEIGHT + 200} />
       </Screen>
     );
   }
@@ -81,92 +167,226 @@ function OrganizerScreen({ slug }: { slug: string }) {
   }
 
   const org = organizer.data;
-  const first = retreats[0];
-  const center = first ? { lat: first.lat, lng: first.lng } : { lat: 48.5, lng: 10 };
-  const places = placesQuery.data ?? [];
   const rating = organizerRating(places);
-  const website = org.website;
-  // Organizers that only run places (Corners) get no empty retreat section.
+  const category = mainCategory(places);
+  const tint = category ? colors[category] : colors.retreat;
+  const cities = unique(places.map((p) => p.city_name));
+  const tagline = [unique(places.map((p) => p.category)).map(categoryLabel).join(', '), cities.slice(0, 3).join(', ')]
+    .filter(Boolean)
+    .join(' · ');
+  const contacts = contactRows(org);
+  const center =
+    markers.length > 0
+      ? { lat: markers.reduce((sum, m) => sum + m.lat, 0) / markers.length, lng: markers.reduce((sum, m) => sum + m.lng, 0) / markers.length }
+      : null;
+  const selectedPlace = places.find((p) => p.id === selectedId) ?? null;
+  const dataLoading = (placesQuery.loading && !placesQuery.data) || (retreatsQuery.loading && !retreatsQuery.data);
+  // Organizers that only run places (Corners) get no empty pop-up section.
   const showRetreats = places.length === 0 || retreats.length > 0 || !retreatsQuery.data;
-  const summary = [
-    places.length > 0 ? s.placesCount(places.length) : null,
-    retreatsQuery.data && (retreats.length > 0 || places.length === 0) ? s.upcomingCount(retreats.length) : null,
-  ].filter(Boolean);
+
+  const stats = [
+    places.length > 0 ? { key: 'places', value: String(places.length), label: s.statPlaces(places.length) } : null,
+    cities.length > 0 ? { key: 'cities', value: String(cities.length), label: s.statCities(cities.length) } : null,
+    retreats.length > 0 || places.length === 0
+      ? { key: 'popups', value: String(retreats.length), label: s.statPopups(retreats.length) }
+      : null,
+    places.length > 0
+      ? rating
+        ? { key: 'rating', value: formatRating(rating.avg), label: s.statReviews(rating.count), star: true }
+        : { key: 'rating', value: '–', label: s.statNoRating }
+      : null,
+  ].filter((x): x is { key: string; value: string; label: string; star?: boolean } => x !== null);
+
+  const selectOnMap = (id: string | null) => {
+    if (id?.startsWith(RETREAT_PREFIX)) {
+      const r = retreats.find((x) => `${RETREAT_PREFIX}${x.id}` === id);
+      if (r) showOnMap(r);
+      return;
+    }
+    setSelectedId(id);
+  };
 
   return (
     <Screen>
       <Head>
-        <title>{`${org.name} · Pop-ups · Cosurfing`}</title>
+        <title>{`${org.name} · Cosurfing`}</title>
         {org.description ? <meta name="description" content={org.description} /> : null}
       </Head>
       <TopBar title={org.name} onBack={back} />
 
-      <Card style={styles.header}>
-        <View style={styles.identity}>
-          <View style={styles.avatar}>
-            <Icon name="users" size={26} color={colors.retreat} />
-          </View>
-          <View style={styles.flex}>
-            <Text variant="title">{org.name}</Text>
-            {summary.length > 0 ? (
-              <Text variant="caption" tone="muted">
-                {summary.join(' · ')}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        {places.length > 0 ? (
-          rating ? (
-            <View style={styles.ratingRow}>
-              <Stars value={Math.round(rating.avg)} size={16} />
-              <Text variant="bodyStrong">{formatRating(rating.avg)}</Text>
-              <Text variant="small" tone="muted">
-                {s.rating(rating.count, rating.rated)}
-              </Text>
-            </View>
-          ) : (
-            <Text variant="small" tone="muted">
-              {s.noRating}
-            </Text>
-          )
-        ) : null}
-        {org.description ? <Text>{org.description}</Text> : null}
-        {website ? (
-          <Button
-            title={s.website}
-            icon="external-link"
-            size="sm"
-            variant="secondary"
-            onPress={() => void Linking.openURL(website)}
-            style={styles.selfStart}
-          />
-        ) : null}
-      </Card>
-
-      {showRetreats ? (
-        <Section title={s.upcoming}>
-        {retreatsQuery.loading && !retreatsQuery.data ? (
-          <Skeleton height={200} />
-        ) : retreatsQuery.error ? (
-          <Notice tone="danger" body={retreatsQuery.error.message} />
-        ) : retreats.length === 0 ? (
-          <Text tone="muted">{s.noUpcoming}</Text>
-        ) : (
-          <>
+      <Card padded={false} style={styles.profile}>
+        <View style={styles.cover}>
+          {center ? (
             <PlacesMap
               ref={mapRef}
               center={center}
-              zoom={markers.length === 1 ? 9 : 4}
+              zoom={markers.length === 1 ? 13 : 11}
               markers={markers}
-              selectedId={null}
-              onSelect={(id) => {
-                const r = retreats.find((x) => `${RETREAT_PREFIX}${x.id}` === id);
-                if (r) showOnMap(r);
-              }}
+              selectedId={selectedId}
+              onSelect={selectOnMap}
               userLocation={null}
               showControls
-              style={styles.map}
+              style={StyleSheet.absoluteFill}
             />
+          ) : dataLoading ? (
+            <Skeleton height={COVER_HEIGHT} />
+          ) : (
+            <LinearGradient
+              colors={[colors.ambientSky, colors.ambientPeach]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {selectedPlace ? (
+            <Pressable
+              onPress={() => router.push(`/place/${selectedPlace.slug}`)}
+              accessibilityRole="link"
+              accessibilityLabel={`${s.openPlace}: ${selectedPlace.name}`}
+              style={({ pressed }) => [styles.mapCard, pressed && styles.pressed]}
+            >
+              <View style={[styles.placeIcon, { backgroundColor: colors[`${selectedPlace.category}Soft`] }]}>
+                <Icon name={categoryIcon(selectedPlace.category)} size={16} color={colors[selectedPlace.category]} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="smallStrong" numberOfLines={1}>
+                  {selectedPlace.name}
+                </Text>
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {selectedPlace.address ?? selectedPlace.city_name ?? ''}
+                </Text>
+              </View>
+              <Text variant="smallStrong" style={{ color: colors.accent }}>
+                {s.openPlace}
+              </Text>
+              <Icon name="chevron-right" size={16} color={colors.accent} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.body}>
+          <View style={[styles.avatar, { backgroundColor: tint }]}>
+            <Text style={styles.avatarText}>{initials(org.name)}</Text>
+          </View>
+          <View style={styles.nameBlock}>
+            <Text variant="display">{org.name}</Text>
+            {tagline ? (
+              <View style={styles.taglineRow}>
+                <Icon name="map-pin" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted" style={styles.flex}>
+                  {tagline}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {stats.length > 0 ? (
+            <View style={styles.stats}>
+              {stats.map((stat) => (
+                <View key={stat.key} style={styles.stat}>
+                  <View style={styles.statValue}>
+                    {stat.star ? <Icon name="star" size={16} color={colors.star} /> : null}
+                    <Text variant="heading">{stat.value}</Text>
+                  </View>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {org.description ? <Text>{org.description}</Text> : null}
+
+          {org.website || org.email || org.instagram ? (
+            <View style={styles.actions}>
+              {org.website ? (
+                <Button title={s.website} icon="globe" size="sm" onPress={() => void Linking.openURL(org.website!)} />
+              ) : null}
+              {org.email ? (
+                <Button title={s.email} icon="mail" size="sm" variant="secondary" onPress={() => void Linking.openURL(`mailto:${org.email}`)} />
+              ) : null}
+              {org.instagram ? (
+                <Button
+                  title={strings.contact.instagram}
+                  icon="instagram"
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(`https://www.instagram.com/${org.instagram}/`)}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Card>
+
+      {places.length > 0 ? (
+        <Section title={s.places}>
+          {markers.length > 0 ? (
+            <Text variant="caption" tone="muted">
+              {s.mapHint}
+            </Text>
+          ) : null}
+          <View style={styles.list}>
+            {places.map((p) => (
+              <View key={p.id} style={styles.placeRow}>
+                <Pressable
+                  style={({ pressed }) => [styles.rowMain, styles.flex, pressed && styles.pressed]}
+                  onPress={() => router.push(`/place/${p.slug}`)}
+                  accessibilityRole="link"
+                >
+                  <View style={[styles.placeIcon, { backgroundColor: colors[`${p.category}Soft`] }]}>
+                    <Icon name={categoryIcon(p.category)} size={18} color={colors[p.category]} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                    {p.address || p.city_name ? (
+                      <Text variant="caption" tone="muted" numberOfLines={1}>
+                        {p.address ?? p.city_name}
+                      </Text>
+                    ) : null}
+                    {p.review_count > 0 && p.rating_avg !== null ? (
+                      <View style={styles.ratingRow}>
+                        <Stars value={Math.round(p.rating_avg)} size={12} />
+                        <Text variant="caption" tone="muted">
+                          {`${formatRating(p.rating_avg)} · ${strings.place.reviewCount(p.review_count)}`}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text variant="caption" tone="faint">
+                        {strings.ranking.noReviews}
+                      </Text>
+                    )}
+                  </View>
+                </Pressable>
+                <Button
+                  title={s.rate}
+                  icon="star"
+                  size="sm"
+                  variant="secondary"
+                  accessibilityLabel={`${s.rate}: ${p.name}`}
+                  onPress={() => router.push(`/place/${p.slug}/review`)}
+                />
+              </View>
+            ))}
+          </View>
+          <Text variant="caption" tone="muted">
+            {rating ? s.ratingHint : s.noRating}
+          </Text>
+        </Section>
+      ) : null}
+
+      {showRetreats ? (
+        <Section title={s.upcoming}>
+          {retreatsQuery.loading && !retreatsQuery.data ? (
+            <Skeleton height={120} />
+          ) : retreatsQuery.error ? (
+            <Notice tone="danger" body={retreatsQuery.error.message} />
+          ) : retreats.length === 0 ? (
+            <Text tone="muted">{s.noUpcoming}</Text>
+          ) : (
             <View style={styles.list}>
               {retreats.map((r) => {
                 const phase = retreatPhaseLabel(r, today);
@@ -179,7 +399,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
                       accessibilityLabel={`${r.name}, ${s.showOnMap}`}
                       style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
                     >
-                      <View style={styles.dateBox}>
+                      <View style={[styles.placeIcon, { backgroundColor: colors.retreatSoft }]}>
                         <Icon name="calendar" size={18} color={colors.retreat} />
                       </View>
                       <View style={styles.flex}>
@@ -214,63 +434,39 @@ function OrganizerScreen({ slug }: { slug: string }) {
                 );
               })}
             </View>
-          </>
-        )}
+          )}
         </Section>
       ) : null}
 
-      {places.length > 0 ? (
-        <Section title={s.places}>
-          <View style={styles.list}>
-            {places.map((p) => (
-              <View key={p.id} style={styles.placeRow}>
-                <Pressable
-                  style={({ pressed }) => [styles.rowMain, styles.flex, pressed && styles.pressed]}
-                  onPress={() => router.push(`/place/${p.slug}`)}
-                  accessibilityRole="link"
-                >
-                  <View style={styles.flex}>
-                    <Text variant="bodyStrong" numberOfLines={1}>
-                      {p.name}
-                    </Text>
-                    <View style={styles.inline}>
-                      <CategoryBadge category={p.category} />
-                      {p.review_count > 0 && p.rating_avg !== null ? (
-                        <View style={styles.ratingRow}>
-                          <Stars value={Math.round(p.rating_avg)} size={12} />
-                          <Text variant="caption" tone="muted">
-                            {`${formatRating(p.rating_avg)} · ${strings.place.reviewCount(p.review_count)}`}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text variant="caption" tone="muted">
-                          {strings.ranking.noReviews}
-                        </Text>
-                      )}
-                    </View>
-                    {p.city_name ? (
-                      <Text variant="caption" tone="muted" numberOfLines={1}>
-                        {p.city_name}
-                      </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-                <Button
-                  title={s.rate}
-                  icon="star"
-                  size="sm"
-                  variant="secondary"
-                  accessibilityLabel={`${s.rate}: ${p.name}`}
-                  onPress={() => router.push(`/place/${p.slug}/review`)}
-                />
-              </View>
+      {contacts.length > 0 ? (
+        <Section title={s.contactTitle}>
+          <View style={styles.contactCard}>
+            {contacts.map((c) => (
+              <Pressable
+                key={c.key}
+                onPress={() => void Linking.openURL(c.url)}
+                accessibilityRole="link"
+                accessibilityLabel={`${c.label}: ${c.value}`}
+                style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}
+              >
+                <View style={styles.contactIcon}>
+                  <Icon name={c.icon} size={16} color={colors.accent} />
+                </View>
+                <View style={styles.flex}>
+                  <Text variant="caption" tone="muted">
+                    {c.label}
+                  </Text>
+                  <Text variant="smallStrong" numberOfLines={2}>
+                    {c.value}
+                  </Text>
+                </View>
+                <Icon name="chevron-right" size={16} color={colors.textFaint} />
+              </Pressable>
             ))}
-          </View>
-          {rating ? (
-            <Text variant="caption" tone="muted">
-              {s.ratingHint}
+            <Text variant="caption" tone="faint">
+              {s.contactNote}
             </Text>
-          ) : null}
+          </View>
         </Section>
       ) : null}
     </Screen>
@@ -278,30 +474,88 @@ function OrganizerScreen({ slug }: { slug: string }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: spacing.md,
+  profile: {
+    overflow: 'hidden',
   },
-  identity: {
+  cover: {
+    height: COVER_HEIGHT,
+    position: 'relative',
+    backgroundColor: colors.bgMuted,
+  },
+  mapCard: {
+    position: 'absolute',
+    left: spacing.sm,
+    // Leaves the zoom buttons in the top-right corner free.
+    right: 52,
+    top: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    ...(shadow.card as object),
+  },
+  body: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
     gap: spacing.md,
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
+    marginTop: -AVATAR_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.retreatSoft,
+    borderWidth: 4,
+    borderColor: colors.surface,
+    ...(shadow.card as object),
+  },
+  avatarText: {
+    color: colors.onAccent,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  nameBlock: {
+    gap: 2,
+  },
+  taglineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stats: {
+    flexDirection: 'row',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSubtle,
+    paddingVertical: spacing.md,
+  },
+  stat: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: spacing.xs,
+  },
+  statValue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   flex: {
     flex: 1,
     minWidth: 0,
     gap: 2,
-  },
-  map: {
-    height: 280,
-    borderRadius: radius.lg,
   },
   list: {
     gap: spacing.sm,
@@ -326,25 +580,46 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  placeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  dateBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.retreatSoft,
-  },
   inline: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: 2,
+  },
+  contactCard: {
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSubtle,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  contactIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.successSoft,
   },
   pressed: {
     opacity: 0.7,

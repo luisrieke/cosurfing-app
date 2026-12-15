@@ -16,6 +16,16 @@ export interface RetreatOrganizerRef {
 export interface RetreatOrganizer extends RetreatOrganizerRef {
   website: string | null;
   description: string | null;
+  email: string | null;
+  phone: string | null;
+  /** Office or postal address, not one of their places. */
+  address: string | null;
+  /** Handle without the @. */
+  instagram: string | null;
+  /** Page path after facebook.com/. */
+  facebook: string | null;
+  /** Company path after linkedin.com/company/. */
+  linkedin: string | null;
 }
 
 /** A place that hosts retreats, as the map needs it. */

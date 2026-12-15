@@ -2086,6 +2086,9 @@ export interface OrganizerPlace {
   slug: string;
   name: string;
   category: PlaceCategory;
+  lat: number;
+  lng: number;
+  address: string | null;
   rating_avg: number | null;
   review_count: number;
   city_name: string | null;
@@ -2152,7 +2155,7 @@ export async function adminGetRetreats(): Promise<Retreat[]> {
 export async function getRetreatOrganizer(slug: string): Promise<RetreatOrganizer | null> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizers')
-    .select('id, slug, name, website, description')
+    .select('id, slug, name, website, description, email, phone, address, instagram, facebook, linkedin')
     .eq('slug', slug)
     .maybeSingle();
   throwIf(error);
@@ -2176,7 +2179,7 @@ export async function getOrganizerRetreats(organizerId: string, today: string): 
 export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizer_places')
-    .select('place:places(id, slug, name, category, status, rating_avg, review_count, city:cities(name))')
+    .select('place:places(id, slug, name, category, status, lat, lng, address, rating_avg, review_count, city:cities(name))')
     .eq('organizer_id', organizerId);
   throwIf(error);
   type Row = Omit<OrganizerPlace, 'city_name'> & { status: string; city: { name: string } | null };
