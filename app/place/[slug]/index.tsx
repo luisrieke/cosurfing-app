@@ -43,7 +43,7 @@ import { SignupInterstitial } from '@/components/SignupInterstitial';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
-import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
+import { Button, CategoryBadge, EmptyState, ErrorState, ExternalLink, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
@@ -492,16 +492,8 @@ export default function PlaceScreen() {
             accessibilityLabel={phone ? `${strings.common.call}: ${phone}` : undefined}
           />
         ) : null}
-        {website ? (
-          <Button
-            title={hostFromUrl(website)}
-            icon="external-link"
-            variant="secondary"
-            size="sm"
-            onPress={() => Linking.openURL(website)}
-          />
-        ) : null}
       </View>
+      {website ? <ExternalLink url={website} /> : null}
       {canReview ? (
         <View style={styles.flagActions}>
           {!forbidden ? (
