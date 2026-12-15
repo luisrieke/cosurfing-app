@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { type MapHandle, PlacesMap } from '@/components/map';
+import { Stars } from '@/components/Reviews';
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
 import { Badge, Button, Card, CategoryBadge, EmptyState, Icon, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
+import { formatRating } from '@/lib/format';
 import { getOrganizerPlaces, getOrganizerRetreats, getRetreatOrganizer } from '@/lib/queries';
-import { currentRetreats, formatRetreatDates, localIsoDate, spreadRetreatPins, type Retreat } from '@/lib/retreats';
+import { currentRetreats, formatRetreatDates, localIsoDate, organizerRating, spreadRetreatPins, type Retreat } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -82,7 +84,14 @@ function OrganizerScreen({ slug }: { slug: string }) {
   const first = retreats[0];
   const center = first ? { lat: first.lat, lng: first.lng } : { lat: 48.5, lng: 10 };
   const places = placesQuery.data ?? [];
+  const rating = organizerRating(places);
   const website = org.website;
+  // Organizers that only run places (Corners) get no empty retreat section.
+  const showRetreats = places.length === 0 || retreats.length > 0 || !retreatsQuery.data;
+  const summary = [
+    places.length > 0 ? s.placesCount(places.length) : null,
+    retreatsQuery.data && (retreats.length > 0 || places.length === 0) ? s.upcomingCount(retreats.length) : null,
+  ].filter(Boolean);
 
   return (
     <Screen>
@@ -99,13 +108,28 @@ function OrganizerScreen({ slug }: { slug: string }) {
           </View>
           <View style={styles.flex}>
             <Text variant="title">{org.name}</Text>
-            {retreatsQuery.data ? (
+            {summary.length > 0 ? (
               <Text variant="caption" tone="muted">
-                {s.upcomingCount(retreats.length)}
+                {summary.join(' · ')}
               </Text>
             ) : null}
           </View>
         </View>
+        {places.length > 0 ? (
+          rating ? (
+            <View style={styles.ratingRow}>
+              <Stars value={Math.round(rating.avg)} size={16} />
+              <Text variant="bodyStrong">{formatRating(rating.avg)}</Text>
+              <Text variant="small" tone="muted">
+                {s.rating(rating.count, rating.rated)}
+              </Text>
+            </View>
+          ) : (
+            <Text variant="small" tone="muted">
+              {s.noRating}
+            </Text>
+          )
+        ) : null}
         {org.description ? <Text>{org.description}</Text> : null}
         {website ? (
           <Button
@@ -119,7 +143,8 @@ function OrganizerScreen({ slug }: { slug: string }) {
         ) : null}
       </Card>
 
-      <Section title={s.upcoming}>
+      {showRetreats ? (
+        <Section title={s.upcoming}>
         {retreatsQuery.loading && !retreatsQuery.data ? (
           <Skeleton height={200} />
         ) : retreatsQuery.error ? (
@@ -191,25 +216,61 @@ function OrganizerScreen({ slug }: { slug: string }) {
             </View>
           </>
         )}
-      </Section>
+        </Section>
+      ) : null}
 
       {places.length > 0 ? (
         <Section title={s.places}>
           <View style={styles.list}>
             {places.map((p) => (
-              <Pressable
-                key={p.id}
-                style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
-                onPress={() => router.push(`/place/${p.slug}`)}
-                accessibilityRole="link"
-              >
-                <Text variant="bodyStrong" style={styles.flex} numberOfLines={1}>
-                  {p.name}
-                </Text>
-                <CategoryBadge category={p.category} />
-              </Pressable>
+              <View key={p.id} style={styles.placeRow}>
+                <Pressable
+                  style={({ pressed }) => [styles.rowMain, styles.flex, pressed && styles.pressed]}
+                  onPress={() => router.push(`/place/${p.slug}`)}
+                  accessibilityRole="link"
+                >
+                  <View style={styles.flex}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                    <View style={styles.inline}>
+                      <CategoryBadge category={p.category} />
+                      {p.review_count > 0 && p.rating_avg !== null ? (
+                        <View style={styles.ratingRow}>
+                          <Stars value={Math.round(p.rating_avg)} size={12} />
+                          <Text variant="caption" tone="muted">
+                            {`${formatRating(p.rating_avg)} · ${strings.place.reviewCount(p.review_count)}`}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text variant="caption" tone="muted">
+                          {strings.ranking.noReviews}
+                        </Text>
+                      )}
+                    </View>
+                    {p.city_name ? (
+                      <Text variant="caption" tone="muted" numberOfLines={1}>
+                        {p.city_name}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+                <Button
+                  title={s.rate}
+                  icon="star"
+                  size="sm"
+                  variant="secondary"
+                  accessibilityLabel={`${s.rate}: ${p.name}`}
+                  onPress={() => router.push(`/place/${p.slug}/review`)}
+                />
+              </View>
             ))}
           </View>
+          {rating ? (
+            <Text variant="caption" tone="muted">
+              {s.ratingHint}
+            </Text>
+          ) : null}
         </Section>
       ) : null}
     </Screen>
@@ -256,6 +317,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.xs,
+  },
+  placeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   dateBox: {
     width: 40,
