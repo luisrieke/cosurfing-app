@@ -1,4 +1,5 @@
 import Head from 'expo-router/head';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,6 +36,7 @@ import {
   type Retreat,
   type RetreatOrganizer,
 } from '@/lib/retreats';
+import { coverUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import type { PlaceCategory } from '@/lib/types';
@@ -265,8 +267,17 @@ function OrganizerScreen({ slug }: { slug: string }) {
         </View>
 
         <View style={styles.body}>
-          <View style={[styles.avatar, { backgroundColor: tint }]}>
-            <Text style={styles.avatarText}>{initials(org.name)}</Text>
+          <View style={[styles.avatar, { backgroundColor: org.logo_url ? colors.surface : tint }]}>
+            {org.logo_url ? (
+              <Image
+                source={{ uri: coverUrl(org.logo_url, AVATAR_SIZE * 3) }}
+                style={styles.avatarImage}
+                contentFit="cover"
+                accessibilityLabel={org.name}
+              />
+            ) : (
+              <Text style={styles.avatarText}>{initials(org.name)}</Text>
+            )}
           </View>
           <View style={styles.nameBlock}>
             <Text variant="display">{org.name}</Text>
@@ -516,6 +527,11 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: colors.surface,
     ...(shadow.card as object),
+  },
+  avatarImage: {
+    width: AVATAR_SIZE - 8,
+    height: AVATAR_SIZE - 8,
+    borderRadius: (AVATAR_SIZE - 8) / 2,
   },
   avatarText: {
     color: colors.onAccent,
