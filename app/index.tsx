@@ -289,14 +289,16 @@ export default function HomeScreen() {
       })),
     [visible, mine],
   );
-  // Retreats are few, so they load once for the whole world and show at every zoom level. They
-  // have no reviews or opening hours, so those filters hide them.
+  // Retreats are few, so they load once for the whole world. Zoomed out they are pins only while
+  // their filter is picked; otherwise the overview is the city bubbles alone. They have no reviews
+  // or opening hours, so those filters hide them.
   const today = localIsoDate(now);
   const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
   const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
-  const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
-  // A retreat held in a coliving (or two editions in one house) would hide the other pin.
   const mapZoom = viewport?.zoom ?? initial.zoom;
+  const retreatsShown =
+    !hidden.has('retreat') && !reviewed && !timeFilter && (mapZoom >= MIN_ZOOM || picked.has('retreat'));
+  // A retreat held in a coliving (or two editions in one house) would hide the other pin.
   const retreatSpots = useMemo(() => spreadRetreatPins(retreats, markers, mapZoom), [retreats, markers, mapZoom]);
   const allMarkers = useMemo(
     () =>
