@@ -6,6 +6,7 @@ export { Glass, glassSurface, type GlassVariant } from './Glass';
 export { ExternalLink } from './ExternalLink';
 export { Icon, type IconName } from './Icon';
 export { Input } from './Input';
+export { ProgressBar } from './ProgressBar';
 export { Screen, Section, TopBar } from './Screen';
 export { Skeleton } from './Skeleton';
 export { EmptyState, ErrorState, Notice } from './States';

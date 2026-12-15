@@ -1282,7 +1282,9 @@ export const strings = {
     perUpload: (max: number) => `Up to ${max} photos at a time.`,
     skipped: (max: number, skipped: number) =>
       `You can add up to ${max} photos at a time, so ${skipped === 1 ? '1 photo was' : `${skipped} photos were`} left out. Add ${skipped === 1 ? 'it' : 'them'} in another round.`,
-    uploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
+    preparing: (n: number, total: number) => `Preparing photo ${n} of ${total}…`,
+    uploading: (n: number, total: number) => `Uploading photo ${n} of ${total}…`,
+    keepOpen: 'Keep this page open until all photos are uploaded.',
     thanks: (n: number) =>
       n === 1 ? 'Thanks! Your photo will appear after review.' : `Thanks! Your ${n} photos will appear after review.`,
     thanksLive: (n: number) => (n === 1 ? 'Thanks! Your photo is live.' : `Thanks! Your ${n} photos are live.`),
