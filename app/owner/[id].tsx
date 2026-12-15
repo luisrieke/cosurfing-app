@@ -7,7 +7,7 @@ import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
 import { VenueOffersEditor } from '@/components/place/VenueOffersEditor';
 import { RequireAuth } from '@/components/RequireAuth';
-import { Badge, Button, CategoryBadge, Chip, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import { Badge, Button, CategoryBadge, Chip, Icon, Input, Notice, ProgressBar, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { normalizeWebsite } from '@/lib/format';
@@ -25,7 +25,7 @@ import {
   type WeeklyHours,
 } from '@/lib/hours';
 import { formatLaptopWeekSummary, formatWeekSummary } from '@/lib/hoursText';
-import { MAX_USER_PHOTOS_PER_UPLOAD, pickImages, uploadPlacePhoto } from '@/lib/photoUpload';
+import { MAX_PLACE_PHOTOS_PER_UPLOAD, pickImages, uploadPlacePhoto } from '@/lib/photoUpload';
 import { type OwnerPatch, ownerGetPhotos, ownerGetPlace, ownerHidePhoto, ownerReorderPhotos, ownerUpdatePlace } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -409,6 +409,7 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState(0);
+  const [progress, setProgress] = useState<{ label: string; value: number } | null>(null);
   const rows = photos.data ?? [];
 
   useEffect(() => {
@@ -422,11 +423,24 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
     setError(null);
     setSkipped(0);
     try {
-      const picked = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD, () => setBusy('upload'));
+      let prepares = false;
+      const picked = await pickImages(
+        MAX_PLACE_PHOTOS_PER_UPLOAD,
+        (count) => {
+          setBusy('upload');
+          setProgress({ label: strings.photos.preparing(1, count), value: 0 });
+        },
+        (done, total) => {
+          prepares = true;
+          setProgress({ label: strings.photos.preparing(Math.min(done + 1, total), total), value: (done / total) * 0.5 });
+        },
+      );
       const uris = picked.uris;
       setSkipped(picked.skipped);
+      const base = prepares ? 0.5 : 0;
       const rightsAcceptedAt = new Date().toISOString();
-      for (const uri of uris) {
+      for (const [i, uri] of uris.entries()) {
+        setProgress({ label: strings.photos.uploading(i + 1, uris.length), value: base + (i / uris.length) * (1 - base) });
         await uploadPlacePhoto(place.id, uri, 0, { userId: user.id, rightsAcceptedAt });
       }
       await photos.refetch(true);
@@ -434,6 +448,7 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setBusy(null);
+      setProgress(null);
     }
   };
 
@@ -487,10 +502,11 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
       }
     >
       <Text variant="small" tone="muted">
-        {o.photosHint} {strings.photos.perUpload(MAX_USER_PHOTOS_PER_UPLOAD)}
+        {o.photosHint} {strings.photos.perUpload(MAX_PLACE_PHOTOS_PER_UPLOAD)}
       </Text>
       {error ? <Notice tone="danger" body={error} /> : null}
-      {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped)} /> : null}
+      {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_PLACE_PHOTOS_PER_UPLOAD, skipped)} /> : null}
+      {progress ? <ProgressBar value={progress.value} label={progress.label} /> : null}
       {photos.error ? <Notice tone="danger" body={photos.error.message} /> : null}
       {photos.loading && !photos.data ? (
         <Skeleton height={110} />

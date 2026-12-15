@@ -17,6 +17,8 @@ import type { MenuKind } from './types';
 export const FULL_WIDTH = 1600;
 export const PREVIEW_WIDTH = 24;
 export const MAX_USER_PHOTOS_PER_UPLOAD = 5;
+/** "Add photos" on a place page; the pending-review cap in place_photos_pending_limit() matches it. */
+export const MAX_PLACE_PHOTOS_PER_UPLOAD = 25;
 export const AVATAR_SIZE = 512;
 /** Wide enough that small print on a menu stays readable. */
 export const MENU_WIDTH = 1800;
@@ -42,8 +44,13 @@ export interface PickedImages {
   skipped: number;
 }
 
-export async function pickImages(limit: number, onSelected?: (count: number) => void): Promise<PickedImages> {
-  if (Platform.OS === 'web') return pickImagesOnWeb(limit, onSelected);
+/** `onPrepared` reports how many picked photos are read and converted (web only; native returns them ready). */
+export async function pickImages(
+  limit: number,
+  onSelected?: (count: number) => void,
+  onPrepared?: (done: number, total: number) => void,
+): Promise<PickedImages> {
+  if (Platform.OS === 'web') return pickImagesOnWeb(limit, onSelected, onPrepared);
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) throw new Error('Photo library access was denied.');
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -73,7 +80,11 @@ export async function takePhoto(): Promise<string | null> {
  * some systems and it rejects files the browser reports without an image MIME type.
  * HEIC/HEIF is converted to JPEG right away, since only Safari can decode it.
  */
-function pickImagesOnWeb(limit: number, onSelected?: (count: number) => void): Promise<PickedImages> {
+function pickImagesOnWeb(
+  limit: number,
+  onSelected?: (count: number) => void,
+  onPrepared?: (done: number, total: number) => void,
+): Promise<PickedImages> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -88,7 +99,10 @@ function pickImagesOnWeb(limit: number, onSelected?: (count: number) => void): P
       // One at a time: each full-resolution phone photo is decoded into ~50 MB of pixels.
       (async () => {
         const uris: string[] = [];
-        for (const file of images) uris.push(await webImageUri(file));
+        for (const file of images) {
+          uris.push(await webImageUri(file));
+          onPrepared?.(uris.length, images.length);
+        }
         return uris;
       })().then((uris) => resolve({ uris, skipped: all.length - images.length }), reject);
     };
