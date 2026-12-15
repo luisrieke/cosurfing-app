@@ -1,6 +1,6 @@
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Section, Text } from '@/components/ui';
+import { ExternalLink, Section, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { formatMoney } from '@/lib/format';
 import { getVenueOffers } from '@/lib/queries';
@@ -39,18 +39,10 @@ export function VenueOffersSection({ placeId }: { placeId: string }) {
                     {o.description}
                   </Text>
                 ) : null}
+                {o.booking_url ? <ExternalLink url={o.booking_url} /> : null}
               </View>
               <View style={styles.side}>
                 {price ? <Text variant="bodyStrong">{price}</Text> : null}
-                {o.booking_url ? (
-                  <Button
-                    title={v.book}
-                    size="sm"
-                    icon="external-link"
-                    onPress={() => void Linking.openURL(o.booking_url!)}
-                    accessibilityLabel={`${v.book}: ${o.title}`}
-                  />
-                ) : null}
               </View>
             </View>
           );

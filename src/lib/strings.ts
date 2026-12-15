@@ -1194,9 +1194,8 @@ export const strings = {
     },
   },
   venueOffers: {
-    title: 'Book with the venue',
+    title: 'Offers from the venue',
     fromVenue: 'Offers and prices from the venue itself.',
-    book: 'Book',
     moreInfo: 'More info',
     free: 'Free',
     per: { hour: 'per hour', day: 'per day', week: 'per week', month: 'per month', night: 'per night' } as Record<string, string>,
@@ -2369,7 +2368,6 @@ export const strings = {
     organizedBy: 'Hosted by',
     moreRetreats: 'More pop-ups',
     moreByOrganizer: (organizer: string) => `More pop-ups by ${organizer}`,
-    details: 'See details & book',
     viewRetreat: 'Open pop-up',
     page: {
       notFound: 'This pop-up doesn’t exist or isn’t listed anymore.',
@@ -2377,7 +2375,6 @@ export const strings = {
       endedBody: 'It’s gone from the map. Were you there? Your review helps others pick their next pop-up.',
       metaDescription: (name: string, where: string, dates: string) =>
         `${name} in ${where}, ${dates}: a pop-up for remote workers. Dates, price, workspace, Wi‑Fi and reviews from people who went.`,
-      book: 'Book or read more',
       source: 'Where we found it',
       showOnMap: 'Show on map',
       about: 'About this pop-up',
@@ -2462,7 +2459,6 @@ export const strings = {
     organizer: {
       title: 'Host',
       notFound: 'This host does not exist.',
-      website: 'Website',
       upcoming: 'Coming up',
       noUpcoming: 'Nothing announced right now. Past pop-ups drop off this list once they’re over.',
       places: 'Their places',
@@ -2479,7 +2475,6 @@ export const strings = {
       statPopups: (n: number) => (n === 1 ? 'Pop-up' : 'Pop-ups'),
       statReviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
       statNoRating: 'No reviews',
-      email: 'Email',
       mapHint: 'Tap a pin on the map above to see where each place is.',
       openPlace: 'Open',
       contactTitle: 'Get in touch',

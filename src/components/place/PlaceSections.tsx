@@ -6,7 +6,7 @@ import { ImageViewer } from '@/components/ImageViewer';
 import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
-import { Badge, Icon, type IconName, Text } from '@/components/ui';
+import { Badge, ExternalLink, Icon, type IconName, Text } from '@/components/ui';
 import { communityFact, effectiveAccess, effectiveChoice, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
 import { dayPassLabel, formatDate, formatMbps, hostFromUrl, liveWebsite } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
@@ -666,12 +666,7 @@ function OfferCard({ offer, onDelete }: { offer: PlaceOffer; onDelete?: () => vo
         </Pressable>
       ) : null}
       {offer.url ? (
-        <Pressable onPress={() => void Linking.openURL(offer.url!)} accessibilityRole="link" style={styles.offerLink}>
-          <Icon name="external-link" size={14} color={colors.accent} />
-          <Text variant="smallStrong" tone="accent">
-            {`${c.openLink} · ${hostFromUrl(offer.url)}`}
-          </Text>
-        </Pressable>
+        <ExternalLink url={offer.url} label={`${c.openLink} · ${hostFromUrl(offer.url)}`} />
       ) : null}
       {offer.author_name ? (
         <Text variant="caption" tone="faint">
@@ -1220,12 +1215,6 @@ const styles = StyleSheet.create({
   },
   codeText: {
     letterSpacing: 0.5,
-  },
-  offerLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
   },
   menuRow: {
     gap: spacing.md,

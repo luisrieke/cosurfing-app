@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { RetreatDateRow } from '@/components/map/RetreatSheet';
-import { Badge, Card, Notice, Text } from '@/components/ui';
+import { Badge, Card, ExternalLink, Notice, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { isSupabaseConfigured } from '@/lib/env';
 import { getPlaceRetreats } from '@/lib/queries';
@@ -21,6 +21,7 @@ export function PlaceRetreats({ placeId, retreatsOnly }: { placeId: string; retr
   if (query.loading || (!retreatsOnly && retreats.length === 0)) return null;
   const active = retreats.some((r) => retreatIsSoon(r, today));
   const names = new Set(retreats.map((r) => r.name));
+  const links = [...new Set(retreats.map((r) => r.url ?? r.source_url).filter((u): u is string => Boolean(u)))];
   return (
     <View style={styles.wrap}>
       {!active && retreatsOnly ? (
@@ -34,6 +35,9 @@ export function PlaceRetreats({ placeId, retreatsOnly }: { placeId: string; retr
           </View>
           {retreats.map((r) => (
             <RetreatDateRow key={r.id} retreat={r} today={today} showName={names.size > 1 || retreats.length === 1} dimmed={!active} />
+          ))}
+          {links.map((url) => (
+            <ExternalLink key={url} url={url} />
           ))}
         </Card>
       ) : null}

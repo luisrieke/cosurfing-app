@@ -3,6 +3,7 @@ export { Button, IconButton } from './Button';
 export { Card } from './Card';
 export { Chip } from './Chip';
 export { Glass, glassSurface, type GlassVariant } from './Glass';
+export { ExternalLink } from './ExternalLink';
 export { Icon, type IconName } from './Icon';
 export { Input } from './Input';
 export { Screen, Section, TopBar } from './Screen';

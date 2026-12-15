@@ -14,6 +14,7 @@ import {
   categoryIcon,
   categoryLabel,
   EmptyState,
+  ExternalLink,
   Icon,
   type IconName,
   Notice,
@@ -298,25 +299,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
 
           {org.description ? <Text>{org.description}</Text> : null}
 
-          {org.website || org.email || org.instagram ? (
-            <View style={styles.actions}>
-              {org.website ? (
-                <Button title={s.website} icon="globe" size="sm" onPress={() => void Linking.openURL(org.website!)} />
-              ) : null}
-              {org.email ? (
-                <Button title={s.email} icon="mail" size="sm" variant="secondary" onPress={() => void Linking.openURL(`mailto:${org.email}`)} />
-              ) : null}
-              {org.instagram ? (
-                <Button
-                  title={strings.contact.instagram}
-                  icon="instagram"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => void Linking.openURL(`https://www.instagram.com/${org.instagram}/`)}
-                />
-              ) : null}
-            </View>
-          ) : null}
+          {org.website ? <ExternalLink url={org.website} /> : null}
         </View>
       </Card>
 
@@ -425,16 +408,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
                       </View>
                       <Icon name="map-pin" size={16} color={colors.textMuted} />
                     </Pressable>
-                    {link ? (
-                      <Button
-                        title={strings.retreats.details}
-                        icon="external-link"
-                        size="sm"
-                        variant="ghost"
-                        onPress={() => void Linking.openURL(link)}
-                        style={styles.selfStart}
-                      />
-                    ) : null}
+                    {link ? <ExternalLink url={link} style={styles.rowLink} /> : null}
                   </View>
                 );
               })}
@@ -552,11 +526,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
   flex: {
     flex: 1,
     minWidth: 0,
@@ -629,7 +598,7 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-  selfStart: {
-    alignSelf: 'flex-start',
+  rowLink: {
+    marginLeft: 40 + spacing.md,
   },
 });

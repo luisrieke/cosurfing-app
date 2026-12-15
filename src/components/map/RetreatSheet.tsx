@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, Button, Glass, Icon, IconButton, Notice, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
@@ -74,7 +74,6 @@ export function RetreatSheet({
   const organizerText = organizer ? null : (next?.organizer ?? null);
   const shown = spot.retreats.slice(0, SHOWN_DATES);
   const more = spot.retreats.length - shown.length;
-  const link = next ? (next.url ?? next.source_url) : null;
   const tint = spot.active ? colors.retreat : colors.workForbidden;
   const cover = useQuery(`map-cover:${spot.place?.id}`, () => getPlaceCover(spot.place!.id), Boolean(spot.place));
   const coverData = cover.loading ? null : (cover.data ?? null);
@@ -157,9 +156,6 @@ export function RetreatSheet({
       ) : null}
       <View style={styles.actions}>
         {next ? <Button title={s.viewRetreat} icon="arrow-right" size="sm" onPress={() => router.push(retreatHref(next.slug))} /> : null}
-        {link && spot.active ? (
-          <Button title={s.details} icon="external-link" size="sm" variant="secondary" onPress={() => void Linking.openURL(link)} />
-        ) : null}
         {spot.place && onOpenPlace ? (
           <Button title={s.placeLink} icon="chevron-right" size="sm" variant={next ? 'secondary' : 'primary'} onPress={onOpenPlace} />
         ) : null}
