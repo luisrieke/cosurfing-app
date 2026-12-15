@@ -16,5 +16,5 @@ export default async (_req: Request, context: Context) => {
 
 export const config: Config = {
   path: '/_expo/static/*',
-  method: ['GET', 'HEAD'],
+  method: ['GET'],
 };
