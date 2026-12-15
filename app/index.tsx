@@ -238,9 +238,15 @@ export default function HomeScreen() {
   }, [viewport, shownCategories, reviewed, openNow, workNow, requery]);
 
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
+  // City bubbles only know the total place count, so a filter that leaves no place category (only
+  // retreats) drops them rather than showing places the filter excludes.
+  const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
-    () => (viewport && !zoomedIn && cities.data ? clusterCities(cities.data, viewport.zoom, viewport.bounds, MIN_ZOOM) : []),
-    [viewport, zoomedIn, cities.data],
+    () =>
+      viewport && !zoomedIn && placesShown && cities.data
+        ? clusterCities(cities.data, viewport.zoom, viewport.bounds, MIN_ZOOM)
+        : [],
+    [viewport, zoomedIn, placesShown, cities.data],
   );
   const clusterPlaces = clusters.reduce((sum, c) => sum + c.count, 0);
   const openCluster = (c: MapCluster) => mapRef.current?.flyTo(c.target, c.target.zoom);
@@ -391,11 +397,13 @@ export default function HomeScreen() {
   const status = !isSupabaseConfigured
     ? strings.common.backendNotConfigured
     : !zoomedIn
-      ? cities.loading
-        ? strings.map.loading
-        : clusters.length > 0
-          ? strings.map.overview(clusterPlaces)
-          : strings.map.zoomIn
+      ? !placesShown && retreatsShown
+        ? strings.map.retreatsOverview(retreats.length)
+        : cities.loading
+          ? strings.map.loading
+          : clusters.length > 0
+            ? strings.map.overview(clusterPlaces)
+            : strings.map.zoomIn
       : loading && places.length === 0
         ? strings.map.loading
         : visible.length >= LIMIT
