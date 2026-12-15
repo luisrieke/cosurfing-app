@@ -82,36 +82,44 @@ export function RetreatSheet({
   return (
     <Glass variant="strong" style={styles.sheet}>
       <View style={styles.row}>
-        <View style={[styles.thumb, { backgroundColor: spot.active ? colors.retreatSoft : colors.bgMuted }]}>
-          {coverData ? (
-            <Image
-              source={{ uri: coverData.full_url ?? coverData.preview_url }}
-              style={[StyleSheet.absoluteFill, !spot.active && styles.faded]}
-              contentFit="cover"
-              recyclingKey={spot.id}
-            />
-          ) : (
-            <Icon name="calendar" size={26} color={tint} />
-          )}
-        </View>
-        <View style={styles.text}>
-          <Text variant="bodyStrong" numberOfLines={2}>
-            {spot.name}
-          </Text>
-          <View style={styles.meta}>
-            <Badge label={s.badge} tone={spot.active ? 'retreat' : 'neutral'} icon="calendar" />
-            {spot.retreats.length > 1 ? (
+        <Pressable
+          disabled={!next}
+          onPress={next ? () => router.push(retreatHref(next.slug)) : undefined}
+          accessibilityRole="link"
+          accessibilityLabel={`${s.viewRetreat}: ${spot.name}`}
+          style={({ pressed }) => [styles.row, styles.header, pressed && styles.pressed]}
+        >
+          <View style={[styles.thumb, { backgroundColor: spot.active ? colors.retreatSoft : colors.bgMuted }]}>
+            {coverData ? (
+              <Image
+                source={{ uri: coverData.full_url ?? coverData.preview_url }}
+                style={[StyleSheet.absoluteFill, !spot.active && styles.faded]}
+                contentFit="cover"
+                recyclingKey={spot.id}
+              />
+            ) : (
+              <Icon name="calendar" size={26} color={tint} />
+            )}
+          </View>
+          <View style={styles.text}>
+            <Text variant="bodyStrong" numberOfLines={2}>
+              {spot.name}
+            </Text>
+            <View style={styles.meta}>
+              <Badge label={s.badge} tone={spot.active ? 'retreat' : 'neutral'} icon="calendar" />
+              {spot.retreats.length > 1 ? (
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {s.datesCount(spot.retreats.length)}
+                </Text>
+              ) : null}
+            </View>
+            {next ? (
               <Text variant="caption" tone="muted" numberOfLines={1}>
-                {s.datesCount(spot.retreats.length)}
+                {[next.location_name, organizerText ? s.by(organizerText) : null].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
           </View>
-          {next ? (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {[next.location_name, organizerText ? s.by(organizerText) : null].filter(Boolean).join(' · ')}
-            </Text>
-          ) : null}
-        </View>
+        </Pressable>
         <IconButton icon="x" accessibilityLabel={strings.common.close} onPress={onClose} size={32} style={styles.close} />
       </View>
       {!spot.active ? <Notice tone="info" title={s.nothingSoonTitle} body={next ? s.nothingSoonBody : s.nothingPlannedBody} /> : null}
@@ -176,6 +184,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  header: {
+    flex: 1,
+    minWidth: 0,
   },
   thumb: {
     width: 72,
