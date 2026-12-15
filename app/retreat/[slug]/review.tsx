@@ -10,6 +10,7 @@ import { Button, Chip, EmptyState, Input, Notice, Screen, Skeleton, Text, TopBar
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { POINTS, reviewReward } from '@/lib/points';
 import { deleteRetreatReview, getRetreatBySlug, getRetreatDetails, getRetreatReviews, saveRetreatDetails, upsertRetreatReview } from '@/lib/queries';
 import {
   canReviewThisEdition,
@@ -84,6 +85,7 @@ function Loader({ slug }: { slug: string }) {
     <ReviewForm
       retreat={retreat}
       own={(reviewsQuery.data ?? []).find((r) => r.is_own) ?? null}
+      othersLive={(reviewsQuery.data ?? []).filter((r) => !r.is_own && r.status === 'visible').length}
       details={detailsQuery.data ?? []}
       onBack={back}
     />
@@ -103,14 +105,33 @@ function confirm(message: string, onYes: () => void) {
   ]);
 }
 
+function PointsHint({ text }: { text: string }) {
+  return (
+    <View style={styles.pointsHint}>
+      <Text variant="caption" style={styles.pointsHintText}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+interface Done {
+  message: string;
+  points: number;
+  /** The first review of this pop-up, still under review: the bonus comes when it goes live. */
+  firstPending: boolean;
+}
+
 function ReviewForm({
   retreat,
   own,
+  othersLive,
   details,
   onBack,
 }: {
   retreat: Retreat;
   own: RetreatReview | null;
+  othersLive: number;
   details: RetreatDetailEntry[];
   onBack: () => void;
 }) {
@@ -140,7 +161,7 @@ function ReviewForm({
   const [currency, setCurrency] = useState(initialDetails.price?.currency ?? 'EUR');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   const hadDetails = details.some((d) => d.is_own);
   const back = onBack;
@@ -181,11 +202,17 @@ function ReviewForm({
         await upsertRetreatReview(user.id, retreat.id, { attended, rating, body: text, ...ratings });
       }
       await saveRetreatDetails(retreat.id, next);
+      const newDetails = (Object.keys(next) as (keyof RetreatDetailValues)[]).filter((k) => initialDetails[k] === undefined).length;
       if (reviewing) {
         const fresh = (await getRetreatReviews(retreat.id)).find((x) => x.is_own);
-        setDone(fresh?.status === 'visible' ? r.saved : r.savedPending);
+        const live = fresh?.status === 'visible';
+        const first = !own && othersLive === 0;
+        const points = own
+          ? newDetails * POINTS.fact
+          : reviewReward({ body: text, first: first && live, facts: newDetails }).total;
+        setDone({ message: live ? r.saved : r.savedPending, points, firstPending: first && !live });
       } else {
-        setDone(r.detailsSaved);
+        setDone({ message: r.detailsSaved, points: newDetails * POINTS.fact, firstPending: false });
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : '';
@@ -221,7 +248,22 @@ function ReviewForm({
       <Screen>
         <TopBar title={retreat.name} onBack={() => router.replace(retreatHref(retreat.slug))} />
         <View style={styles.thanks}>
-          <Notice tone="success" body={done} />
+          <Notice tone="success" body={done.message} />
+          {done.points > 0 ? (
+            <View style={styles.block}>
+              <Text variant="heading" style={styles.pointsHintText}>
+                {strings.review.rewardTitle(done.points)}
+              </Text>
+              <Text variant="small" tone="muted">
+                {strings.review.rewardBody}
+              </Text>
+            </View>
+          ) : null}
+          {done.firstPending ? (
+            <Text variant="small" tone="muted">
+              {strings.review.rewardPending}
+            </Text>
+          ) : null}
           <Button title={r.back} icon="arrow-left" onPress={() => router.replace(retreatHref(retreat.slug))} />
         </View>
       </Screen>
@@ -259,8 +301,12 @@ function ReviewForm({
             </Text>
           ) : null}
         </View>
+        {!own && othersLive === 0 ? <Notice tone="success" body={r.pointsFirst} /> : null}
         <View style={styles.block}>
-          <Text variant="smallStrong">{r.rating}</Text>
+          <View style={styles.labelRow}>
+            <Text variant="smallStrong">{r.rating}</Text>
+            {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+          </View>
           <Text variant="caption" tone="muted">
             {r.ratingHint}
           </Text>
@@ -280,7 +326,11 @@ function ReviewForm({
           placeholder={r.bodyPlaceholder}
           multiline
           maxLength={2000}
-          hint={`${body.trim().length} / 2000`}
+          hint={
+            own
+              ? `${body.trim().length} / 2000`
+              : `${body.trim().length} / 2000 · ${strings.review.pointsHintText(body.trim().length, POINTS.longTextChars)}`
+          }
         />
         <View style={styles.block}>
           <Text variant="bodyStrong">{r.detailsTitle}</Text>
@@ -300,7 +350,10 @@ function ReviewForm({
 
       <View style={styles.card}>
         <View style={styles.block}>
-          <Text variant="heading">{r.factsTitle}</Text>
+          <View style={styles.labelRow}>
+            <Text variant="heading">{r.factsTitle}</Text>
+            <PointsHint text={strings.review.pointsHintFacts} />
+          </View>
           <Text variant="caption" tone="muted">
             {r.factsHint}
           </Text>
@@ -407,6 +460,21 @@ const styles = StyleSheet.create({
   },
   currencyInput: {
     width: 90,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  pointsHint: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningSoft,
+  },
+  pointsHintText: {
+    color: colors.warning,
   },
   thanks: {
     gap: spacing.md,
