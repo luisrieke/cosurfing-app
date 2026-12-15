@@ -8,7 +8,7 @@ import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { Badge, ExternalLink, Icon, type IconName, Text } from '@/components/ui';
 import { communityFact, effectiveAccess, effectiveChoice, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
-import { dayPassLabel, formatDate, formatMbps, hostFromUrl, liveWebsite } from '@/lib/format';
+import { dayPassLabel, formatDate, formatMbps, hostFromUrl } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, scoreColor, spacing } from '@/lib/theme';
@@ -309,15 +309,6 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     no: [strings.common.no, 'bad'],
   });
   lines.push({ icon: 'user', label: s.wheelchair, value: wheel, tone: wheelTone });
-
-  if (place.phone) {
-    const tel = place.phone.replace(/[^\d+]/g, '');
-    lines.push({ icon: 'phone', label: s.phone, value: place.phone, tone: 'neutral', onPress: () => void Linking.openURL(`tel:${tel}`) });
-  }
-  const website = liveWebsite(place);
-  if (website) {
-    lines.push({ icon: 'globe', label: s.website, value: hostFromUrl(website), tone: 'neutral', onPress: () => void Linking.openURL(website) });
-  }
   return lines;
 }
 

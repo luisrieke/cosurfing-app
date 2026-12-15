@@ -5,6 +5,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Vie
 
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
 import { LaptopHoursCard, OpeningHoursCard } from '@/components/hours';
+import { InquiryButton } from '@/components/Inquiry';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { AddPhotos } from '@/components/place/AddPhotos';
 import { OwnerCta } from '@/components/place/OwnerCta';
@@ -43,7 +44,7 @@ import { SignupInterstitial } from '@/components/SignupInterstitial';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
-import { Button, CategoryBadge, EmptyState, ErrorState, ExternalLink, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
+import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
@@ -52,7 +53,7 @@ import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
-import { displayAddress, formatDate, formatRating, hostFromUrl, liveWebsite, telUrl } from '@/lib/format';
+import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import {
   canShowInterstitial,
   dismissInterstitial,
@@ -71,7 +72,6 @@ import {
   deleteSpeedTest,
   getCityRanking,
   getPlaceBySlug,
-  getPlaceContacts,
   getPlaceEvidence,
   getPlaceFacts,
   getPlaceMenus,
@@ -79,7 +79,6 @@ import {
   getPlacePhotos,
   getPlaceRank,
   getPlaceRatingStats,
-  placeHasPhone,
   getPlaceReviews,
   getPlaceSpeedTests,
   getPlaceWifiNotes,
@@ -154,7 +153,6 @@ export default function PlaceScreen() {
 
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
-  const website = place ? liveWebsite(place) : null;
   const gateKey = `${isPlus}:${isAdmin}:${user?.id ?? ''}`;
   const enabled = Boolean(place);
   const photosQuery = useQuery(`photos:${place?.id}:${gateKey}`, () => getPlacePhotos(place!.id), enabled);
@@ -166,8 +164,6 @@ export default function PlaceScreen() {
   const statsQuery = useQuery(`stats:${place?.id}:${gateKey}`, () => getPlaceRatingStats(place!.id), enabled && Boolean(user));
   const testsQuery = useQuery(`tests:${place?.id}:${gateKey}`, () => getPlaceSpeedTests(place!.id), enabled && Boolean(user));
   const quotaQuery = useQuery(`unlock-quota:${gateKey}`, getReviewUnlockQuota, Boolean(user));
-  const contactsQuery = useQuery(`contacts:${place?.id}:${user?.id ?? ''}`, () => getPlaceContacts(place!.id), enabled && Boolean(user));
-  const hasPhoneQuery = useQuery(`has-phone:${place?.id}`, () => placeHasPhone(place!.id), enabled && ready && !user);
   const placeId = place?.id;
   const rankQuery = useQuery(`rank:${place?.id}:${place?.work_score}`, () => getPlaceRank(place!.id), enabled);
   const coliving = place?.category === 'coliving';
@@ -260,13 +256,6 @@ export default function PlaceScreen() {
     await Share.share({ message: `${place.name} · ${pageUrl}`, url: pageUrl, title: place.name });
   };
 
-  const phone = user ? (contactsQuery.data?.phone ?? null) : null;
-  const callLocked = !user && hasPhoneQuery.data === true;
-  const call = () => {
-    if (phone) void Linking.openURL(telUrl(phone));
-    else router.push(signUpHref(selfHref, 'signup', 'call'));
-  };
-
   const requireUser = (next: string) => {
     if (user) return true;
     router.push(signUpHref(next));
@@ -348,6 +337,7 @@ export default function PlaceScreen() {
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
   const description = place.description ?? webFacts.description?.value ?? null;
   const forbidden = workForbidden(place.laptop_hours, place.laptop_source);
+  const inquirySubject = { id: place.id, slug: place.slug, name: place.name, city: place.city.name };
   const noWork = forbidden ? noWorkNotice(place.no_work_reason, place.laptop_source) : null;
   const contentWidth = Math.min(width, layout.maxWideWidth) - spacing.lg * 2 - (wide ? 340 + spacing.xl : 0);
   const galleryHeight = Math.min(Math.round(contentWidth * 0.56), 420);
@@ -471,9 +461,17 @@ export default function PlaceScreen() {
           ) : null}
         </View>
       </View>
+      {coliving ? <InquiryButton subject={inquirySubject} hint={false} /> : null}
       {!forbidden ? (
-        <Button title={ownReview ? strings.place.editReview : strings.place.rateThis} icon="star" onPress={goReview} disabled={!canReview} />
+        <Button
+          title={ownReview ? strings.place.editReview : strings.place.rateThis}
+          icon="star"
+          variant={coliving ? 'secondary' : 'primary'}
+          onPress={goReview}
+          disabled={!canReview}
+        />
       ) : null}
+      {!coliving ? <InquiryButton subject={inquirySubject} variant="secondary" hint={false} /> : null}
       <View style={styles.cardActions}>
         <Button
           title={strings.common.directions}
@@ -482,18 +480,7 @@ export default function PlaceScreen() {
           size="sm"
           onPress={() => openDirections(place, place.name)}
         />
-        {phone || callLocked ? (
-          <Button
-            title={strings.common.call}
-            icon={phone ? 'phone' : 'lock'}
-            variant="secondary"
-            size="sm"
-            onPress={call}
-            accessibilityLabel={phone ? `${strings.common.call}: ${phone}` : undefined}
-          />
-        ) : null}
       </View>
-      {website ? <ExternalLink url={website} /> : null}
       {canReview ? (
         <View style={styles.flagActions}>
           {!forbidden ? (

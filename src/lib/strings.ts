@@ -30,7 +30,6 @@ export const strings = {
     done: 'Done',
     openWebsite: 'Open website',
     directions: 'Directions',
-    call: 'Call',
     share: 'Share',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',
@@ -263,7 +262,6 @@ export const strings = {
     facts: 'Working here',
     address: 'Address',
     addressNear: (address: string) => `Near ${address}`,
-    website: 'Website',
     openingHours: 'Opening hours',
     price: 'Price',
     dayPass: 'Day pass',
@@ -472,7 +470,6 @@ export const strings = {
     membersOnlyTitle: 'Not open to the public',
     membersOnlyBody:
       'You need a membership, a contract or a booking to work here. Do not just walk in: check with the space before you come.',
-    phone: 'Phone',
     venueFacts: 'Venue facts',
     factsPending: 'Your change is under review. The current answer stays up until it is accepted.',
     venueFactsHint:
@@ -1235,12 +1232,16 @@ export const strings = {
     facebook: 'Facebook',
     whatsapp: 'WhatsApp',
     tiktok: 'TikTok',
-    empty: 'No contact details yet. Know them? Suggest them below, or send a message through us.',
-    reachOut: (name: string) => `Reach out to ${name}`,
-    reachOutHint: 'Ask about day passes, bookings or events. We pass your message on to the venue.',
+    empty: 'No contact details yet. Know them? Suggest them below.',
     suggest: 'Suggest a change',
     lockedTitle: 'Contact details are for members',
-    lockedBody: 'Create a free account to see phone, email and social accounts, and to message the venue through Cosurfing.',
+    lockedBody: 'Create a free account to see phone, email and social accounts.',
+  },
+  inquiry: {
+    cta: 'Send a request',
+    hint: 'Ask about stays, day passes, prices or dates. Free and without obligation: your request goes to the Cosurfing team, and we get back to you by email.',
+    showContacts: 'Show direct contact details',
+    hideContacts: 'Hide contact details',
   },
   wifi: {
     title: 'Wi‑Fi',
@@ -1522,12 +1523,6 @@ export const strings = {
     legalRights: ', including that Cosurfing may use the photos and reviews you post. We will send you account emails. How we handle your data: ',
     privacyLink: 'Privacy Policy',
     noAccount: 'There is no account with this email yet. Create a free account instead.',
-    reasons: {
-      call: {
-        title: 'Call places with one tap',
-        body: 'Phone numbers are for members. With a free account you can call any place straight from its page, to ask about day passes, seats or opening hours.',
-      },
-    },
   },
   account: {
     title: 'Your account',

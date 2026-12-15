@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { InquiryButton } from '@/components/Inquiry';
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
 import { RatingBars, RatingDistribution } from '@/components/place/PlaceSections';
 import { RetreatBadge, RetreatDetailsList, RetreatMapPreview, RetreatReviewItem } from '@/components/retreat/RetreatSections';
@@ -192,7 +193,10 @@ export default function RetreatScreen() {
           </Text>
         </View>
       ) : null}
-      <Button title={ownReview ? p.editReview : p.rate} icon="star" fullWidth onPress={goReview} />
+      {!ended ? (
+        <InquiryButton subject={{ slug: `retreat/${retreat.slug}`, name: `${retreat.name} (${dates})`, city: retreat.location_name }} hint={false} />
+      ) : null}
+      <Button title={ownReview ? p.editReview : p.rate} icon="star" variant={ended ? 'primary' : 'secondary'} fullWidth onPress={goReview} />
       <Button title={hasOwnDetails ? p.editDetails : p.addDetails} icon="edit-3" variant="ghost" size="sm" onPress={goReview} style={styles.selfStart} />
       {bookLink && !ended ? <ExternalLink url={bookLink} /> : null}
     </View>

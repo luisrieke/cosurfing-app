@@ -2,8 +2,9 @@ import Head from 'expo-router/head';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ContactDisclosure, type ContactRow, ContactRows, InquiryButton } from '@/components/Inquiry';
 import { type MapHandle, type MapMarker, PlacesMap } from '@/components/map';
 import { Stars } from '@/components/Reviews';
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
@@ -16,7 +17,6 @@ import {
   EmptyState,
   ExternalLink,
   Icon,
-  type IconName,
   Notice,
   Screen,
   Section,
@@ -47,14 +47,6 @@ const AVATAR_SIZE = 84;
 export default function OrganizerRoute() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   return <OrganizerScreen slug={typeof slug === 'string' ? slug : ''} />;
-}
-
-interface ContactRow {
-  key: string;
-  icon: IconName;
-  label: string;
-  value: string;
-  url: string;
 }
 
 function contactRows(org: RetreatOrganizer): ContactRow[] {
@@ -176,6 +168,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
     .filter(Boolean)
     .join(' · ');
   const contacts = contactRows(org);
+  const inquirySubject = { slug: `organizers/${org.slug}`, name: org.name, city: cities.join(', ') };
   const center =
     markers.length > 0
       ? { lat: markers.reduce((sum, m) => sum + m.lat, 0) / markers.length, lng: markers.reduce((sum, m) => sum + m.lng, 0) / markers.length }
@@ -299,7 +292,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
 
           {org.description ? <Text>{org.description}</Text> : null}
 
-          {org.website ? <ExternalLink url={org.website} /> : null}
+          <InquiryButton subject={inquirySubject} hint={false} />
         </View>
       </Card>
 
@@ -417,37 +410,19 @@ function OrganizerScreen({ slug }: { slug: string }) {
         </Section>
       ) : null}
 
-      {contacts.length > 0 ? (
-        <Section title={s.contactTitle}>
-          <View style={styles.contactCard}>
-            {contacts.map((c) => (
-              <Pressable
-                key={c.key}
-                onPress={() => void Linking.openURL(c.url)}
-                accessibilityRole="link"
-                accessibilityLabel={`${c.label}: ${c.value}`}
-                style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}
-              >
-                <View style={styles.contactIcon}>
-                  <Icon name={c.icon} size={16} color={colors.accent} />
-                </View>
-                <View style={styles.flex}>
-                  <Text variant="caption" tone="muted">
-                    {c.label}
-                  </Text>
-                  <Text variant="smallStrong" numberOfLines={2}>
-                    {c.value}
-                  </Text>
-                </View>
-                <Icon name="chevron-right" size={16} color={colors.textFaint} />
-              </Pressable>
-            ))}
-            <Text variant="caption" tone="faint">
-              {s.contactNote}
-            </Text>
-          </View>
-        </Section>
-      ) : null}
+      <Section title={s.contactTitle}>
+        <View style={styles.contactCard}>
+          <InquiryButton subject={inquirySubject} variant="secondary" />
+          {contacts.length > 0 ? (
+            <ContactDisclosure>
+              <ContactRows rows={contacts} />
+              <Text variant="caption" tone="faint">
+                {s.contactNote}
+              </Text>
+            </ContactDisclosure>
+          ) : null}
+        </View>
+      </Section>
     </Screen>
   );
 }
@@ -580,20 +555,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bgSubtle,
-  },
-  contactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  contactIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.successSoft,
   },
   pressed: {
     opacity: 0.7,
