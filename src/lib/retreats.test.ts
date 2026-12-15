@@ -3,20 +3,28 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  canReviewThisEdition,
   currentRetreats,
   formatRetreatDates,
   localIsoDate,
   organizerRating,
   organizerSlug,
+  ownRetreatDetails,
+  parseGroupSize,
   parseIsoDate,
   parseLatLng,
+  parsePriceAmount,
+  type Retreat,
   RETREAT_PIN_GAP_PX,
+  type RetreatDetailEntry,
+  retreatDetailRatings,
   retreatInputError,
   retreatPhase,
+  type RetreatPlace,
+  retreatRatingAverage,
   retreatSpots,
   spreadRetreatPins,
-  type Retreat,
-  type RetreatPlace,
+  summarizeRetreatDetails,
 } from './retreats.ts';
 
 const r = (starts_on: string, ends_on: string) => ({ starts_on, ends_on });
@@ -76,6 +84,63 @@ describe('parsing', () => {
   });
 });
 
+describe('reviews', () => {
+  it('opens reviews of this edition on its first day', () => {
+    assert.equal(canReviewThisEdition({ starts_on: '2027-06-20' }, '2027-06-19'), false);
+    assert.equal(canReviewThisEdition({ starts_on: '2027-06-20' }, '2027-06-20'), true);
+    assert.equal(canReviewThisEdition({ starts_on: 'soon' }, '2027-06-20'), false);
+  });
+  it('averages visible reviews only', () => {
+    const rows = [
+      { rating: 5, status: 'visible' as const, community_rating: 4, organization_rating: null, workspace_rating: null, accommodation_rating: null, value_rating: null },
+      { rating: 4, status: 'visible' as const, community_rating: 5, organization_rating: 3, workspace_rating: null, accommodation_rating: null, value_rating: null },
+      { rating: 1, status: 'pending' as const, community_rating: 1, organization_rating: 1, workspace_rating: null, accommodation_rating: null, value_rating: null },
+    ];
+    assert.equal(retreatRatingAverage(rows), 4.5);
+    assert.equal(retreatRatingAverage([]), null);
+    assert.deepEqual(retreatDetailRatings(rows), { community_rating: { avg: 4.5, count: 2 }, organization_rating: { avg: 3, count: 1 } });
+  });
+});
+
+describe('summarizeRetreatDetails', () => {
+  const e = (key: RetreatDetailEntry['key'], value: unknown, is_own = false): RetreatDetailEntry => ({ key, value, is_own, author_name: null, updated_at: '' });
+  it('takes the majority for choices, newest answer on a tie', () => {
+    const out = summarizeRetreatDetails([e('meals', 'some'), e('meals', 'all'), e('meals', 'all'), e('wifi', 'slow'), e('wifi', 'fast')]);
+    assert.deepEqual(out, [
+      { key: 'wifi', value: 'slow', agreeing: 1, total: 2 },
+      { key: 'meals', value: 'all', agreeing: 2, total: 3 },
+    ]);
+  });
+  it('averages group size and the price in the main currency', () => {
+    const out = summarizeRetreatDetails([
+      e('group_size', 30),
+      e('group_size', 41),
+      e('price', { amount: 1000, currency: 'EUR' }),
+      e('price', { amount: 1500, currency: 'EUR' }),
+      e('price', { amount: 9000, currency: 'USD' }),
+    ]);
+    assert.deepEqual(out, [
+      { key: 'group_size', value: 36, agreeing: 2, total: 2 },
+      { key: 'price', value: { amount: 1250, currency: 'EUR' }, agreeing: 2, total: 3 },
+    ]);
+  });
+  it('ignores values the form never sends', () => {
+    assert.deepEqual(summarizeRetreatDetails([e('meals', 'lots'), e('price', 12)]), []);
+  });
+  it('prefills the form with the own answers', () => {
+    assert.deepEqual(ownRetreatDetails([e('meals', 'all', true), e('wifi', 'ok')]), { meals: 'all' });
+  });
+  it('parses the form inputs', () => {
+    assert.equal(parseGroupSize(' 40 '), 40);
+    assert.equal(parseGroupSize('1'), null);
+    assert.equal(parseGroupSize('4.5'), null);
+    assert.equal(parsePriceAmount('1,450'), 1450);
+    assert.equal(parsePriceAmount('1450,50'), 1450.5);
+    assert.equal(parsePriceAmount('1 450.50'), 1450.5);
+    assert.equal(parsePriceAmount('free'), null);
+  });
+});
+
 describe('organizerSlug', () => {
   it('makes url-safe slugs', () => {
     assert.equal(organizerSlug('Casa Basilico'), 'casa-basilico');
@@ -128,6 +193,7 @@ describe('retreatSpots', () => {
   const parga: RetreatPlace = { id: 'p1', slug: 'coliving-parga', name: 'Coliving Parga', category: 'coliving', lat: 39.2853, lng: 20.3998, retreats_only: true };
   const retreat = (id: string, starts_on: string, ends_on: string, extra: Partial<Retreat> = {}): Retreat => ({
     id,
+    slug: `retreat-${id}`,
     place_id: null,
     name: `Retreat ${id}`,
     organizer: null,

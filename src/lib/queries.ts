@@ -2,7 +2,18 @@ import { searchDistrictCandidates } from './citySearch';
 import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
-import { organizerSlug, type Retreat, type RetreatInput, type RetreatOrganizer, type RetreatOrganizerRef, type RetreatPlace } from './retreats';
+import {
+  organizerSlug,
+  type Retreat,
+  type RetreatDetailEntry,
+  type RetreatDetailValues,
+  type RetreatInput,
+  type RetreatOrganizer,
+  type RetreatOrganizerRef,
+  type RetreatPlace,
+  type RetreatReview,
+  type RetreatReviewInput,
+} from './retreats';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
@@ -2079,7 +2090,7 @@ export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
 // Retreats (time-limited events on the map)
 
 const RETREAT_PLACE_COLUMNS = 'id, slug, name, category, lat, lng, retreats_only';
-const RETREAT_COLUMNS = `id, place_id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at, place:places(${RETREAT_PLACE_COLUMNS})`;
+const RETREAT_COLUMNS = `id, slug, place_id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at, place:places(${RETREAT_PLACE_COLUMNS})`;
 
 export interface OrganizerPlace {
   id: string;
@@ -2139,6 +2150,88 @@ export async function adminFindRetreatPlace(slug: string): Promise<RetreatPlace 
 
 export async function adminSetRetreatsOnly(placeId: string, on: boolean): Promise<void> {
   const { error } = await requireSupabase().from('places').update({ retreats_only: on }).eq('id', placeId);
+  throwIf(error);
+}
+
+/** A published retreat, past ones included (admins also get unpublished ones). */
+export async function getRetreatBySlug(slug: string): Promise<Retreat | null> {
+  const { data, error } = await requireSupabase().from('retreats').select(RETREAT_COLUMNS).eq('slug', slug).maybeSingle();
+  throwIf(error);
+  return (data ?? null) as Retreat | null;
+}
+
+/** Visible reviews plus the caller's own; texts and names stay hidden from visitors without an account. */
+export async function getRetreatReviews(retreatId: string): Promise<RetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('get_retreat_reviews', { p_retreat_id: retreatId });
+  throwIf(error);
+  return (data ?? []) as RetreatReview[];
+}
+
+export async function upsertRetreatReview(userId: string, retreatId: string, input: RetreatReviewInput): Promise<void> {
+  const body = input.body.trim();
+  const { error } = await requireSupabase()
+    .from('retreat_reviews')
+    .upsert(
+      {
+        retreat_id: retreatId,
+        user_id: userId,
+        attended: input.attended,
+        rating: input.rating,
+        body: body || null,
+        community_rating: input.community_rating,
+        organization_rating: input.organization_rating,
+        workspace_rating: input.workspace_rating,
+        accommodation_rating: input.accommodation_rating,
+        value_rating: input.value_rating,
+        rights_accepted_at: new Date().toISOString(),
+        terms_version: TERMS_VERSION,
+      },
+      { onConflict: 'retreat_id,user_id' },
+    );
+  throwIf(error);
+}
+
+export async function deleteRetreatReview(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('retreat_reviews').delete().eq('id', id);
+  throwIf(error);
+}
+
+export async function getRetreatDetails(retreatId: string): Promise<RetreatDetailEntry[]> {
+  const { data, error } = await requireSupabase().rpc('get_retreat_details', { p_retreat_id: retreatId });
+  throwIf(error);
+  return (data ?? []) as RetreatDetailEntry[];
+}
+
+/** Replaces the caller's details for the retreat; keys left out are removed. */
+export async function saveRetreatDetails(retreatId: string, details: RetreatDetailValues): Promise<void> {
+  const { error } = await requireSupabase().rpc('save_retreat_details', { p_retreat_id: retreatId, p_details: details });
+  throwIf(error);
+}
+
+export interface AdminRetreatReview {
+  id: string;
+  retreat_id: string;
+  retreat_name: string;
+  retreat_slug: string;
+  user_id: string;
+  author_name: string;
+  rating: number;
+  attended: RetreatReview['attended'];
+  body: string | null;
+  status: RetreatReview['status'];
+  created_at: string;
+  updated_at: string;
+}
+
+/** Pending reviews first, then the newest. */
+export async function adminGetRetreatReviews(): Promise<AdminRetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_retreat_reviews');
+  throwIf(error);
+  return (data ?? []) as AdminRetreatReview[];
+}
+
+export async function adminSetRetreatReviewStatus(id: string, status: 'visible' | 'hidden' | 'rejected'): Promise<void> {
+  const { error } = await requireSupabase().from('retreat_reviews').update({ status }).eq('id', id);
   throwIf(error);
 }
 
