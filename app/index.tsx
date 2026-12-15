@@ -28,7 +28,7 @@ import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
 import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds, getRetreatsOnlyPlaces } from '@/lib/queries';
-import { localIsoDate, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
+import { localIsoDate, RETREAT_PIN_SPREAD_ZOOM, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -321,8 +321,8 @@ export default function HomeScreen() {
     if (!retreatsShown) return [];
     const placeShown = new Set(markers.map((m) => m.id));
     const shown = spots.filter((s) => !placeShown.has(s.id));
-    // A spot next to another place (a café two doors down) is fanned out so both stay tappable.
-    const at = spreadRetreatPins(shown, markers, mapZoom);
+    // Fixed zoom: a live mapZoom would move the pin at every whole zoom level (see RETREAT_PIN_SPREAD_ZOOM).
+    const at = spreadRetreatPins(shown, markers, RETREAT_PIN_SPREAD_ZOOM);
     return shown.map((s) => ({
       id: s.id,
       ...(at.get(s.id) ?? { lat: s.lat, lng: s.lng }),
@@ -331,7 +331,7 @@ export default function HomeScreen() {
       dormant: !s.active,
       count: s.retreats.length,
     }));
-  }, [spots, markers, retreatsShown, mapZoom]);
+  }, [spots, markers, retreatsShown]);
   const allMarkers = useMemo(() => [...markers, ...spotMarkers], [markers, spotMarkers]);
 
   // "Show on map" from an organizer page: open that retreat's spot even if a filter hid retreats.

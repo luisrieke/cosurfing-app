@@ -27,12 +27,22 @@ import {
 } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { formatRating, hostFromUrl, telUrl } from '@/lib/format';
-import { getOrganizerPlaces, getOrganizerRetreats, getRetreatOrganizer, type OrganizerPlace } from '@/lib/queries';
+import {
+  getOrganizerPastRetreats,
+  getOrganizerPlaces,
+  getOrganizerRetreatRatings,
+  getOrganizerRetreats,
+  getRetreatOrganizer,
+  type OrganizerPlace,
+} from '@/lib/queries';
 import {
   currentRetreats,
   formatRetreatDates,
   localIsoDate,
   organizerRating,
+  popUpRating,
+  popUpRatingsOutside,
+  retreatHref,
   spreadRetreatPins,
   type Retreat,
   type RetreatOrganizer,
@@ -110,8 +120,20 @@ function OrganizerScreen({ slug }: { slug: string }) {
     Boolean(organizerId),
   );
   const placesQuery = useQuery(`organizer-places:${organizerId}`, () => getOrganizerPlaces(organizerId!), Boolean(organizerId));
+  const pastQuery = useQuery(
+    `organizer-past-retreats:${organizerId}:${today}`,
+    () => getOrganizerPastRetreats(organizerId!, today),
+    Boolean(organizerId),
+  );
+  const popUpRatingsQuery = useQuery(
+    `organizer-retreat-ratings:${organizerId}`,
+    () => getOrganizerRetreatRatings(organizerId!),
+    Boolean(organizerId),
+  );
   const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
   const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
+  const pastRetreats = pastQuery.data ?? [];
+  const popUpRatings = popUpRatingsQuery.data ?? [];
   const mapRef = useRef<MapHandle>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -162,7 +184,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
   }
 
   const org = organizer.data;
-  const rating = organizerRating(places);
+  const rating = organizerRating([...places, ...popUpRatingsOutside(popUpRatings, places.map((p) => p.id))]);
   const category = mainCategory(places);
   const tint = category ? colors[category] : colors.retreat;
   const cities = unique(places.map((p) => p.city_name));
@@ -178,7 +200,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
   const selectedPlace = places.find((p) => p.id === selectedId) ?? null;
   const dataLoading = (placesQuery.loading && !placesQuery.data) || (retreatsQuery.loading && !retreatsQuery.data);
   // Organizers that only run places (Corners) get no empty pop-up section.
-  const showRetreats = places.length === 0 || retreats.length > 0 || !retreatsQuery.data;
+  const showRetreats = places.length === 0 || retreats.length > 0 || pastRetreats.length > 0 || !retreatsQuery.data;
 
   const stats = [
     places.length > 0 ? { key: 'places', value: String(places.length), label: s.statPlaces(places.length) } : null,
@@ -186,7 +208,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
     retreats.length > 0 || places.length === 0
       ? { key: 'popups', value: String(retreats.length), label: s.statPopups(retreats.length) }
       : null,
-    places.length > 0
+    places.length > 0 || rating
       ? rating
         ? { key: 'rating', value: formatRating(rating.avg), label: s.statReviews(rating.count), star: true }
         : { key: 'rating', value: '–', label: s.statNoRating }
@@ -318,7 +340,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
             {places.map((p) => (
               <View key={p.id} style={styles.placeRow}>
                 <Pressable
-                  style={({ pressed }) => [styles.rowMain, styles.flex, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.rowMain, styles.rowMainFlex, pressed && styles.pressed]}
                   onPress={() => router.push(`/place/${p.slug}`)}
                   accessibilityRole="link"
                 >
@@ -418,6 +440,61 @@ function OrganizerScreen({ slug }: { slug: string }) {
               })}
             </View>
           )}
+        </Section>
+      ) : null}
+
+      {pastRetreats.length > 0 ? (
+        <Section title={s.past}>
+          <Text variant="caption" tone="muted">
+            {s.pastHint}
+          </Text>
+          <View style={styles.list}>
+            {pastRetreats.map((r) => {
+              const href = retreatHref(r.slug);
+              const pastRating = popUpRating(r, popUpRatings);
+              return (
+                <View key={r.id} style={styles.placeRow}>
+                  <Pressable
+                    style={({ pressed }) => [styles.rowMain, styles.rowMainFlex, pressed && styles.pressed]}
+                    onPress={() => router.push(href)}
+                    accessibilityRole="link"
+                  >
+                    <View style={[styles.placeIcon, { backgroundColor: colors.bgMuted }]}>
+                      <Icon name="calendar" size={18} color={colors.textMuted} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text variant="bodyStrong" numberOfLines={2}>
+                        {r.name}
+                      </Text>
+                      <Text variant="caption" tone="muted" numberOfLines={1}>
+                        {[formatRetreatDates(r.starts_on, r.ends_on), r.location_name].join(' · ')}
+                      </Text>
+                      {pastRating ? (
+                        <View style={styles.ratingRow}>
+                          <Stars value={Math.round(pastRating.rating_avg)} size={12} />
+                          <Text variant="caption" tone="muted">
+                            {`${formatRating(pastRating.rating_avg)} · ${strings.place.reviewCount(pastRating.review_count)}`}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text variant="caption" tone="faint">
+                          {strings.ranking.noReviews}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                  <Button
+                    title={s.rate}
+                    icon="star"
+                    size="sm"
+                    variant="secondary"
+                    accessibilityLabel={`${s.rate}: ${r.name}`}
+                    onPress={() => router.push(`${href}/review`)}
+                  />
+                </View>
+              );
+            })}
+          </View>
         </Section>
       ) : null}
 
@@ -536,6 +613,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.xs,
+  },
+  rowMainFlex: {
+    flex: 1,
+    minWidth: 0,
   },
   placeRow: {
     flexDirection: 'row',

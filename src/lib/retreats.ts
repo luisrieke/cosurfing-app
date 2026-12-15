@@ -436,6 +436,32 @@ export function organizerRating(places: { rating_avg: number | null; review_coun
   return count > 0 ? { avg: sum / count, count, rated } : null;
 }
 
+export interface PopUpRating {
+  retreat_id: string;
+  place_id: string | null;
+  rating_avg: number;
+  review_count: number;
+}
+
+/**
+ * Pop-up ratings an organizer's place list does not cover yet: pop-ups without a place, or at a
+ * place that is not one of `placeIds` (those already include the pop-ups held there).
+ */
+export function popUpRatingsOutside(ratings: PopUpRating[], placeIds: string[]): PopUpRating[] {
+  const covered = new Set(placeIds);
+  return ratings.filter((r) => r.place_id === null || !covered.has(r.place_id));
+}
+
+/** The rating a pop-up's page shows: shared by every edition at its place, else its own. */
+export function popUpRating(
+  retreat: Pick<Retreat, 'id' | 'place_id'>,
+  ratings: PopUpRating[],
+): { rating_avg: number; review_count: number } | null {
+  return combineRatings(
+    ...ratings.filter((r) => (retreat.place_id !== null ? r.place_id === retreat.place_id : r.retreat_id === retreat.id)),
+  );
+}
+
 /** "Casa Basilico" -> "casa-basilico"; accents are dropped. */
 export function organizerSlug(name: string): string {
   return name
@@ -458,6 +484,12 @@ const METERS_PER_DEGREE = 111_320;
 export const SAME_SPOT_METERS = 500;
 /** Pins are 36px wide; this keeps a gap between neighbours so both stay tappable. */
 export const RETREAT_PIN_GAP_PX = 40;
+/**
+ * Zoom used to turn the 40px pin gap into meters on the main map. Must stay fixed while the user
+ * zooms: a live zoom makes the geographic offset change at every whole level, so the needle jumps
+ * (Matera: cafés ~40–150 m away flip the pin between fanned-out and true coords).
+ */
+export const RETREAT_PIN_SPREAD_ZOOM = 14;
 
 function metersBetween(a: Spot, b: Spot): number {
   const dy = (a.lat - b.lat) * METERS_PER_DEGREE;
@@ -486,9 +518,10 @@ function fanOut(center: Spot, gap: number, free: (s: Spot) => boolean): Spot | n
 
 /**
  * Where to draw each retreat pin so it never sits on top of a place pin or another retreat at the
- * same spot. Pins that share a spot are fanned out around it, `gapPx` apart at the given map zoom
- * (whole zoom levels only, so pins do not creep while zooming). Pins at different spots keep their
- * true position. Returns positions keyed by retreat id.
+ * same spot. Pins that share a spot are fanned out around it, `gapPx` apart at the given map zoom.
+ * Pass a fixed zoom (`RETREAT_PIN_SPREAD_ZOOM` on the main map) — not the live camera zoom — or the
+ * pin jumps each time the whole zoom level changes. Pins at different spots keep their true
+ * position. Returns positions keyed by retreat id.
  */
 export function spreadRetreatPins<T extends Spot & { id: string }>(
   retreats: T[],

@@ -15,8 +15,11 @@ import {
   parseIsoDate,
   parseLatLng,
   parsePriceAmount,
+  popUpRating,
+  popUpRatingsOutside,
   type Retreat,
   RETREAT_PIN_GAP_PX,
+  RETREAT_PIN_SPREAD_ZOOM,
   type RetreatDetailEntry,
   retreatDetailRatings,
   retreatInputError,
@@ -188,6 +191,20 @@ describe('spreadRetreatPins', () => {
     assert.deepEqual(out.get('m'), matera);
     assert.deepEqual(out.get('t'), tursi);
   });
+  it('keeps a stable offset at RETREAT_PIN_SPREAD_ZOOM while a live zoom would jump (Matera cafés)', () => {
+    // Concept Lounge ~42 m and Piccolo Ristoro ~49 m — same cluster as the coliving, gap flips around zoom 16.
+    const cafes = [
+      { lat: 40.66602, lng: 16.60427 },
+      { lat: 40.666549, lng: 16.603752 },
+    ];
+    const stable = spreadRetreatPins([{ id: 'a', ...matera }], cafes, RETREAT_PIN_SPREAD_ZOOM);
+    const again = spreadRetreatPins([{ id: 'a', ...matera }], cafes, RETREAT_PIN_SPREAD_ZOOM);
+    assert.deepEqual(stable.get('a'), again.get('a'));
+    assert.ok(meters(stable.get('a')!, matera) > 1);
+    const at15 = spreadRetreatPins([{ id: 'a', ...matera }], cafes, 15);
+    const at16 = spreadRetreatPins([{ id: 'a', ...matera }], cafes, 16);
+    assert.ok(meters(at15.get('a')!, at16.get('a')!) > 1, 'live zoom must not be used: pin would jump');
+  });
 });
 
 describe('retreatSpots', () => {
@@ -266,6 +283,31 @@ describe('organizerRating', () => {
   it('is null while no place has a review', () => {
     assert.equal(organizerRating([{ rating_avg: null, review_count: 0 }]), null);
     assert.equal(organizerRating([]), null);
+  });
+});
+
+describe('pop-up ratings on organizer pages', () => {
+  const ratings = [
+    { retreat_id: 'spring', place_id: 'parga', rating_avg: 5, review_count: 1 },
+    { retreat_id: 'autumn', place_id: 'parga', rating_avg: 3, review_count: 1 },
+    { retreat_id: 'padula', place_id: null, rating_avg: 4, review_count: 2 },
+    { retreat_id: 'elsewhere', place_id: 'other-host', rating_avg: 2, review_count: 1 },
+  ];
+
+  it('leaves out pop-ups at places the list already rates', () => {
+    assert.deepEqual(
+      popUpRatingsOutside(ratings, ['parga']).map((r) => r.retreat_id),
+      ['padula', 'elsewhere'],
+    );
+  });
+
+  it('shares the rating of every edition at a place', () => {
+    assert.deepEqual(popUpRating({ id: 'spring', place_id: 'parga' }, ratings), { rating_avg: 4, review_count: 2 });
+  });
+
+  it('rates a pop-up without a place on its own reviews', () => {
+    assert.deepEqual(popUpRating({ id: 'padula', place_id: null }, ratings), { rating_avg: 4, review_count: 2 });
+    assert.equal(popUpRating({ id: 'trecchina', place_id: null }, ratings), null);
   });
 });
 
