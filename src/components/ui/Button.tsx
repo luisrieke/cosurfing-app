@@ -80,7 +80,7 @@ export function Button({
           {icon ? <Icon name={icon} size={iconSize} color={p.fg} /> : null}
           <Text
             variant={size === 'sm' ? 'smallStrong' : 'bodyStrong'}
-            style={{ color: p.fg }}
+            style={[styles.label, { color: p.fg }]}
             numberOfLines={1}
           >
             {title}
@@ -140,6 +140,7 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: {
+    maxWidth: '100%',
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -148,6 +149,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    maxWidth: '100%',
+  },
+  label: {
+    flexShrink: 1,
   },
   iconButton: {
     alignItems: 'center',
