@@ -150,6 +150,9 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     showControls,
     interactive,
   }));
+  // A screen deeper in the stack tears its map down (see app/_layout.tsx) and builds it again on return,
+  // which must reopen the camera where the user left it.
+  const cameraRef = useRef({ center: initialView.center, zoom: initialView.zoom });
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -158,8 +161,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE_URL,
-      center: initialView.center,
-      zoom: initialView.zoom,
+      center: cameraRef.current.center,
+      zoom: cameraRef.current.zoom,
       attributionControl: { compact: true },
       cooperativeGestures: false,
       interactive: initialView.interactive,
@@ -184,10 +187,12 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const markerStore = markerRefs.current;
     const clusterStore = clusterRefs.current;
     return () => {
+      cameraRef.current = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       map.remove();
       mapRef.current = null;
       markerStore.clear();
       clusterStore.clear();
+      userMarkerRef.current = null;
     };
   }, [initialView]);
 
