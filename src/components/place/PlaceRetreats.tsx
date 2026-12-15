@@ -1,0 +1,56 @@
+import { StyleSheet, View } from 'react-native';
+
+import { RetreatDateRow } from '@/components/map/RetreatSheet';
+import { Badge, Card, Notice, Text } from '@/components/ui';
+import { useQuery } from '@/hooks/useQuery';
+import { isSupabaseConfigured } from '@/lib/env';
+import { getPlaceRetreats } from '@/lib/queries';
+import { localIsoDate, retreatIsSoon } from '@/lib/retreats';
+import { strings } from '@/lib/strings';
+import { spacing } from '@/lib/theme';
+
+/**
+ * Coming retreat dates at a place. Places that only open for retreats always show the block, with
+ * a note while nothing is planned soon; other places only when a retreat is announced.
+ */
+export function PlaceRetreats({ placeId, retreatsOnly }: { placeId: string; retreatsOnly: boolean }) {
+  const s = strings.retreats;
+  const today = localIsoDate(new Date());
+  const query = useQuery(`place-retreats:${placeId}:${today}`, () => getPlaceRetreats(placeId, today), isSupabaseConfigured);
+  const retreats = query.data ?? [];
+  if (query.loading || (!retreatsOnly && retreats.length === 0)) return null;
+  const active = retreats.some((r) => retreatIsSoon(r, today));
+  const names = new Set(retreats.map((r) => r.name));
+  return (
+    <View style={styles.wrap}>
+      {!active && retreatsOnly ? (
+        <Notice tone="info" title={s.nothingSoonTitle} body={retreats.length > 0 ? s.nothingSoonBody : s.nothingPlannedBody} />
+      ) : null}
+      {retreats.length > 0 ? (
+        <Card style={styles.card}>
+          <View style={styles.head}>
+            <Badge label={s.badge} tone={active ? 'retreat' : 'neutral'} icon="calendar" />
+            <Text variant="bodyStrong">{s.placeSection}</Text>
+          </View>
+          {retreats.map((r) => (
+            <RetreatDateRow key={r.id} retreat={r} today={today} showName={names.size > 1 || retreats.length === 1} dimmed={!active} />
+          ))}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    gap: spacing.sm,
+  },
+  card: {
+    gap: spacing.sm,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+});
