@@ -96,7 +96,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
   return (
     <Screen>
       <Head>
-        <title>{`${org.name} · Retreats · Cosurfing`}</title>
+        <title>{`${org.name} · Pop-ups · Cosurfing`}</title>
         {org.description ? <meta name="description" content={org.description} /> : null}
       </Head>
       <TopBar title={org.name} onBack={back} />
