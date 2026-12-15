@@ -16,6 +16,7 @@ export const strings = {
     save: 'Save',
     delete: 'Delete',
     retry: 'Try again',
+    reload: 'Reload page',
     loading: 'Loading…',
     unknown: 'Unknown',
     notProvided: 'Not provided',
