@@ -2377,6 +2377,8 @@ export const strings = {
       noUpcoming: 'Nothing announced right now. Past retreats leave this list once they end.',
       places: 'Their places',
       placesCount: (n: number) => (n === 1 ? '1 place' : `${n} places`),
+      placeYearRound: 'Open all year',
+      placeSeasonal: 'Set dates only',
       showOnMap: 'Show on map',
       rating: (count: number, rated: number) =>
         `${count === 1 ? '1 review' : `${count} reviews`} across ${rated === 1 ? '1 place' : `${rated} places`}`,
