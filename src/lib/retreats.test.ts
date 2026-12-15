@@ -17,6 +17,7 @@ import {
   parsePriceAmount,
   type Retreat,
   RETREAT_PIN_GAP_PX,
+  RETREAT_PIN_SPREAD_ZOOM,
   type RetreatDetailEntry,
   retreatDetailRatings,
   retreatInputError,
@@ -187,6 +188,20 @@ describe('spreadRetreatPins', () => {
     const out = spreadRetreatPins([{ id: 'm', ...matera }, { id: 't', ...tursi }], [], 4);
     assert.deepEqual(out.get('m'), matera);
     assert.deepEqual(out.get('t'), tursi);
+  });
+  it('keeps a stable offset at RETREAT_PIN_SPREAD_ZOOM while a live zoom would jump (Matera cafés)', () => {
+    // Concept Lounge ~42 m and Piccolo Ristoro ~49 m — same cluster as the coliving, gap flips around zoom 16.
+    const cafes = [
+      { lat: 40.66602, lng: 16.60427 },
+      { lat: 40.666549, lng: 16.603752 },
+    ];
+    const stable = spreadRetreatPins([{ id: 'a', ...matera }], cafes, RETREAT_PIN_SPREAD_ZOOM);
+    const again = spreadRetreatPins([{ id: 'a', ...matera }], cafes, RETREAT_PIN_SPREAD_ZOOM);
+    assert.deepEqual(stable.get('a'), again.get('a'));
+    assert.ok(meters(stable.get('a')!, matera) > 1);
+    const at15 = spreadRetreatPins([{ id: 'a', ...matera }], cafes, 15);
+    const at16 = spreadRetreatPins([{ id: 'a', ...matera }], cafes, 16);
+    assert.ok(meters(at15.get('a')!, at16.get('a')!) > 1, 'live zoom must not be used: pin would jump');
   });
 });
 
