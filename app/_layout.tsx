@@ -38,6 +38,11 @@ const webViewport = {
   bottom: 0,
 } as unknown as ViewStyle;
 
+// The web stack keeps every visited screen mounted (hidden), maps and their WebGL contexts included, until
+// iOS Safari runs out of memory and kills the tab into a white page. Screens two or more levels below the
+// top keep their state but release their effects, so their maps are torn down until the user comes back.
+const webActivityThreshold = Platform.OS === 'web' ? 2 : false;
+
 // Without a boundary an uncaught render error unmounts the whole app and leaves a blank page.
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -57,6 +62,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <AmbientBackground />
         <Stack
+          activityEnabled={webActivityThreshold}
           screenOptions={{
             headerShown: false,
             // Native stack transitions overlap screens, so only web can show the shared ambient layer through.
