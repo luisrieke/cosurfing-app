@@ -9,6 +9,19 @@ export function tallyUrl(base: string, params: Record<string, string>) {
   return `${base}${base.includes('?') ? '&' : '?'}${query}`;
 }
 
+/**
+ * The embed variant of a share link (`/r/<id>` → `/embed/<id>`): no Tally title (the page has its own),
+ * transparent so the page background shows through, and growing with the form.
+ */
+export function tallyEmbedUrl(url: string) {
+  return tallyUrl(url.replace('tally.so/r/', 'tally.so/embed/'), {
+    hideTitle: '1',
+    transparentBackground: '1',
+    dynamicHeight: '1',
+    alignLeft: '1',
+  });
+}
+
 export function placeFormParams(
   place: Place & { city: City },
   user: { id: string; email?: string | null } | null,
