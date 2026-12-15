@@ -175,7 +175,7 @@ export function formatRetreatDates(startsOn: string, endsOn: string): string {
 
 /** Checks an admin's form; returns an error message or null. */
 export function retreatInputError(input: Pick<RetreatInput, 'name' | 'location_name' | 'lat' | 'lng' | 'starts_on' | 'ends_on' | 'url' | 'source_url'>): string | null {
-  if (!input.name.trim()) return 'Give the retreat a name.';
+  if (!input.name.trim()) return 'Give the pop-up a name.';
   if (!input.location_name.trim()) return 'Say where it takes place, e.g. "Ericeira, Portugal".';
   if (!Number.isFinite(input.lat) || input.lat < -90 || input.lat > 90) return 'Latitude must be between -90 and 90.';
   if (!Number.isFinite(input.lng) || input.lng < -180 || input.lng > 180) return 'Longitude must be between -180 and 180.';
@@ -184,7 +184,7 @@ export function retreatInputError(input: Pick<RetreatInput, 'name' | 'location_n
   if (start === null) return 'Start date must look like 2027-01-12.';
   if (end === null) return 'End date must look like 2027-01-19.';
   if (end < start) return 'The end date is before the start date.';
-  if (end - start > 120) return 'A retreat can last at most 120 days.';
+  if (end - start > 120) return 'A pop-up can last at most 120 days.';
   for (const url of [input.url, input.source_url]) {
     if (url && !/^https?:\/\//i.test(url)) return 'Links must start with https://';
   }
