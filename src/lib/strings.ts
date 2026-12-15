@@ -1331,6 +1331,7 @@ export const strings = {
       n === 1 ? '1 reviewed place in this area' : `${n.toLocaleString('en-US')} reviewed places in this area`,
     zoomIn: 'Zoom in or tap “Near me” to see places',
     overview: (n: number) => `${n.toLocaleString('en-US')} places · tap a city to see them`,
+    retreatsOverview: (n: number) => (n === 1 ? '1 retreat on the map' : `${n.toLocaleString('en-US')} retreats on the map`),
     emptyTitle: 'No places to work here yet',
     emptyBody: 'Know a good one around here? Put it on the map.',
     reviewedEmptyTitle: 'No reviewed places here yet',
