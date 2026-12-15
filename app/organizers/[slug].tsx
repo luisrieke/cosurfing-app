@@ -318,7 +318,7 @@ function OrganizerScreen({ slug }: { slug: string }) {
             {places.map((p) => (
               <View key={p.id} style={styles.placeRow}>
                 <Pressable
-                  style={({ pressed }) => [styles.rowMain, styles.flex, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.rowMain, styles.rowMainFlex, pressed && styles.pressed]}
                   onPress={() => router.push(`/place/${p.slug}`)}
                   accessibilityRole="link"
                 >
@@ -536,6 +536,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.xs,
+  },
+  rowMainFlex: {
+    flex: 1,
+    minWidth: 0,
   },
   placeRow: {
     flexDirection: 'row',
