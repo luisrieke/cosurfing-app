@@ -436,6 +436,32 @@ export function organizerRating(places: { rating_avg: number | null; review_coun
   return count > 0 ? { avg: sum / count, count, rated } : null;
 }
 
+export interface PopUpRating {
+  retreat_id: string;
+  place_id: string | null;
+  rating_avg: number;
+  review_count: number;
+}
+
+/**
+ * Pop-up ratings an organizer's place list does not cover yet: pop-ups without a place, or at a
+ * place that is not one of `placeIds` (those already include the pop-ups held there).
+ */
+export function popUpRatingsOutside(ratings: PopUpRating[], placeIds: string[]): PopUpRating[] {
+  const covered = new Set(placeIds);
+  return ratings.filter((r) => r.place_id === null || !covered.has(r.place_id));
+}
+
+/** The rating a pop-up's page shows: shared by every edition at its place, else its own. */
+export function popUpRating(
+  retreat: Pick<Retreat, 'id' | 'place_id'>,
+  ratings: PopUpRating[],
+): { rating_avg: number; review_count: number } | null {
+  return combineRatings(
+    ...ratings.filter((r) => (retreat.place_id !== null ? r.place_id === retreat.place_id : r.retreat_id === retreat.id)),
+  );
+}
+
 /** "Casa Basilico" -> "casa-basilico"; accents are dropped. */
 export function organizerSlug(name: string): string {
   return name
