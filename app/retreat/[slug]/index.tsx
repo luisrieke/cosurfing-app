@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { formatRating, hostFromUrl } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
+import { placeHref } from '@/lib/mapReturn';
 import { getRetreatBySlug, getRetreatDetails, getRetreatReviews } from '@/lib/queries';
 import {
   formatRetreatDates,
@@ -242,7 +243,23 @@ export default function RetreatScreen() {
                 </View>
               ) : null}
               <Text variant="small" tone="muted">
-                {[retreat.location_name, retreat.organizer ? s.by(retreat.organizer) : null].filter(Boolean).join(' · ')}
+                {retreat.place ? (
+                  <Text variant="small" style={styles.inlineLink} onPress={() => router.push(placeHref(retreat.place!.slug))}>
+                    {retreat.place.name}
+                  </Text>
+                ) : null}
+                {retreat.place ? ' · ' : null}
+                {retreat.location_name}
+                {retreat.organizer_ref ? (
+                  <>
+                    {' · '}
+                    <Text variant="small" style={styles.inlineLink} onPress={() => router.push(`/organizers/${retreat.organizer_ref!.slug}`)}>
+                      {s.by(retreat.organizer_ref.name)}
+                    </Text>
+                  </>
+                ) : retreat.organizer ? (
+                  ` · ${s.by(retreat.organizer)}`
+                ) : null}
               </Text>
             </View>
           </View>
@@ -343,6 +360,9 @@ export default function RetreatScreen() {
 }
 
 const styles = StyleSheet.create({
+  inlineLink: {
+    color: colors.retreat,
+  },
   root: {
     flex: 1,
   },

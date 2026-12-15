@@ -1,15 +1,46 @@
 /**
  * Retreats: time-limited events for remote workers (coworking and coliving retreats, surf-and-work
- * weeks, nomad camps). They sit on the map next to places but only from now until they end.
- * Pure helpers only, so they can be unit tested without the app runtime.
+ * weeks, nomad camps). A retreat can belong to a lasting place (the coliving it happens in); all
+ * dates in one spot share a single pin. Pure helpers only, so they can be unit tested without the
+ * app runtime.
  */
+
+import type { PlaceCategory } from './types';
+
+export interface RetreatOrganizerRef {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface RetreatOrganizer extends RetreatOrganizerRef {
+  website: string | null;
+  description: string | null;
+}
+
+/** A place that hosts retreats, as the map needs it. */
+export interface RetreatPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  lat: number;
+  lng: number;
+  retreats_only: boolean;
+}
 
 export interface Retreat {
   id: string;
   /** URL key of the retreat page, /retreat/<slug>; set by the database from the name. */
   slug: string;
+  /** The lasting place it happens in; null for a spot that is not a place on the map. */
+  place_id: string | null;
+  place?: RetreatPlace | null;
   name: string;
+  /** Legacy display name, kept in sync with `organizer_ref` for older app builds. */
   organizer: string | null;
+  organizer_id: string | null;
+  organizer_ref: RetreatOrganizerRef | null;
   description: string | null;
   location_name: string;
   lat: number;
@@ -25,7 +56,69 @@ export interface Retreat {
   created_at: string;
 }
 
-export type RetreatInput = Omit<Retreat, 'id' | 'slug' | 'created_at'>;
+export type RetreatInput = Omit<Retreat, 'id' | 'slug' | 'created_at' | 'organizer_ref' | 'place'>;
+
+/** A retreat starting within this many days (24 months) makes its spot "active"; otherwise the pin is grey. */
+export const RETREAT_SOON_DAYS = 730;
+
+/** One pin on the map: a place or a coordinate, with every retreat still to come there. */
+export interface RetreatSpot {
+  /** The place's id when the spot is a place, so the place pin and the retreat pin are one. */
+  id: string;
+  place: RetreatPlace | null;
+  name: string;
+  lat: number;
+  lng: number;
+  /** Retreats not ended yet, soonest first. Empty for a retreats-only place with nothing planned. */
+  retreats: Retreat[];
+  /** A retreat is on now or starts within RETREAT_SOON_DAYS. */
+  active: boolean;
+}
+
+export const RETREAT_SPOT_PREFIX = 'retreat:';
+
+/** Retreats without a place that start this close (about 10 m) to each other share a pin. */
+function coordinateKey(lat: number, lng: number): string {
+  return `${RETREAT_SPOT_PREFIX}${lat.toFixed(4)},${lng.toFixed(4)}`;
+}
+
+export function retreatIsSoon(retreat: Pick<Retreat, 'starts_on' | 'ends_on'>, today: string, soonDays = RETREAT_SOON_DAYS): boolean {
+  const phase = retreatPhase(retreat, today);
+  return phase.kind === 'ongoing' || (phase.kind === 'upcoming' && phase.days <= soonDays);
+}
+
+/**
+ * Groups retreats into map spots: one per place, and one per coordinate for retreats without a
+ * place. Retreats-only places stay as spots even with nothing planned, so they never vanish.
+ */
+export function retreatSpots(retreats: Retreat[], retreatsOnlyPlaces: RetreatPlace[], today: string, soonDays = RETREAT_SOON_DAYS): RetreatSpot[] {
+  const spots = new Map<string, RetreatSpot>();
+  const spotFor = (place: RetreatPlace | null, fallback: Retreat | null): RetreatSpot => {
+    const id = place ? place.id : coordinateKey(fallback!.lat, fallback!.lng);
+    let spot = spots.get(id);
+    if (!spot) {
+      spot = {
+        id,
+        place,
+        name: place?.name ?? fallback!.name,
+        lat: place?.lat ?? fallback!.lat,
+        lng: place?.lng ?? fallback!.lng,
+        retreats: [],
+        active: false,
+      };
+      spots.set(id, spot);
+    }
+    return spot;
+  };
+  for (const place of retreatsOnlyPlaces) spotFor(place, null);
+  for (const r of currentRetreats(retreats, today)) {
+    const place = r.place ?? (r.place_id ? (retreatsOnlyPlaces.find((p) => p.id === r.place_id) ?? null) : null);
+    const spot = spotFor(place, r);
+    spot.retreats.push(r);
+    if (retreatIsSoon(r, today, soonDays)) spot.active = true;
+  }
+  return [...spots.values()].sort((a, b) => (a.retreats[0]?.starts_on ?? '9999').localeCompare(b.retreats[0]?.starts_on ?? '9999'));
+}
 
 export type RetreatPhase = { kind: 'upcoming'; days: number } | { kind: 'ongoing'; daysLeft: number } | { kind: 'ended' };
 
@@ -286,4 +379,78 @@ export function parsePriceAmount(value: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
   const n = Number(t);
   return n <= 100_000 ? n : null;
+}
+
+/** "Casa Basilico" -> "casa-basilico"; accents are dropped. */
+export function organizerSlug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/, '');
+}
+
+interface Spot {
+  lat: number;
+  lng: number;
+}
+
+const METERS_PER_DEGREE = 111_320;
+/** Pins closer than this on the ground stand for the same spot (a retreat in a coliving, two editions in one house). */
+export const SAME_SPOT_METERS = 500;
+/** Pins are 36px wide; this keeps a gap between neighbours so both stay tappable. */
+export const RETREAT_PIN_GAP_PX = 40;
+
+function metersBetween(a: Spot, b: Spot): number {
+  const dy = (a.lat - b.lat) * METERS_PER_DEGREE;
+  const dx = (a.lng - b.lng) * METERS_PER_DEGREE * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
+function moveBy(from: Spot, meters: number, angle: number): Spot {
+  return {
+    lat: from.lat + (meters * Math.sin(angle)) / METERS_PER_DEGREE,
+    lng: from.lng + (meters * Math.cos(angle)) / (METERS_PER_DEGREE * Math.cos((from.lat * Math.PI) / 180)),
+  };
+}
+
+/** First free spot on rings around `center`, starting north-east and going counter-clockwise. */
+function fanOut(center: Spot, gap: number, free: (s: Spot) => boolean): Spot | null {
+  for (let ring = 1; ring <= 4; ring++) {
+    const steps = 6 * ring;
+    for (let i = 0; i < steps; i++) {
+      const candidate = moveBy(center, ring * gap, Math.PI / 4 + (2 * Math.PI * i) / steps);
+      if (free(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Where to draw each retreat pin so it never sits on top of a place pin or another retreat at the
+ * same spot. Pins that share a spot are fanned out around it, `gapPx` apart at the given map zoom
+ * (whole zoom levels only, so pins do not creep while zooming). Pins at different spots keep their
+ * true position. Returns positions keyed by retreat id.
+ */
+export function spreadRetreatPins<T extends Spot & { id: string }>(
+  retreats: T[],
+  places: Spot[],
+  zoom: number,
+  gapPx = RETREAT_PIN_GAP_PX,
+): Map<string, Spot> {
+  const scale = 2 ** Math.floor(zoom);
+  const placed: { at: Spot; shown: Spot }[] = places.map((p) => ({ at: p, shown: p }));
+  const out = new Map<string, Spot>();
+  for (const r of retreats) {
+    const gap = (gapPx * 78_271.517 * Math.cos((r.lat * Math.PI) / 180)) / scale;
+    const neighbours = placed.filter((p) => metersBetween(p.at, r) < SAME_SPOT_METERS);
+    const free = (s: Spot) => neighbours.every((p) => metersBetween(p.shown, s) >= gap * 0.999);
+    const shown = free(r) ? { lat: r.lat, lng: r.lng } : (fanOut(r, gap, free) ?? { lat: r.lat, lng: r.lng });
+    placed.push({ at: r, shown });
+    out.set(r.id, shown);
+  }
+  return out;
 }

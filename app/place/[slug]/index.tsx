@@ -13,6 +13,7 @@ import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import { PlaceQrModal } from '@/components/place/PlaceQrModal';
+import { PlaceRetreats } from '@/components/place/PlaceRetreats';
 import {
   DetailRatings,
   FactTable,
@@ -658,6 +659,8 @@ export default function PlaceScreen() {
               </Notice>
             </View>
           ) : null}
+
+          <PlaceRetreats placeId={place.id} retreatsOnly={place.retreats_only} />
 
           {place.address_unconfirmed ? (
             <View style={styles.notices}>
