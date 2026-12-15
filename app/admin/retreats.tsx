@@ -174,7 +174,7 @@ export default function AdminRetreats() {
   return (
     <AdminShell title={a.title}>
       <Head>
-        <title>Retreats · Admin · Cosurfing</title>
+        <title>Pop-ups · Admin · Cosurfing</title>
       </Head>
       <Text tone="muted">{a.hint}</Text>
       {editing ? (

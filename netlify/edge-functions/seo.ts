@@ -425,7 +425,7 @@ async function retreatMeta(api: Api, origin: string, slug: string): Promise<Meta
   const dates = retreat.starts_on === retreat.ends_on ? retreat.starts_on : `${retreat.starts_on} – ${retreat.ends_on}`;
   const description =
     retreat.description ??
-    `${retreat.name} in ${retreat.location_name}, ${dates}: a retreat for remote workers. Dates, price, workspace, Wi‑Fi and reviews from people who went.`;
+    `${retreat.name} in ${retreat.location_name}, ${dates}: a pop-up for remote workers. Dates, price, workspace, Wi‑Fi and reviews from people who went.`;
   return {
     title: `${retreat.name} · ${retreat.location_name} · Cosurfing`,
     description,

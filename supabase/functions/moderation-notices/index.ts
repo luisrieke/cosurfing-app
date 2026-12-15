@@ -37,7 +37,7 @@ const TARGET: Record<string, string> = {
   suggestion: 'place suggestion',
   speed_test: 'speed test',
   profile: 'profile name and picture',
-  retreat_review: 'retreat review',
+  retreat_review: 'pop-up review',
 };
 
 const REASON: Record<string, string> = {
