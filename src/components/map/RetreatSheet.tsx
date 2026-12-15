@@ -1,10 +1,16 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Glass, Icon, IconButton, Text } from '@/components/ui';
-import { formatRetreatDates, retreatPhase, type Retreat } from '@/lib/retreats';
+import { Badge, Button, Glass, Icon, IconButton, Notice, Text } from '@/components/ui';
+import { useQuery } from '@/hooks/useQuery';
+import { getPlaceCover } from '@/lib/queries';
+import { formatRetreatDates, retreatPhase, type Retreat, type RetreatSpot } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
+
+/** How many dates the map card lists; the place page lists them all. */
+const SHOWN_DATES = 2;
 
 /** "Starts in 12 days", "On now · 3 more days"; null once it has ended. */
 export function retreatPhaseLabel(retreat: Pick<Retreat, 'starts_on' | 'ends_on'>, today: string): string | null {
@@ -16,70 +22,146 @@ export function retreatPhaseLabel(retreat: Pick<Retreat, 'starts_on' | 'ends_on'
   return retreat.starts_on === today ? s.startsToday : s.onNow(phase.daysLeft);
 }
 
-/** Map card for a selected retreat: dates first, since they are what makes it a retreat. */
-export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; today: string; onClose: () => void }) {
-  const router = useRouter();
-  const phase = retreatPhaseLabel(retreat, today);
+/** One date of a retreat: when, how soon, and a tap opens its booking page. */
+export function RetreatDateRow({ retreat, today, showName, dimmed }: { retreat: Retreat; today: string; showName: boolean; dimmed?: boolean }) {
   const link = retreat.url ?? retreat.source_url;
-  const organizer = retreat.organizer_ref;
-  const organizerText = organizer ? null : retreat.organizer;
+  const accent = dimmed ? colors.textMuted : colors.retreat;
+  const content = (
+    <>
+      <Icon name="calendar" size={16} color={accent} />
+      <View style={styles.dateText}>
+        <Text variant="smallStrong" style={{ color: accent }} numberOfLines={1}>
+          {formatRetreatDates(retreat.starts_on, retreat.ends_on)}
+        </Text>
+        <Text variant="caption" tone="muted" numberOfLines={1}>
+          {[showName ? retreat.name : null, retreatPhaseLabel(retreat, today), retreat.price_note].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+      {link ? <Icon name="external-link" size={14} color={colors.textMuted} /> : null}
+    </>
+  );
+  if (!link) return <View style={styles.dateRow}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${retreat.name}, ${formatRetreatDates(retreat.starts_on, retreat.ends_on)}`}
+      onPress={() => void Linking.openURL(link)}
+      style={styles.dateRow}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/**
+ * Map card for a retreat spot: a place (or coordinate) with all its coming dates. A spot with
+ * nothing planned soon stays, greyed, with a note instead of disappearing.
+ */
+export function RetreatSheet({
+  spot,
+  today,
+  onClose,
+  onOpenPlace,
+}: {
+  spot: RetreatSpot;
+  today: string;
+  onClose: () => void;
+  onOpenPlace?: () => void;
+}) {
+  const s = strings.retreats;
+  const router = useRouter();
+  const next = spot.retreats[0] ?? null;
+  const organizer = next?.organizer_ref ?? null;
+  const organizerText = organizer ? null : (next?.organizer ?? null);
+  const shown = spot.retreats.slice(0, SHOWN_DATES);
+  const more = spot.retreats.length - shown.length;
+  const link = next ? (next.url ?? next.source_url) : null;
+  const tint = spot.active ? colors.retreat : colors.workForbidden;
+  const cover = useQuery(`map-cover:${spot.place?.id}`, () => getPlaceCover(spot.place!.id), Boolean(spot.place));
+  const coverData = cover.loading ? null : (cover.data ?? null);
+  // Dates of differently named retreats (spring and autumn editions) keep their names.
+  const showNames = spot.retreats.some((r) => r.name !== spot.name);
   return (
     <Glass variant="strong" style={styles.sheet}>
       <View style={styles.row}>
-        <View style={styles.thumb}>
-          <Icon name="calendar" size={26} color={colors.retreat} />
+        <View style={[styles.thumb, { backgroundColor: spot.active ? colors.retreatSoft : colors.bgMuted }]}>
+          {coverData ? (
+            <Image
+              source={{ uri: coverData.full_url ?? coverData.preview_url }}
+              style={[StyleSheet.absoluteFill, !spot.active && styles.faded]}
+              contentFit="cover"
+              recyclingKey={spot.id}
+            />
+          ) : (
+            <Icon name="calendar" size={26} color={tint} />
+          )}
         </View>
         <View style={styles.text}>
           <Text variant="bodyStrong" numberOfLines={2}>
-            {retreat.name}
+            {spot.name}
           </Text>
           <View style={styles.meta}>
-            <Badge label={strings.retreats.badge} tone="retreat" icon="calendar" />
-            <Text variant="caption" style={{ color: colors.retreat }} numberOfLines={1}>
-              {formatRetreatDates(retreat.starts_on, retreat.ends_on)}
-            </Text>
+            <Badge label={s.badge} tone={spot.active ? 'retreat' : 'neutral'} icon="calendar" />
+            {spot.retreats.length > 1 ? (
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {s.datesCount(spot.retreats.length)}
+              </Text>
+            ) : null}
           </View>
-          {phase ? (
+          {next ? (
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {phase}
+              {[next.location_name, organizerText ? s.by(organizerText) : null].filter(Boolean).join(' · ')}
             </Text>
           ) : null}
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {[retreat.location_name, organizerText ? strings.retreats.by(organizerText) : null, retreat.price_note]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
         </View>
         <IconButton icon="x" accessibilityLabel={strings.common.close} onPress={onClose} size={32} style={styles.close} />
       </View>
-      {retreat.description ? (
-        <Text variant="small" numberOfLines={3}>
-          {retreat.description}
+      {!spot.active ? <Notice tone="info" title={s.nothingSoonTitle} body={next ? s.nothingSoonBody : s.nothingPlannedBody} /> : null}
+      {shown.length > 0 ? (
+        <View style={styles.dates}>
+          {shown.map((r) => (
+            <RetreatDateRow key={r.id} retreat={r} today={today} showName={showNames} dimmed={!spot.active} />
+          ))}
+          {more > 0 ? (
+            <Text variant="caption" tone="muted">
+              {s.moreDates(more)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {spot.active && next?.description ? (
+        <Text variant="small" numberOfLines={shown.length > 1 ? 2 : 3}>
+          {next.description}
         </Text>
       ) : null}
       {organizer ? (
         <Pressable
           onPress={() => router.push(`/organizers/${organizer.slug}`)}
           accessibilityRole="link"
-          accessibilityLabel={strings.retreats.moreByOrganizer(organizer.name)}
+          accessibilityLabel={s.moreByOrganizer(organizer.name)}
           style={({ pressed }) => [styles.organizer, pressed && styles.pressed]}
         >
           <Icon name="users" size={16} color={colors.retreat} />
           <View style={styles.text}>
             <Text variant="caption" tone="muted">
-              {strings.retreats.organizedBy}
+              {s.organizedBy}
             </Text>
             <Text variant="bodyStrong" numberOfLines={1}>
               {organizer.name}
             </Text>
           </View>
           <Text variant="caption" style={{ color: colors.retreat }}>
-            {strings.retreats.moreRetreats}
+            {s.moreRetreats}
           </Text>
           <Icon name="chevron-right" size={16} color={colors.retreat} />
         </Pressable>
       ) : null}
-      {link ? <Button title={strings.retreats.details} icon="external-link" size="sm" onPress={() => void Linking.openURL(link)} /> : null}
+      <View style={styles.actions}>
+        {link && spot.active ? <Button title={s.details} icon="external-link" size="sm" onPress={() => void Linking.openURL(link)} /> : null}
+        {spot.place && onOpenPlace ? (
+          <Button title={s.placeLink} icon="chevron-right" size="sm" variant={link && spot.active ? 'secondary' : 'primary'} onPress={onOpenPlace} />
+        ) : null}
+      </View>
     </Glass>
   );
 }
@@ -103,7 +185,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.retreatSoft,
+    overflow: 'hidden',
+  },
+  faded: {
+    opacity: 0.5,
   },
   text: {
     flex: 1,
@@ -117,6 +202,27 @@ const styles = StyleSheet.create({
   },
   close: {
     alignSelf: 'flex-start',
+  },
+  dates: {
+    gap: spacing.xs,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgMuted,
+  },
+  dateText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   organizer: {
     flexDirection: 'row',

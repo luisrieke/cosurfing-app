@@ -12,7 +12,10 @@ import {
   RETREAT_PIN_GAP_PX,
   retreatInputError,
   retreatPhase,
+  retreatSpots,
   spreadRetreatPins,
+  type Retreat,
+  type RetreatPlace,
 } from './retreats.ts';
 
 const r = (starts_on: string, ends_on: string) => ({ starts_on, ends_on });
@@ -117,5 +120,67 @@ describe('spreadRetreatPins', () => {
     const out = spreadRetreatPins([{ id: 'm', ...matera }, { id: 't', ...tursi }], [], 4);
     assert.deepEqual(out.get('m'), matera);
     assert.deepEqual(out.get('t'), tursi);
+  });
+});
+
+describe('retreatSpots', () => {
+  const parga: RetreatPlace = { id: 'p1', slug: 'coliving-parga', name: 'Coliving Parga', category: 'coliving', lat: 39.2853, lng: 20.3998, retreats_only: true };
+  const retreat = (id: string, starts_on: string, ends_on: string, extra: Partial<Retreat> = {}): Retreat => ({
+    id,
+    place_id: null,
+    name: `Retreat ${id}`,
+    organizer: null,
+    organizer_id: null,
+    organizer_ref: null,
+    description: null,
+    location_name: 'Somewhere',
+    lat: 10,
+    lng: 20,
+    starts_on,
+    ends_on,
+    url: null,
+    source_url: null,
+    price_note: null,
+    published: true,
+    created_at: '2026-12-01T00:00:00Z',
+    ...extra,
+  });
+
+  it('merges every date at one place into one spot, soonest first', () => {
+    const spots = retreatSpots(
+      [
+        retreat('autumn', '2027-10-02', '2027-10-23', { place_id: 'p1', place: parga }),
+        retreat('spring', '2027-05-09', '2027-05-30', { place_id: 'p1', place: parga }),
+      ],
+      [parga],
+      '2026-12-15',
+    );
+    assert.equal(spots.length, 1);
+    assert.equal(spots[0]!.id, 'p1');
+    assert.equal(spots[0]!.name, 'Coliving Parga');
+    assert.deepEqual(spots[0]!.retreats.map((r) => r.id), ['spring', 'autumn']);
+  });
+
+  it('is active only when a retreat runs or starts within the window', () => {
+    const later = retreatSpots([retreat('a', '2027-05-09', '2027-05-30', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
+    assert.equal(later[0]!.active, false);
+    const soon = retreatSpots([retreat('a', '2027-02-01', '2027-02-20', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
+    assert.equal(soon[0]!.active, true);
+  });
+
+  it('keeps a retreats-only place with nothing planned as a grey spot', () => {
+    const spots = retreatSpots([retreat('old', '2026-06-01', '2026-06-20', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
+    assert.equal(spots.length, 1);
+    assert.deepEqual(spots[0]!.retreats, []);
+    assert.equal(spots[0]!.active, false);
+  });
+
+  it('groups retreats without a place by their coordinates', () => {
+    const spots = retreatSpots(
+      [retreat('a', '2027-01-10', '2027-01-20'), retreat('b', '2027-03-10', '2027-03-20', { lat: 10.00001 }), retreat('c', '2027-01-05', '2027-01-08', { lat: 11 })],
+      [],
+      '2026-12-15',
+    );
+    assert.deepEqual(spots.map((s) => s.retreats.map((r) => r.id)), [['c'], ['a', 'b']]);
   });
 });

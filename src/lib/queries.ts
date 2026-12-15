@@ -2,7 +2,7 @@ import { searchDistrictCandidates } from './citySearch';
 import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
-import { organizerSlug, type Retreat, type RetreatInput, type RetreatOrganizer } from './retreats';
+import { organizerSlug, type Retreat, type RetreatInput, type RetreatOrganizer, type RetreatPlace } from './retreats';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
@@ -1180,6 +1180,7 @@ export const PLACE_INPUT_FIELDS = [
   'access',
   'access_note',
   'address_unconfirmed',
+  'retreats_only',
 ] as const;
 
 /** Fields an admin can edit. Scores, counters and crawler state are maintained by the database. */
@@ -2077,8 +2078,8 @@ export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
 // ---------------------------------------------------------------------------------------------
 // Retreats (time-limited events on the map)
 
-const RETREAT_COLUMNS =
-  'id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at';
+const RETREAT_PLACE_COLUMNS = 'id, slug, name, category, lat, lng, retreats_only';
+const RETREAT_COLUMNS = `id, place_id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at, place:places(${RETREAT_PLACE_COLUMNS})`;
 
 export interface OrganizerPlace {
   id: string;
@@ -2098,6 +2099,44 @@ export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
     .limit(1000);
   throwIf(error);
   return (data ?? []) as unknown as Retreat[];
+}
+
+/** Published places that only open for retreats; they stay on the map between retreats. */
+export async function getRetreatsOnlyPlaces(): Promise<RetreatPlace[]> {
+  const { data, error } = await requireSupabase()
+    .from('places')
+    .select(RETREAT_PLACE_COLUMNS)
+    .eq('retreats_only', true)
+    .eq('status', 'published')
+    .limit(1000);
+  throwIf(error);
+  return (data ?? []) as RetreatPlace[];
+}
+
+/** Retreats at one place that have not ended yet, soonest first. */
+export async function getPlaceRetreats(placeId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('place_id', placeId)
+    .eq('published', true)
+    .gte('ends_on', today)
+    .order('starts_on')
+    .limit(50);
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** A published place by slug, for linking a retreat to it. */
+export async function adminFindRetreatPlace(slug: string): Promise<RetreatPlace | null> {
+  const { data, error } = await requireSupabase().from('places').select(RETREAT_PLACE_COLUMNS).eq('slug', slug).maybeSingle();
+  throwIf(error);
+  return (data as RetreatPlace | null) ?? null;
+}
+
+export async function adminSetRetreatsOnly(placeId: string, on: boolean): Promise<void> {
+  const { error } = await requireSupabase().from('places').update({ retreats_only: on }).eq('id', placeId);
+  throwIf(error);
 }
 
 /** Every retreat, past ones included, newest start first. */
