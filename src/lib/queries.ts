@@ -5,6 +5,7 @@ import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signe
 import {
   combineRatings,
   organizerSlug,
+  type PopUpRating,
   type Retreat,
   type RetreatDetailEntry,
   type RetreatDetailValues,
@@ -2284,6 +2285,31 @@ export async function getOrganizerRetreats(organizerId: string, today: string): 
     .order('starts_on');
   throwIf(error);
   return (data ?? []) as unknown as Retreat[];
+}
+
+/** An organizer's published retreats that ended before the viewer's day `today`, latest first. */
+export async function getOrganizerPastRetreats(organizerId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('organizer_id', organizerId)
+    .eq('published', true)
+    .lt('ends_on', today)
+    .order('starts_on', { ascending: false })
+    .limit(50);
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** Average and count of visible reviews per pop-up of an organizer; pop-ups without any are left out. */
+export async function getOrganizerRetreatRatings(organizerId: string): Promise<PopUpRating[]> {
+  const { data, error } = await requireSupabase().rpc('get_organizer_retreat_ratings', { p_organizer_id: organizerId });
+  throwIf(error);
+  return ((data ?? []) as { retreat_id: string; place_id: string | null; rating_avg: number | string; review_count: number }[]).map((r) => ({
+    ...r,
+    rating_avg: Number(r.rating_avg),
+    review_count: Number(r.review_count),
+  }));
 }
 
 /**
