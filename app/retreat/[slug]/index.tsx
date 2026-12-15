@@ -1,7 +1,7 @@
 import Head from 'expo-router/head';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
 import { RatingBars, RatingDistribution } from '@/components/place/PlaceSections';
@@ -12,7 +12,7 @@ import { SignupGate } from '@/components/SignupGate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { TransparencyLink } from '@/components/TransparencyLink';
-import { Button, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
+import { Button, EmptyState, ErrorState, ExternalLink, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
@@ -192,15 +192,9 @@ export default function RetreatScreen() {
           </Text>
         </View>
       ) : null}
-      {bookLink && !ended ? <Button title={p.book} icon="external-link" fullWidth onPress={() => void Linking.openURL(bookLink)} /> : null}
-      <Button
-        title={ownReview ? p.editReview : p.rate}
-        icon="star"
-        variant={bookLink && !ended ? 'secondary' : 'primary'}
-        fullWidth
-        onPress={goReview}
-      />
+      <Button title={ownReview ? p.editReview : p.rate} icon="star" fullWidth onPress={goReview} />
       <Button title={hasOwnDetails ? p.editDetails : p.addDetails} icon="edit-3" variant="ghost" size="sm" onPress={goReview} style={styles.selfStart} />
+      {bookLink && !ended ? <ExternalLink url={bookLink} /> : null}
     </View>
   );
 
@@ -274,12 +268,7 @@ export default function RetreatScreen() {
                 <Section title={p.about}>
                   <Text>{retreat.description}</Text>
                   {retreat.source_url && retreat.source_url !== retreat.url ? (
-                    <Pressable onPress={() => void Linking.openURL(retreat.source_url!)} accessibilityRole="link" style={styles.factLine}>
-                      <Icon name="link" size={13} color={colors.textMuted} />
-                      <Text variant="caption" tone="muted">
-                        {p.source}: {hostFromUrl(retreat.source_url)}
-                      </Text>
-                    </Pressable>
+                    <ExternalLink url={retreat.source_url} label={`${p.source}: ${hostFromUrl(retreat.source_url)}`} />
                   ) : null}
                 </Section>
               ) : null}

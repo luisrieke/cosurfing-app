@@ -2375,7 +2375,6 @@ export const strings = {
       endedBody: 'It’s gone from the map. Were you there? Your review helps others pick their next pop-up.',
       metaDescription: (name: string, where: string, dates: string) =>
         `${name} in ${where}, ${dates}: a pop-up for remote workers. Dates, price, workspace, Wi‑Fi and reviews from people who went.`,
-      book: 'Book or read more',
       source: 'Where we found it',
       showOnMap: 'Show on map',
       about: 'About this pop-up',
