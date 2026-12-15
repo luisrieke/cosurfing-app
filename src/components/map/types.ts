@@ -15,6 +15,10 @@ export interface MapMarker {
   mine?: MyPlaceContribution;
   /** The venue told us laptop work is not allowed: drawn grey and faded. */
   forbidden?: boolean;
+  /** A retreat spot with nothing planned soon: drawn grey and faded like `forbidden`, but still a place. */
+  dormant?: boolean;
+  /** Several things share this pin (retreat dates in one spot): shown as a number on the pin. */
+  count?: number;
 }
 
 /** Several places drawn as one bubble, used when the map is zoomed out too far for single pins. */

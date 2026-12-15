@@ -7,7 +7,7 @@ import { RetreatReviewQueue } from '@/components/admin/RetreatReviewQueue';
 import { Badge, Button, Card, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
-import { adminDeleteRetreat, adminGetRetreats, adminSaveRetreat } from '@/lib/queries';
+import { adminDeleteRetreat, adminEnsureOrganizer, adminFindRetreatPlace, adminGetRetreats, adminSaveRetreat, adminSetRetreatsOnly } from '@/lib/queries';
 import { formatRetreatDates, localIsoDate, parseLatLng, retreatInputError, retreatPhase, type Retreat, type RetreatInput } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
@@ -24,6 +24,8 @@ interface Draft {
   price_note: string;
   description: string;
   published: boolean;
+  place: string;
+  retreats_only: boolean;
 }
 
 const EMPTY: Draft = {
@@ -38,12 +40,14 @@ const EMPTY: Draft = {
   price_note: '',
   description: '',
   published: true,
+  place: '',
+  retreats_only: false,
 };
 
 function toDraft(r: Retreat): Draft {
   return {
     name: r.name,
-    organizer: r.organizer ?? '',
+    organizer: r.organizer_ref?.name ?? r.organizer ?? '',
     location_name: r.location_name,
     coordinates: `${r.lat}, ${r.lng}`,
     starts_on: r.starts_on,
@@ -53,7 +57,16 @@ function toDraft(r: Retreat): Draft {
     price_note: r.price_note ?? '',
     description: r.description ?? '',
     published: r.published,
+    place: r.place?.slug ?? '',
+    retreats_only: r.place?.retreats_only ?? false,
   };
+}
+
+/** "coliving-parga" or a link like https://cosurfing.app/place/coliving-parga?from=map. */
+function placeSlug(value: string): string {
+  const v = value.trim();
+  const m = /\/place\/([^/?#]+)/.exec(v);
+  return (m ? m[1]! : v).toLowerCase();
 }
 
 const orNull = (v: string) => (v.trim() ? v.trim() : null);
@@ -91,14 +104,31 @@ export default function AdminRetreats() {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const save = async () => {
-    const coords = parseLatLng(draft.coordinates);
+    setError(null);
+    let place = null;
+    if (draft.place.trim()) {
+      try {
+        place = await adminFindRetreatPlace(placeSlug(draft.place));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+        return;
+      }
+      if (!place) {
+        setError(a.placeNotFound);
+        return;
+      }
+    }
+    const coords = draft.coordinates.trim() ? parseLatLng(draft.coordinates) : place ? { lat: place.lat, lng: place.lng } : null;
     if (!coords) {
       setError(a.badCoordinates);
       return;
     }
+    const organizer = orNull(draft.organizer);
     const input: RetreatInput = {
+      place_id: place?.id ?? null,
       name: draft.name.trim(),
-      organizer: orNull(draft.organizer),
+      organizer,
+      organizer_id: null,
       description: orNull(draft.description),
       location_name: draft.location_name.trim(),
       lat: coords.lat,
@@ -118,7 +148,9 @@ export default function AdminRetreats() {
     setSaving(true);
     setError(null);
     try {
+      if (organizer) input.organizer_id = await adminEnsureOrganizer(organizer);
       await adminSaveRetreat(editing === 'new' ? null : editing, input);
+      if (place && place.retreats_only !== draft.retreats_only) await adminSetRetreatsOnly(place.id, draft.retreats_only);
       setEditing(null);
       await list.refetch(true);
     } catch (e) {
@@ -149,7 +181,20 @@ export default function AdminRetreats() {
         <Card style={styles.form}>
           <Text variant="bodyStrong">{editing === 'new' ? a.add : a.edit}</Text>
           <Input label={a.name} value={draft.name} onChangeText={(v) => set('name', v)} />
-          <Input label={a.organizer} optional value={draft.organizer} onChangeText={(v) => set('organizer', v)} />
+          <Input label={a.organizer} optional hint={a.organizerHint} value={draft.organizer} onChangeText={(v) => set('organizer', v)} />
+          <Input
+            label={a.place}
+            optional
+            hint={a.placeHint}
+            value={draft.place}
+            onChangeText={(v) => set('place', v)}
+            autoCapitalize="none"
+          />
+          {draft.place.trim() ? (
+            <View style={styles.actions}>
+              <Chip label={a.retreatsOnly} icon="calendar" selected={draft.retreats_only} onPress={() => set('retreats_only', !draft.retreats_only)} />
+            </View>
+          ) : null}
           <Input label={a.location} hint={a.locationHint} value={draft.location_name} onChangeText={(v) => set('location_name', v)} />
           <Input
             label={a.coordinates}
@@ -201,7 +246,7 @@ export default function AdminRetreats() {
                 key={r.id}
                 icon="calendar"
                 title={r.name}
-                subtitle={[formatRetreatDates(r.starts_on, r.ends_on), r.location_name, r.organizer].filter(Boolean).join(' · ')}
+                subtitle={[formatRetreatDates(r.starts_on, r.ends_on), r.place?.name ?? r.location_name, r.organizer_ref?.name ?? r.organizer].filter(Boolean).join(' · ')}
                 meta={
                   <Badge
                     label={!r.published ? a.hidden : ended ? a.past : a.current}
