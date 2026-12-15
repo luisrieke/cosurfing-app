@@ -71,6 +71,7 @@ import type {
   ReviewSource,
   ReviewUnlockQuota,
   SearchArea,
+  SeasonValue,
   SpeedTest,
   SpeedTestKind,
   SpeedTestVerification,
@@ -2100,6 +2101,7 @@ export interface OrganizerPlace {
   rating_avg: number | null;
   review_count: number;
   city_name: string | null;
+  season: SeasonValue | null;
 }
 
 /** Published retreats that have not ended on the viewer's calendar day `today` (YYYY-MM-DD). */
@@ -2269,7 +2271,7 @@ export async function getOrganizerRetreats(organizerId: string, today: string): 
 export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizer_places')
-    .select('place:places(id, slug, name, category, status, rating_avg, review_count, city:cities(name))')
+    .select('place:places(id, slug, name, category, season, status, rating_avg, review_count, city:cities(name))')
     .eq('organizer_id', organizerId);
   throwIf(error);
   type Row = Omit<OrganizerPlace, 'city_name'> & { status: string; city: { name: string } | null };

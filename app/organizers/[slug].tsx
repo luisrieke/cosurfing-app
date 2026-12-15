@@ -253,6 +253,11 @@ function OrganizerScreen({ slug }: { slug: string }) {
                         {p.city_name}
                       </Text>
                     ) : null}
+                    {p.season === 'year_round' || p.season === 'seasonal' ? (
+                      <Text variant="caption" tone="muted">
+                        {p.season === 'year_round' ? s.placeYearRound : s.placeSeasonal}
+                      </Text>
+                    ) : null}
                   </View>
                 </Pressable>
                 <Button
