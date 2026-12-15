@@ -28,7 +28,7 @@ import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
 import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
-import { currentRetreats, localIsoDate } from '@/lib/retreats';
+import { currentRetreats, localIsoDate, spreadRetreatPins } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -113,7 +113,12 @@ function LegendChip({
       accessibilityState={{ checked: picked }}
       accessibilityLabel={strings.map.toggleCategory(label, picked, filtering)}
       onPress={onPress}
-      style={({ pressed }) => [styles.legendChip, chipGlass, pressed && { backgroundColor: colors.surface }]}
+      style={({ pressed }) => [
+        styles.legendChip,
+        chipGlass,
+        picked && { borderColor: pinColor(category) },
+        pressed && { backgroundColor: colors.surface },
+      ]}
     >
       <View style={[styles.legendDot, { backgroundColor: shown ? pinColor(category) : colors.bgMuted }]}>
         <Icon name={categoryIcon(category)} size={12} color={shown ? colors.onAccent : colors.textMuted} />
@@ -125,12 +130,13 @@ function LegendChip({
       >
         {label}
       </Text>
+      {picked ? <Icon name="check" size={14} color={pinColor(category)} /> : null}
     </Pressable>
   );
 }
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string }>();
+  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
@@ -238,15 +244,13 @@ export default function HomeScreen() {
   }, [viewport, shownCategories, reviewed, openNow, workNow, requery]);
 
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
-  // City bubbles only know the total place count, so a filter that leaves no place category (only
-  // retreats) drops them rather than showing places the filter excludes.
   const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
     () =>
-      viewport && !zoomedIn && placesShown && cities.data
-        ? clusterCities(cities.data, viewport.zoom, viewport.bounds, MIN_ZOOM)
+      viewport && !zoomedIn && cities.data
+        ? clusterCities(cities.data, shownCategories, viewport.zoom, viewport.bounds, MIN_ZOOM)
         : [],
-    [viewport, zoomedIn, placesShown, cities.data],
+    [viewport, zoomedIn, shownCategories, cities.data],
   );
   const clusterPlaces = clusters.reduce((sum, c) => sum + c.count, 0);
   const openCluster = (c: MapCluster) => mapRef.current?.flyTo(c.target, c.target.zoom);
@@ -291,16 +295,36 @@ export default function HomeScreen() {
   const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
   const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
   const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
+  // A retreat held in a coliving (or two editions in one house) would hide the other pin.
+  const mapZoom = viewport?.zoom ?? initial.zoom;
+  const retreatSpots = useMemo(() => spreadRetreatPins(retreats, markers, mapZoom), [retreats, markers, mapZoom]);
   const allMarkers = useMemo(
     () =>
       retreatsShown
         ? [
             ...markers,
-            ...retreats.map((r) => ({ id: `${RETREAT_PREFIX}${r.id}`, lat: r.lat, lng: r.lng, category: 'retreat' as const, name: r.name })),
+            ...retreats.map((r) => ({
+              id: `${RETREAT_PREFIX}${r.id}`,
+              ...(retreatSpots.get(r.id) ?? { lat: r.lat, lng: r.lng }),
+              category: 'retreat' as const,
+              name: r.name,
+            })),
           ]
         : markers,
-    [markers, retreats, retreatsShown],
+    [markers, retreats, retreatsShown, retreatSpots],
   );
+
+  // "Show on map" from an organizer page: open that retreat's card even if a filter hid retreats.
+  const retreatParam = typeof params.retreat === 'string' ? params.retreat : null;
+  const [openedRetreat, setOpenedRetreat] = useState<string | null>(null);
+  if (retreatParam && openedRetreat !== retreatParam && retreats.some((r) => r.id === retreatParam)) {
+    setOpenedRetreat(retreatParam);
+    setPicked((prev) => (prev.size === 0 || prev.has('retreat') ? prev : new Set([...prev, 'retreat'])));
+    setReviewed(false);
+    setOpenNow(false);
+    setWorkNow(false);
+    setSelectedId(`${RETREAT_PREFIX}${retreatParam}`);
+  }
   const selectedRetreat =
     retreatsShown && selectedId?.startsWith(RETREAT_PREFIX)
       ? (retreats.find((r) => `${RETREAT_PREFIX}${r.id}` === selectedId) ?? null)
@@ -483,7 +507,7 @@ export default function HomeScreen() {
             onPress={() => void locate()}
           />
         </View>
-        {zoomedIn ? (
+        {zoomedIn || isSupabaseConfigured ? (
           <View pointerEvents="box-none" style={styles.legend}>
             {MAP_KINDS.map((category) => (
               <LegendChip
@@ -495,20 +519,14 @@ export default function HomeScreen() {
                 onPress={() => toggleCategory(category)}
               />
             ))}
-            <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
-            <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
-            <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
-          </View>
-        ) : retreats.length > 0 && isSupabaseConfigured ? (
-          // Zoomed out only retreats are drawn as pins, so only they can be switched.
-          <View pointerEvents="box-none" style={styles.legend}>
-            <LegendChip
-              category="retreat"
-              shown={!hidden.has('retreat')}
-              picked={picked.has('retreat')}
-              filtering={filtering}
-              onPress={() => toggleCategory('retreat')}
-            />
+            {/* The city bubbles only count places per category, so these filters wait for the places. */}
+            {zoomedIn ? (
+              <>
+                <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
+                <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
+                <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
+              </>
+            ) : null}
           </View>
         ) : null}
         {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}

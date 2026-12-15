@@ -202,7 +202,13 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
       }
     }
     for (const m of markers) {
-      if (existing.has(m.id)) continue;
+      const known = existing.get(m.id);
+      if (known) {
+        // Retreat pins move aside when a place pin loads at the same spot.
+        const at = known.marker.getLngLat();
+        if (at.lng !== m.lng || at.lat !== m.lat) known.marker.setLngLat([m.lng, m.lat]);
+        continue;
+      }
       const { root, button } = buildPin(m.category, m.name);
       button.addEventListener('click', (e) => {
         e.stopPropagation();

@@ -2,7 +2,7 @@ import { searchDistrictCandidates } from './citySearch';
 import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamification';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
-import type { Retreat, RetreatInput } from './retreats';
+import { organizerSlug, type Retreat, type RetreatInput, type RetreatOrganizer } from './retreats';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
@@ -520,9 +520,11 @@ export async function getMapCities(): Promise<MapCity[]> {
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await requireSupabase()
       .from('cities')
-      .select('slug, name, lat, lng, zoom, place_count')
+      .select(
+        'slug, name, lat, lng, zoom, place_count, coworking_count, cafe_count, library_count, coliving_count, active_count, hotel_count',
+      )
       .eq('status', 'active')
-      .gt('place_count', 0)
+      .or('place_count.gt.0,coliving_count.gt.0')
       .order('id')
       .range(from, from + pageSize - 1);
     throwIf(error);
@@ -2076,7 +2078,14 @@ export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
 // Retreats (time-limited events on the map)
 
 const RETREAT_COLUMNS =
-  'id, name, organizer, description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at';
+  'id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at';
+
+export interface OrganizerPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+}
 
 /** Published retreats that have not ended on the viewer's calendar day `today` (YYYY-MM-DD). */
 export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
@@ -2088,14 +2097,68 @@ export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
     .order('starts_on')
     .limit(1000);
   throwIf(error);
-  return (data ?? []) as Retreat[];
+  return (data ?? []) as unknown as Retreat[];
 }
 
 /** Every retreat, past ones included, newest start first. */
 export async function adminGetRetreats(): Promise<Retreat[]> {
   const { data, error } = await requireSupabase().from('retreats').select(RETREAT_COLUMNS).order('starts_on', { ascending: false });
   throwIf(error);
-  return (data ?? []) as Retreat[];
+  return (data ?? []) as unknown as Retreat[];
+}
+
+export async function getRetreatOrganizer(slug: string): Promise<RetreatOrganizer | null> {
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizers')
+    .select('id, slug, name, website, description')
+    .eq('slug', slug)
+    .maybeSingle();
+  throwIf(error);
+  return (data ?? null) as RetreatOrganizer | null;
+}
+
+/** An organizer's retreats that have not ended on the viewer's day `today`, soonest first. */
+export async function getOrganizerRetreats(organizerId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('organizer_id', organizerId)
+    .eq('published', true)
+    .gte('ends_on', today)
+    .order('starts_on');
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** Year-round places (colivings) the organizer runs. */
+export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizer_places')
+    .select('place:places(id, slug, name, category, status)')
+    .eq('organizer_id', organizerId);
+  throwIf(error);
+  const rows = (data ?? []) as unknown as { place: (OrganizerPlace & { status: string }) | null }[];
+  return rows
+    .map((r) => r.place)
+    .filter((p): p is OrganizerPlace & { status: string } => p !== null && p.status === 'published')
+    .map(({ status: _status, ...p }) => p)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Finds the organizer by name (case-insensitive) or creates it. */
+export async function adminEnsureOrganizer(name: string): Promise<string> {
+  const sb = requireSupabase();
+  const trimmed = name.trim();
+  const { data: found, error } = await sb.from('retreat_organizers').select('id').ilike('name', trimmed.replace(/[\\%_]/g, '\\$&')).maybeSingle();
+  throwIf(error);
+  if (found) return (found as { id: string }).id;
+  const { data, error: insertError } = await sb
+    .from('retreat_organizers')
+    .insert({ name: trimmed, slug: organizerSlug(trimmed) || 'organizer' })
+    .select('id')
+    .single();
+  throwIf(insertError);
+  return (data as { id: string }).id;
 }
 
 export async function adminSaveRetreat(id: string | null, input: RetreatInput): Promise<void> {

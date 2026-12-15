@@ -6,7 +6,7 @@ import { AdminList, AdminRow, AdminShell } from '@/components/admin/AdminShell';
 import { Badge, Button, Card, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
-import { adminDeleteRetreat, adminGetRetreats, adminSaveRetreat } from '@/lib/queries';
+import { adminDeleteRetreat, adminEnsureOrganizer, adminGetRetreats, adminSaveRetreat } from '@/lib/queries';
 import { formatRetreatDates, localIsoDate, parseLatLng, retreatInputError, retreatPhase, type Retreat, type RetreatInput } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
@@ -42,7 +42,7 @@ const EMPTY: Draft = {
 function toDraft(r: Retreat): Draft {
   return {
     name: r.name,
-    organizer: r.organizer ?? '',
+    organizer: r.organizer_ref?.name ?? r.organizer ?? '',
     location_name: r.location_name,
     coordinates: `${r.lat}, ${r.lng}`,
     starts_on: r.starts_on,
@@ -95,9 +95,11 @@ export default function AdminRetreats() {
       setError(a.badCoordinates);
       return;
     }
+    const organizer = orNull(draft.organizer);
     const input: RetreatInput = {
       name: draft.name.trim(),
-      organizer: orNull(draft.organizer),
+      organizer,
+      organizer_id: null,
       description: orNull(draft.description),
       location_name: draft.location_name.trim(),
       lat: coords.lat,
@@ -117,6 +119,7 @@ export default function AdminRetreats() {
     setSaving(true);
     setError(null);
     try {
+      if (organizer) input.organizer_id = await adminEnsureOrganizer(organizer);
       await adminSaveRetreat(editing === 'new' ? null : editing, input);
       setEditing(null);
       await list.refetch(true);
@@ -148,7 +151,7 @@ export default function AdminRetreats() {
         <Card style={styles.form}>
           <Text variant="bodyStrong">{editing === 'new' ? a.add : a.edit}</Text>
           <Input label={a.name} value={draft.name} onChangeText={(v) => set('name', v)} />
-          <Input label={a.organizer} optional value={draft.organizer} onChangeText={(v) => set('organizer', v)} />
+          <Input label={a.organizer} optional hint={a.organizerHint} value={draft.organizer} onChangeText={(v) => set('organizer', v)} />
           <Input label={a.location} hint={a.locationHint} value={draft.location_name} onChangeText={(v) => set('location_name', v)} />
           <Input
             label={a.coordinates}
@@ -200,7 +203,7 @@ export default function AdminRetreats() {
                 key={r.id}
                 icon="calendar"
                 title={r.name}
-                subtitle={[formatRetreatDates(r.starts_on, r.ends_on), r.location_name, r.organizer].filter(Boolean).join(' · ')}
+                subtitle={[formatRetreatDates(r.starts_on, r.ends_on), r.location_name, r.organizer_ref?.name ?? r.organizer].filter(Boolean).join(' · ')}
                 meta={
                   <Badge
                     label={!r.published ? a.hidden : ended ? a.past : a.current}
