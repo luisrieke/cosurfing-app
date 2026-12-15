@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { AdminList, AdminRow, AdminShell } from '@/components/admin/AdminShell';
+import { RetreatReviewQueue } from '@/components/admin/RetreatReviewQueue';
 import { Badge, Button, Card, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
@@ -213,6 +214,7 @@ export default function AdminRetreats() {
           })}
         </AdminList>
       )}
+      <RetreatReviewQueue />
     </AdminShell>
   );
 }

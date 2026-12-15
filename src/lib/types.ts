@@ -746,7 +746,7 @@ export interface PlaceReport {
   created_at: string;
 }
 
-export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile';
+export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review';
 export type ContentReportReason = 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'other';
 export type ModerationReason = 'rules' | 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'duplicate';
 

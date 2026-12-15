@@ -1,11 +1,13 @@
+import { useRouter } from 'expo-router';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { Badge, Button, Glass, Icon, IconButton, Text } from '@/components/ui';
-import { formatRetreatDates, retreatPhase, type Retreat } from '@/lib/retreats';
+import { formatRetreatDates, retreatHref, retreatPhase, type Retreat } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
-function phaseLabel(retreat: Retreat, today: string): string | null {
+/** "Starts in 12 days", "On now · 3 more days"; null once it has ended. */
+export function retreatPhaseLabel(retreat: Pick<Retreat, 'starts_on' | 'ends_on'>, today: string): string | null {
   const s = strings.retreats;
   const phase = retreatPhase(retreat, today);
   if (phase.kind === 'ended') return null;
@@ -16,7 +18,8 @@ function phaseLabel(retreat: Retreat, today: string): string | null {
 
 /** Map card for a selected retreat: dates first, since they are what makes it a retreat. */
 export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; today: string; onClose: () => void }) {
-  const phase = phaseLabel(retreat, today);
+  const router = useRouter();
+  const phase = retreatPhaseLabel(retreat, today);
   const link = retreat.url ?? retreat.source_url;
   return (
     <Glass variant="strong" style={styles.sheet}>
@@ -52,7 +55,12 @@ export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; to
           {retreat.description}
         </Text>
       ) : null}
-      {link ? <Button title={strings.retreats.details} icon="external-link" size="sm" onPress={() => void Linking.openURL(link)} /> : null}
+      <View style={styles.actions}>
+        <Button title={strings.retreats.viewRetreat} icon="arrow-right" size="sm" onPress={() => router.push(retreatHref(retreat.slug))} />
+        {link ? (
+          <Button title={strings.retreats.details} icon="external-link" size="sm" variant="secondary" onPress={() => void Linking.openURL(link)} />
+        ) : null}
+      </View>
     </Glass>
   );
 }
@@ -90,5 +98,10 @@ const styles = StyleSheet.create({
   },
   close: {
     alignSelf: 'flex-start',
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
 });

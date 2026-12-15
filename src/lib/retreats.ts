@@ -6,6 +6,8 @@
 
 export interface Retreat {
   id: string;
+  /** URL key of the retreat page, /retreat/<slug>; set by the database from the name. */
+  slug: string;
   name: string;
   organizer: string | null;
   description: string | null;
@@ -23,7 +25,7 @@ export interface Retreat {
   created_at: string;
 }
 
-export type RetreatInput = Omit<Retreat, 'id' | 'created_at'>;
+export type RetreatInput = Omit<Retreat, 'id' | 'slug' | 'created_at'>;
 
 export type RetreatPhase = { kind: 'upcoming'; days: number } | { kind: 'ongoing'; daysLeft: number } | { kind: 'ended' };
 
@@ -106,4 +108,182 @@ export function parseLatLng(value: string): { lat: number; lng: number } | null 
   const lng = Number(m[2]);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
+}
+
+export function retreatHref(slug: string): `/retreat/${string}` {
+  return `/retreat/${slug}`;
+}
+
+/** Reviews of this edition open on its first day; before that only earlier editions can be rated. */
+export function canReviewThisEdition(retreat: Pick<Retreat, 'starts_on'>, today: string): boolean {
+  const start = parseIsoDate(retreat.starts_on);
+  const t = parseIsoDate(today);
+  return start !== null && t !== null && t >= start;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reviews
+
+export type RetreatAttended = 'this' | 'earlier';
+
+export const RETREAT_RATING_KEYS = [
+  'community_rating',
+  'organization_rating',
+  'workspace_rating',
+  'accommodation_rating',
+  'value_rating',
+] as const;
+export type RetreatRatingKey = (typeof RETREAT_RATING_KEYS)[number];
+
+/** Row of `get_retreat_reviews`; texts, detail ratings and authors are `null` for visitors without an account. */
+export interface RetreatReview extends Record<RetreatRatingKey, number | null> {
+  id: string;
+  rating: number;
+  attended: RetreatAttended;
+  body: string | null;
+  has_body: boolean;
+  author_id: string | null;
+  author_name: string | null;
+  author_avatar_path: string | null;
+  author_points: number | null;
+  author_points_pending: number | null;
+  author_is_guide: boolean;
+  is_locked: boolean;
+  is_own: boolean;
+  status: 'visible' | 'pending' | 'hidden' | 'rejected';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RetreatReviewInput extends Record<RetreatRatingKey, number | null> {
+  attended: RetreatAttended;
+  rating: number;
+  body: string;
+}
+
+/** Average of the visible reviews, rounded to one decimal; null without any. */
+export function retreatRatingAverage(reviews: Pick<RetreatReview, 'rating' | 'status'>[]): number | null {
+  const visible = reviews.filter((r) => r.status === 'visible');
+  if (visible.length === 0) return null;
+  return Math.round((visible.reduce((sum, r) => sum + r.rating, 0) / visible.length) * 10) / 10;
+}
+
+/** Averages of the detail ratings members gave, keyed like the columns; keys nobody rated are left out. */
+export function retreatDetailRatings(reviews: Pick<RetreatReview, RetreatRatingKey | 'status'>[]): Partial<Record<RetreatRatingKey, { avg: number; count: number }>> {
+  const out: Partial<Record<RetreatRatingKey, { avg: number; count: number }>> = {};
+  for (const key of RETREAT_RATING_KEYS) {
+    const values = reviews.filter((r) => r.status === 'visible').map((r) => r[key]).filter((v): v is number => typeof v === 'number');
+    if (values.length > 0) out[key] = { avg: Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10, count: values.length };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Details members add (keys match the retreat_details check constraint)
+
+export const RETREAT_DETAIL_CHOICES = {
+  accommodation: ['private_room', 'shared_room', 'not_included'],
+  workspace: ['dedicated', 'shared', 'none'],
+  wifi: ['fast', 'ok', 'slow'],
+  meals: ['all', 'some', 'none'],
+} as const;
+export type RetreatChoiceKey = keyof typeof RETREAT_DETAIL_CHOICES;
+export const RETREAT_CHOICE_KEYS = Object.keys(RETREAT_DETAIL_CHOICES) as RetreatChoiceKey[];
+
+export interface RetreatPrice {
+  amount: number;
+  currency: string;
+}
+
+export interface RetreatDetailValues {
+  accommodation?: (typeof RETREAT_DETAIL_CHOICES.accommodation)[number];
+  workspace?: (typeof RETREAT_DETAIL_CHOICES.workspace)[number];
+  wifi?: (typeof RETREAT_DETAIL_CHOICES.wifi)[number];
+  meals?: (typeof RETREAT_DETAIL_CHOICES.meals)[number];
+  group_size?: number;
+  price?: RetreatPrice;
+}
+export type RetreatDetailKey = keyof RetreatDetailValues;
+export const RETREAT_DETAIL_KEYS: RetreatDetailKey[] = [...RETREAT_CHOICE_KEYS, 'group_size', 'price'];
+
+/** Row of `get_retreat_details`; `author_name` is `null` for visitors without an account. */
+export interface RetreatDetailEntry {
+  key: RetreatDetailKey;
+  value: unknown;
+  author_name: string | null;
+  is_own: boolean;
+  updated_at: string;
+}
+
+export type RetreatDetailSummary =
+  | { key: RetreatChoiceKey; value: string; agreeing: number; total: number }
+  | { key: 'group_size'; value: number; agreeing: number; total: number }
+  | { key: 'price'; value: RetreatPrice; agreeing: number; total: number };
+
+function isPrice(v: unknown): v is RetreatPrice {
+  return typeof v === 'object' && v !== null && typeof (v as RetreatPrice).amount === 'number' && typeof (v as RetreatPrice).currency === 'string';
+}
+
+/** Most frequent value; ties go to the most recent answer (entries come newest first). */
+function majority<T>(values: T[]): { value: T; count: number } {
+  const counts = new Map<T, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best = values[0] as T;
+  for (const v of values) if (counts.get(v)! > counts.get(best)!) best = v;
+  return { value: best, count: counts.get(best)! };
+}
+
+/**
+ * One line per detail: the majority answer for choices, the rounded average for the group size and
+ * the average price in the currency most members used (other currencies are left out of the average).
+ */
+export function summarizeRetreatDetails(entries: RetreatDetailEntry[]): RetreatDetailSummary[] {
+  const out: RetreatDetailSummary[] = [];
+  for (const key of RETREAT_DETAIL_KEYS) {
+    const rows = entries.filter((e) => e.key === key);
+    if (rows.length === 0) continue;
+    if (key === 'group_size') {
+      const sizes = rows.map((r) => r.value).filter((v): v is number => typeof v === 'number');
+      if (sizes.length === 0) continue;
+      out.push({ key, value: Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length), agreeing: sizes.length, total: sizes.length });
+    } else if (key === 'price') {
+      const prices = rows.map((r) => r.value).filter(isPrice);
+      if (prices.length === 0) continue;
+      const currency = majority(prices.map((p) => p.currency)).value;
+      const same = prices.filter((p) => p.currency === currency);
+      const amount = Math.round(same.reduce((a, p) => a + p.amount, 0) / same.length);
+      out.push({ key, value: { amount, currency }, agreeing: same.length, total: prices.length });
+    } else {
+      const allowed: readonly string[] = RETREAT_DETAIL_CHOICES[key];
+      const values = rows.map((r) => r.value).filter((v): v is string => typeof v === 'string' && allowed.includes(v));
+      if (values.length === 0) continue;
+      const top = majority(values);
+      out.push({ key, value: top.value, agreeing: top.count, total: values.length });
+    }
+  }
+  return out;
+}
+
+/** The caller's own answers, ready to prefill the form. */
+export function ownRetreatDetails(entries: RetreatDetailEntry[]): RetreatDetailValues {
+  const out: Record<string, unknown> = {};
+  for (const e of entries) if (e.is_own && RETREAT_DETAIL_KEYS.includes(e.key)) out[e.key] = e.value;
+  return out as RetreatDetailValues;
+}
+
+/** Reads "40" into a group size; null for anything outside 2–2000 or not a whole number. */
+export function parseGroupSize(value: string): number | null {
+  const t = value.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 2 && n <= 2000 ? n : null;
+}
+
+/** Reads "1,450", "1450.50" or "1450,50" into a price amount; null for anything outside 0–100000. */
+export function parsePriceAmount(value: string): number | null {
+  const compact = value.trim().replace(/\s/g, '');
+  const t = /^\d+,\d{1,2}$/.test(compact) ? compact.replace(',', '.') : compact.replace(/[,'’]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 100_000 ? n : null;
 }
