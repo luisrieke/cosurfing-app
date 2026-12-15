@@ -56,8 +56,8 @@ export interface Retreat {
 
 export type RetreatInput = Omit<Retreat, 'id' | 'created_at' | 'organizer_ref' | 'place'>;
 
-/** A retreat starting within this many days makes its spot "active"; otherwise the pin is grey. */
-export const RETREAT_SOON_DAYS = 90;
+/** A retreat starting within this many days (24 months) makes its spot "active"; otherwise the pin is grey. */
+export const RETREAT_SOON_DAYS = 730;
 
 /** One pin on the map: a place or a coordinate, with every retreat still to come there. */
 export interface RetreatSpot {

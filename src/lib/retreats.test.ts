@@ -162,9 +162,9 @@ describe('retreatSpots', () => {
   });
 
   it('is active only when a retreat runs or starts within the window', () => {
-    const later = retreatSpots([retreat('a', '2027-05-09', '2027-05-30', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
+    const later = retreatSpots([retreat('a', '2029-05-09', '2029-05-30', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
     assert.equal(later[0]!.active, false);
-    const soon = retreatSpots([retreat('a', '2027-02-01', '2027-02-20', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
+    const soon = retreatSpots([retreat('a', '2027-10-02', '2027-10-23', { place_id: 'p1', place: parga })], [parga], '2026-12-15');
     assert.equal(soon[0]!.active, true);
   });
 
