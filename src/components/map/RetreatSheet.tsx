@@ -79,14 +79,20 @@ export function RetreatSheet({
   const coverData = cover.loading ? null : (cover.data ?? null);
   // Dates of differently named retreats (spring and autumn editions) keep their names.
   const showNames = spot.retreats.some((r) => r.name !== spot.name);
+  // One way in: the pop-up page (which links on to its place), or the place page while nothing is planned.
+  const open = next
+    ? { title: s.viewRetreat, icon: 'arrow-right' as const, onPress: () => router.push(retreatHref(next.slug)) }
+    : spot.place && onOpenPlace
+      ? { title: s.placeLink, icon: 'chevron-right' as const, onPress: onOpenPlace }
+      : null;
   return (
     <Glass variant="strong" style={styles.sheet}>
       <View style={styles.row}>
         <Pressable
-          disabled={!next}
-          onPress={next ? () => router.push(retreatHref(next.slug)) : undefined}
+          disabled={!open}
+          onPress={open?.onPress}
           accessibilityRole="link"
-          accessibilityLabel={`${s.viewRetreat}: ${spot.name}`}
+          accessibilityLabel={open ? `${open.title}: ${spot.name}` : spot.name}
           style={({ pressed }) => [styles.row, styles.header, pressed && styles.pressed]}
         >
           <View style={[styles.thumb, { backgroundColor: spot.active ? colors.retreatSoft : colors.bgMuted }]}>
@@ -162,12 +168,11 @@ export function RetreatSheet({
           <Icon name="chevron-right" size={16} color={colors.retreat} />
         </Pressable>
       ) : null}
-      <View style={styles.actions}>
-        {next ? <Button title={s.viewRetreat} icon="arrow-right" size="sm" onPress={() => router.push(retreatHref(next.slug))} /> : null}
-        {spot.place && onOpenPlace ? (
-          <Button title={s.placeLink} icon="chevron-right" size="sm" variant={next ? 'secondary' : 'primary'} onPress={onOpenPlace} />
-        ) : null}
-      </View>
+      {open ? (
+        <View style={styles.actions}>
+          <Button title={open.title} icon={open.icon} size="sm" onPress={open.onPress} />
+        </View>
+      ) : null}
     </Glass>
   );
 }
