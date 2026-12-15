@@ -4,10 +4,24 @@
  * Pure helpers only, so they can be unit tested without the app runtime.
  */
 
+export interface RetreatOrganizerRef {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface RetreatOrganizer extends RetreatOrganizerRef {
+  website: string | null;
+  description: string | null;
+}
+
 export interface Retreat {
   id: string;
   name: string;
+  /** Legacy display name, kept in sync with `organizer_ref` for older app builds. */
   organizer: string | null;
+  organizer_id: string | null;
+  organizer_ref: RetreatOrganizerRef | null;
   description: string | null;
   location_name: string;
   lat: number;
@@ -23,7 +37,7 @@ export interface Retreat {
   created_at: string;
 }
 
-export type RetreatInput = Omit<Retreat, 'id' | 'created_at'>;
+export type RetreatInput = Omit<Retreat, 'id' | 'created_at' | 'organizer_ref'>;
 
 export type RetreatPhase = { kind: 'upcoming'; days: number } | { kind: 'ongoing'; daysLeft: number } | { kind: 'ended' };
 
@@ -106,4 +120,78 @@ export function parseLatLng(value: string): { lat: number; lng: number } | null 
   const lng = Number(m[2]);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
+}
+
+/** "Casa Basilico" -> "casa-basilico"; accents are dropped. */
+export function organizerSlug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/, '');
+}
+
+interface Spot {
+  lat: number;
+  lng: number;
+}
+
+const METERS_PER_DEGREE = 111_320;
+/** Pins closer than this on the ground stand for the same spot (a retreat in a coliving, two editions in one house). */
+export const SAME_SPOT_METERS = 500;
+/** Pins are 36px wide; this keeps a gap between neighbours so both stay tappable. */
+export const RETREAT_PIN_GAP_PX = 40;
+
+function metersBetween(a: Spot, b: Spot): number {
+  const dy = (a.lat - b.lat) * METERS_PER_DEGREE;
+  const dx = (a.lng - b.lng) * METERS_PER_DEGREE * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
+function moveBy(from: Spot, meters: number, angle: number): Spot {
+  return {
+    lat: from.lat + (meters * Math.sin(angle)) / METERS_PER_DEGREE,
+    lng: from.lng + (meters * Math.cos(angle)) / (METERS_PER_DEGREE * Math.cos((from.lat * Math.PI) / 180)),
+  };
+}
+
+/** First free spot on rings around `center`, starting north-east and going counter-clockwise. */
+function fanOut(center: Spot, gap: number, free: (s: Spot) => boolean): Spot | null {
+  for (let ring = 1; ring <= 4; ring++) {
+    const steps = 6 * ring;
+    for (let i = 0; i < steps; i++) {
+      const candidate = moveBy(center, ring * gap, Math.PI / 4 + (2 * Math.PI * i) / steps);
+      if (free(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Where to draw each retreat pin so it never sits on top of a place pin or another retreat at the
+ * same spot. Pins that share a spot are fanned out around it, `gapPx` apart at the given map zoom
+ * (whole zoom levels only, so pins do not creep while zooming). Pins at different spots keep their
+ * true position. Returns positions keyed by retreat id.
+ */
+export function spreadRetreatPins<T extends Spot & { id: string }>(
+  retreats: T[],
+  places: Spot[],
+  zoom: number,
+  gapPx = RETREAT_PIN_GAP_PX,
+): Map<string, Spot> {
+  const scale = 2 ** Math.floor(zoom);
+  const placed: { at: Spot; shown: Spot }[] = places.map((p) => ({ at: p, shown: p }));
+  const out = new Map<string, Spot>();
+  for (const r of retreats) {
+    const gap = (gapPx * 78_271.517 * Math.cos((r.lat * Math.PI) / 180)) / scale;
+    const neighbours = placed.filter((p) => metersBetween(p.at, r) < SAME_SPOT_METERS);
+    const free = (s: Spot) => neighbours.every((p) => metersBetween(p.shown, s) >= gap * 0.999);
+    const shown = free(r) ? { lat: r.lat, lng: r.lng } : (fanOut(r, gap, free) ?? { lat: r.lat, lng: r.lng });
+    placed.push({ at: r, shown });
+    out.set(r.id, shown);
+  }
+  return out;
 }
