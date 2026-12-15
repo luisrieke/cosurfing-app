@@ -8,7 +8,7 @@ import { Stars } from '@/components/Reviews';
 import { LevelMark, ProfileLink, UserAvatar } from '@/components/UserBadge';
 import { Badge, Button, Icon, Text } from '@/components/ui';
 import { formatDate, formatMoney } from '@/lib/format';
-import { RETREAT_RATING_KEYS, type Retreat, type RetreatDetailSummary, type RetreatReview } from '@/lib/retreats';
+import { formatRetreatDates, RETREAT_RATING_KEYS, type Retreat, type RetreatDetailSummary, type RetreatReview } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -41,13 +41,25 @@ export function RetreatDetailsList({ details }: { details: RetreatDetailSummary[
   );
 }
 
-export function RetreatReviewItem({ review }: { review: RetreatReview }) {
+/**
+ * One pop-up review. `otherEdition` is set when the review was written for another edition at the
+ * same place than the page it is shown on, so readers see which dates it is about.
+ */
+export function RetreatReviewItem({ review, otherEdition = false }: { review: RetreatReview; otherEdition?: boolean }) {
   const p = strings.retreats.page;
+  const edition = `${review.retreat_name}, ${formatRetreatDates(review.retreat_starts_on, review.retreat_ends_on)}`;
+  const attendedLabel = !otherEdition
+    ? review.attended === 'earlier'
+      ? p.attendedEarlier
+      : p.attendedThis
+    : review.attended === 'earlier'
+      ? p.attendedEarlierThan(edition)
+      : p.attendedOther(edition);
   const attended = (
     <View style={styles.attended}>
       <Icon name={review.attended === 'earlier' ? 'rotate-ccw' : 'calendar'} size={12} color={colors.retreat} />
-      <Text variant="caption" style={{ color: colors.retreat }}>
-        {review.attended === 'earlier' ? p.attendedEarlier : p.attendedThis}
+      <Text variant="caption" style={[styles.attendedText, { color: colors.retreat }]}>
+        {attendedLabel}
       </Text>
     </View>
   );
@@ -231,6 +243,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+  attendedText: {
+    flexShrink: 1,
   },
   details: {
     flexDirection: 'row',

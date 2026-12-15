@@ -84,8 +84,8 @@ function Loader({ slug }: { slug: string }) {
   return (
     <ReviewForm
       retreat={retreat}
-      own={(reviewsQuery.data ?? []).find((r) => r.is_own) ?? null}
-      othersLive={(reviewsQuery.data ?? []).filter((r) => !r.is_own && r.status === 'visible').length}
+      own={(reviewsQuery.data ?? []).find((r) => r.is_own && r.retreat_id === retreat.id) ?? null}
+      othersLive={(reviewsQuery.data ?? []).filter((r) => !(r.is_own && r.retreat_id === retreat.id) && r.status === 'visible').length}
       details={detailsQuery.data ?? []}
       onBack={back}
     />
@@ -204,7 +204,7 @@ function ReviewForm({
       await saveRetreatDetails(retreat.id, next);
       const newDetails = (Object.keys(next) as (keyof RetreatDetailValues)[]).filter((k) => initialDetails[k] === undefined).length;
       if (reviewing) {
-        const fresh = (await getRetreatReviews(retreat.id)).find((x) => x.is_own);
+        const fresh = (await getRetreatReviews(retreat.id)).find((x) => x.is_own && x.retreat_id === retreat.id);
         const live = fresh?.status === 'visible';
         const first = !own && othersLive === 0;
         const points = own

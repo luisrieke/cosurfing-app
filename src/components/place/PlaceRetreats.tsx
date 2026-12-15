@@ -1,13 +1,45 @@
 import { StyleSheet, View } from 'react-native';
 
 import { RetreatDateRow } from '@/components/map/RetreatSheet';
-import { Badge, Card, ExternalLink, Notice, Text } from '@/components/ui';
+import { RatingDistribution } from '@/components/place/PlaceSections';
+import { RetreatReviewItem } from '@/components/retreat/RetreatSections';
+import { SignupGate } from '@/components/SignupGate';
+import { TransparencyLink } from '@/components/TransparencyLink';
+import { Badge, Card, ExternalLink, Notice, Section, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { isSupabaseConfigured } from '@/lib/env';
 import { getPlaceRetreats } from '@/lib/queries';
-import { localIsoDate, retreatIsSoon } from '@/lib/retreats';
+import { localIsoDate, retreatIsSoon, retreatRatingAverage, type RetreatReview } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
+
+/** Reviews of every pop-up held at a place, across all editions. Renders nothing without any. */
+export function PlaceRetreatReviews({ reviews, signedIn }: { reviews: RetreatReview[]; signedIn: boolean }) {
+  const s = strings.retreats;
+  if (reviews.length === 0) return null;
+  const visible = reviews.filter((r) => r.status === 'visible');
+  const avg = retreatRatingAverage(reviews);
+  const lockedTexts = reviews.filter((r) => r.is_locked && r.has_body).length;
+  return (
+    <Section title={s.placeReviews}>
+      <View style={styles.reviews}>
+        <Text variant="small" tone="muted">
+          {s.placeReviewsHint}
+        </Text>
+        {visible.length > 0 ? <RatingDistribution reviews={visible} avg={avg} /> : null}
+        {!signedIn && lockedTexts > 0 ? (
+          <SignupGate title={strings.funnel.lockedReviewsTitle(lockedTexts)} body={strings.funnel.gateBody} />
+        ) : null}
+        <View>
+          {reviews.map((r) => (
+            <RetreatReviewItem key={r.id} review={r} otherEdition />
+          ))}
+        </View>
+        <TransparencyLink label={strings.legal.reviewChecks} />
+      </View>
+    </Section>
+  );
+}
 
 /**
  * Coming retreat dates at a place. Places that only open for retreats always show the block, with
@@ -51,6 +83,9 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: spacing.sm,
+  },
+  reviews: {
+    gap: spacing.lg,
   },
   head: {
     flexDirection: 'row',

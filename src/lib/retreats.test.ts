@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import {
   canReviewThisEdition,
+  combineRatings,
   currentRetreats,
   formatRetreatDates,
   localIsoDate,
@@ -265,5 +266,19 @@ describe('organizerRating', () => {
   it('is null while no place has a review', () => {
     assert.equal(organizerRating([{ rating_avg: null, review_count: 0 }]), null);
     assert.equal(organizerRating([]), null);
+  });
+});
+
+describe('combineRatings', () => {
+  it('weights place and pop-up reviews by their counts', () => {
+    assert.deepEqual(combineRatings({ rating_avg: 4, review_count: 1 }, { rating_avg: 5, review_count: 3 }), { rating_avg: 4.75, review_count: 4 });
+  });
+
+  it('uses the pop-up reviews alone when the place has none', () => {
+    assert.deepEqual(combineRatings({ rating_avg: null, review_count: 0 }, { rating_avg: 4.5, review_count: 2 }), { rating_avg: 4.5, review_count: 2 });
+  });
+
+  it('is null while neither has a review', () => {
+    assert.equal(combineRatings({ rating_avg: null, review_count: 0 }), null);
   });
 });

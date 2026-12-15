@@ -128,7 +128,8 @@ export default function RetreatScreen() {
   const ended = retreatPhase(retreat, today).kind === 'ended';
   const reviews = reviewsQuery.data ?? [];
   const visible = reviews.filter((r) => r.status === 'visible');
-  const ownReview = reviews.find((r) => r.is_own) ?? null;
+  const ownReview = reviews.find((r) => r.is_own && r.retreat_id === retreat.id) ?? null;
+  const spansEditions = reviews.some((r) => r.retreat_id !== retreat.id);
   const avg = retreatRatingAverage(reviews);
   const detailRatings = retreatDetailRatings(reviews);
   const detailEntries = detailsQuery.data ?? [];
@@ -320,9 +321,14 @@ export default function RetreatScreen() {
                     {!user && lockedTexts > 0 ? (
                       <SignupGate title={strings.funnel.lockedReviewsTitle(lockedTexts)} body={strings.funnel.gateBody} />
                     ) : null}
+                    {spansEditions && retreat.place ? (
+                      <Text variant="small" tone="muted">
+                        {p.sharedReviews(retreat.place.name)}
+                      </Text>
+                    ) : null}
                     <View>
                       {reviews.map((r) => (
-                        <RetreatReviewItem key={r.id} review={r} />
+                        <RetreatReviewItem key={r.id} review={r} otherEdition={r.retreat_id !== retreat.id} />
                       ))}
                     </View>
                     <TransparencyLink label={strings.legal.reviewChecks} />
