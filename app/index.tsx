@@ -280,9 +280,10 @@ export default function HomeScreen() {
     }, [user, refetchMine]),
   );
   const mine = mineQuery.data;
-  // Retreats are few, so they load once for the whole world and show at every zoom level. All
-  // dates in one spot share a pin, and places that only open for retreats stay on the map, grey
-  // while nothing is planned there soon. Opening-hours filters hide them.
+  // Retreats are few, so they load once for the whole world. Zoomed out they are pins only while
+  // their filter is picked; otherwise the overview is the city bubbles alone. All dates in one spot
+  // share a pin, and places that only open for retreats stay on the map, grey while nothing is
+  // planned there soon. Opening-hours filters hide them.
   const today = localIsoDate(now);
   const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
   const retreatPlacesQuery = useQuery('retreats-only-places', getRetreatsOnlyPlaces, isSupabaseConfigured);
@@ -291,7 +292,9 @@ export default function HomeScreen() {
     [retreatsQuery.data, retreatPlacesQuery.data, today],
   );
   const spotById = useMemo(() => new Map(spots.map((s) => [s.id, s])), [spots]);
-  const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
+  const mapZoom = viewport?.zoom ?? initial.zoom;
+  const retreatsShown =
+    !hidden.has('retreat') && !reviewed && !timeFilter && (mapZoom >= MIN_ZOOM || picked.has('retreat'));
   const markers = useMemo(
     () =>
       visible
@@ -314,7 +317,6 @@ export default function HomeScreen() {
         }),
     [visible, mine, spotById, retreatsShown],
   );
-  const mapZoom = viewport?.zoom ?? initial.zoom;
   const spotMarkers = useMemo(() => {
     if (!retreatsShown) return [];
     const placeShown = new Set(markers.map((m) => m.id));

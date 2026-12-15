@@ -1,13 +1,15 @@
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, type ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { TermsUpdateBanner } from '@/components/TermsUpdateBanner';
+import { ErrorState } from '@/components/ui';
 import { WebSafeAreaInsets } from '@/components/WebSafeAreaInsets';
 import { AuthProvider } from '@/lib/auth';
+import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 
 export const unstable_settings = {
@@ -35,6 +37,18 @@ const webViewport = {
   right: 0,
   bottom: 0,
 } as unknown as ViewStyle;
+
+// Without a boundary an uncaught render error unmounts the whole app and leaves a blank page.
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
+      <ErrorState
+        actionLabel={Platform.OS === 'web' ? strings.common.reload : strings.common.retry}
+        onAction={() => (Platform.OS === 'web' ? window.location.reload() : void retry())}
+      />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const app = (

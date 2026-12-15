@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
@@ -844,6 +844,19 @@ export function DetailRatings({ stats }: { stats: PlaceRatingStats }) {
     { label: p.welcome, v: stats.welcome_avg },
   ];
   return (
+    <RatingBars rows={rows}>
+      {stats.calls_answers > 0 ? (
+        <Text variant="small" tone="muted">
+          {strings.place.callsOkShare(Math.round((stats.calls_ok_count / stats.calls_answers) * 100), stats.calls_answers)}
+        </Text>
+      ) : null}
+    </RatingBars>
+  );
+}
+
+/** One bar per detail rating (1–5); `v` is null when nobody rated it. */
+export function RatingBars({ rows, children }: { rows: { label: string; v: number | null }[]; children?: ReactNode }) {
+  return (
     <View style={styles.box}>
       {rows.map((r) => (
         <View key={r.label} style={styles.barRow}>
@@ -860,11 +873,7 @@ export function DetailRatings({ stats }: { stats: PlaceRatingStats }) {
           </Text>
         </View>
       ))}
-      {stats.calls_answers > 0 ? (
-        <Text variant="small" tone="muted">
-          {strings.place.callsOkShare(Math.round((stats.calls_ok_count / stats.calls_answers) * 100), stats.calls_answers)}
-        </Text>
-      ) : null}
+      {children}
     </View>
   );
 }
@@ -873,7 +882,7 @@ export function DetailRatings({ stats }: { stats: PlaceRatingStats }) {
 // Star distribution (public: star ratings are visible to everyone)
 // ---------------------------------------------------------------------------
 
-export function RatingDistribution({ reviews, avg }: { reviews: PlaceReview[]; avg: number | null }) {
+export function RatingDistribution({ reviews, avg }: { reviews: Pick<PlaceReview, 'rating'>[]; avg: number | null }) {
   const counts = [5, 4, 3, 2, 1].map((star) => ({ star, n: reviews.filter((r) => r.rating === star).length }));
   const max = Math.max(1, ...counts.map((c) => c.n));
   return (

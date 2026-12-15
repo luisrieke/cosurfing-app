@@ -1,7 +1,7 @@
 import type { Config } from '@netlify/edge-functions';
 
 // /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, country and area pages, cities and their category
-// pages) and /sitemaps/places-N.xml (every published place, 40k per file).
+// pages, published retreats) and /sitemaps/places-N.xml (every published place, 40k per file).
 
 const PAGE_SIZE = 40000;
 const TIMEOUT_MS = 8000;
@@ -57,6 +57,14 @@ export default async (req: Request) => {
     return res?.ok ? ((await res.json()) as { slug: string }[]) : [];
   };
 
+  const listRetreats = async (): Promise<{ slug: string }[]> => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/retreats?select=slug&published=eq.true&order=starts_on`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => null);
+    return res?.ok ? ((await res.json()) as { slug: string }[]) : [];
+  };
+
   const origin = url.origin;
   let body: string;
   if (url.pathname === '/sitemap.xml') {
@@ -66,14 +74,16 @@ export default async (req: Request) => {
       .map((f) => `<sitemap><loc>${origin}${f}</loc></sitemap>`)
       .join('')}</sitemapindex>`;
   } else if (url.pathname === '/sitemaps/pages.xml') {
-    const [{ cities }, countries, areas] = await Promise.all([
+    const [{ cities }, countries, areas, retreats] = await Promise.all([
       sitemap<{ cities: CityEntry[] }>(null),
       listSlugs('list_countries'),
       listSlugs('list_areas'),
+      listRetreats(),
     ]);
     const entries: [string, string | null][] = STATIC_PATHS.map((p) => [p, null]);
     for (const c of countries) entries.push([`/country/${c.slug}`, null]);
     for (const a of areas) entries.push([`/area/${a.slug}`, null]);
+    for (const r of retreats) entries.push([`/retreat/${r.slug}`, null]);
     for (const c of cities) {
       entries.push([`/${c.s}`, c.u]);
       if (c.cafe > 0) entries.push([`/${c.s}/cafes`, c.u]);

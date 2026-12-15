@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Badge, Button, Glass, Icon, IconButton, Notice, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { getPlaceCover } from '@/lib/queries';
-import { formatRetreatDates, retreatPhase, type Retreat, type RetreatSpot } from '@/lib/retreats';
+import { formatRetreatDates, retreatHref, retreatPhase, type Retreat, type RetreatSpot } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -22,9 +22,9 @@ export function retreatPhaseLabel(retreat: Pick<Retreat, 'starts_on' | 'ends_on'
   return retreat.starts_on === today ? s.startsToday : s.onNow(phase.daysLeft);
 }
 
-/** One date of a retreat: when, how soon, and a tap opens its booking page. */
+/** One date of a retreat: when, how soon, and a tap opens its page with reviews and details. */
 export function RetreatDateRow({ retreat, today, showName, dimmed }: { retreat: Retreat; today: string; showName: boolean; dimmed?: boolean }) {
-  const link = retreat.url ?? retreat.source_url;
+  const router = useRouter();
   const accent = dimmed ? colors.textMuted : colors.retreat;
   const content = (
     <>
@@ -37,16 +37,15 @@ export function RetreatDateRow({ retreat, today, showName, dimmed }: { retreat: 
           {[showName ? retreat.name : null, retreatPhaseLabel(retreat, today), retreat.price_note].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      {link ? <Icon name="external-link" size={14} color={colors.textMuted} /> : null}
+      <Icon name="chevron-right" size={16} color={colors.textMuted} />
     </>
   );
-  if (!link) return <View style={styles.dateRow}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${retreat.name}, ${formatRetreatDates(retreat.starts_on, retreat.ends_on)}`}
-      onPress={() => void Linking.openURL(link)}
-      style={styles.dateRow}
+      onPress={() => router.push(retreatHref(retreat.slug))}
+      style={({ pressed }) => [styles.dateRow, pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -157,9 +156,12 @@ export function RetreatSheet({
         </Pressable>
       ) : null}
       <View style={styles.actions}>
-        {link && spot.active ? <Button title={s.details} icon="external-link" size="sm" onPress={() => void Linking.openURL(link)} /> : null}
+        {next ? <Button title={s.viewRetreat} icon="arrow-right" size="sm" onPress={() => router.push(retreatHref(next.slug))} /> : null}
+        {link && spot.active ? (
+          <Button title={s.details} icon="external-link" size="sm" variant="secondary" onPress={() => void Linking.openURL(link)} />
+        ) : null}
         {spot.place && onOpenPlace ? (
-          <Button title={s.placeLink} icon="chevron-right" size="sm" variant={link && spot.active ? 'secondary' : 'primary'} onPress={onOpenPlace} />
+          <Button title={s.placeLink} icon="chevron-right" size="sm" variant={next ? 'secondary' : 'primary'} onPress={onOpenPlace} />
         ) : null}
       </View>
     </Glass>

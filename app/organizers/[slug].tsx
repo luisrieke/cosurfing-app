@@ -347,6 +347,11 @@ function OrganizerScreen({ slug }: { slug: string }) {
                         {p.address ?? p.city_name}
                       </Text>
                     ) : null}
+                    {p.season === 'year_round' || p.season === 'seasonal' ? (
+                      <Text variant="caption" tone="muted">
+                        {p.season === 'year_round' ? s.placeYearRound : s.placeSeasonal}
+                      </Text>
+                    ) : null}
                     {p.review_count > 0 && p.rating_avg !== null ? (
                       <View style={styles.ratingRow}>
                         <Stars value={Math.round(p.rating_avg)} size={12} />
