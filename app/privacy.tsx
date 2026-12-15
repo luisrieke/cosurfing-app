@@ -72,12 +72,8 @@ const CLAUSES: LegalClause[] = [
     ],
   },
   {
-    title: '9. Cosurfing Plus',
+    title: '9. Forms for venues and contact requests',
     paragraphs: [
-      'Purchases in the iOS or Android app are handled by Apple or Google. We use RevenueCat, Inc., USA, to connect your purchase to your account; RevenueCat receives your user ID and the purchase data.',
-      'Purchases on the web are processed by Stripe Payments Europe, Ltd., Ireland. Stripe receives your email address and payment details; we never see your full card details. We store your Stripe customer and subscription IDs and the subscription status. Legal basis: Art. 6 (1) (b) GDPR. Invoices and payment records are kept for 10 years because tax law requires it (Art. 6 (1) (c) GDPR, § 147 AO, § 257 HGB).',
-      'If you cancel through the “Cancel contracts here” page, we store your name, email address, the type of cancellation, an optional reason, the requested end date and the time we received it, and email you a confirmation. We keep this record for 3 years after the end of the year of the cancellation, as proof that we processed it (Art. 6 (1) (b) and (c) GDPR, § 312k BGB).',
-      'The Plus waiting list is a form by Tally BV, Belgium. If you open it while signed in, your email address and user ID are filled in so we can unlock Plus for your account.',
       'Venue owners register through a form by Tally BV, Belgium. It receives the place you came from and, if you are signed in, your email address and user ID. We use your answers to verify that you run the place and to set up passes, offers and opening hours with you (Art. 6 (1) (b) GDPR).',
       'Signed-in members can message a place through the “Reach out” form by Tally BV, Belgium, at the end of every place page. It receives the place, your email address and user ID, and the name, date and message you enter. We forward your request to the venue and send you its answer by email (Art. 6 (1) (b) GDPR). The phone numbers, email addresses and social accounts shown there are business contact details from OpenStreetMap and the venues’ own websites.',
     ],
@@ -105,7 +101,7 @@ const CLAUSES: LegalClause[] = [
   {
     title: '11. How long we keep data',
     paragraphs: [
-      'Account data is kept until you delete your account. When you delete it, we delete your sign-in data, profile, profile picture, reviews and ratings, saved places, facts, speed tests, menus, offers, Wi‑Fi tips, suggestions and reports, and cancel a web subscription. Photos of places stay on Cosurfing without your name, as described in the Terms of Use. Data we must keep by law (such as invoices) is kept for the period required, then deleted. Technical rate-limit entries are deleted after 7 days.',
+      'Account data is kept until you delete your account. When you delete it, we delete your sign-in data, profile, profile picture, reviews and ratings, saved places, facts, speed tests, menus, offers, Wi‑Fi tips, suggestions and reports. Photos of places stay on Cosurfing without your name, as described in the Terms of Use. Data we must keep by law (such as payment records of the coffee program) is kept for the period required, then deleted. Technical rate-limit entries are deleted after 7 days.',
     ],
   },
   {

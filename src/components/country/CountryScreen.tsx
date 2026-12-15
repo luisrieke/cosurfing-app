@@ -14,7 +14,6 @@ import {
   View,
 } from 'react-native';
 
-import { AdSlot } from '@/components/AdSlot';
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
 import { Shade } from '@/components/Shade';
 import { SignupBanner } from '@/components/SignupBanner';
@@ -302,7 +301,6 @@ export function CountryScreen({ country, initialCategory = null }: { country: Co
                         onPress={() => router.push(`/place/${p.slug}`)}
                       />
                       {!user && i === GATE_AFTER - 1 ? <SignupGate style={styles.gate} /> : null}
-                      {i === 19 ? <AdSlot /> : null}
                     </View>
                   ))}
                 </Glass>

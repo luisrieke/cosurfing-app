@@ -4,11 +4,9 @@
 // covered by the cascade, so they are removed here first.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import Stripe from 'npm:stripe@17';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const STRIPE_SECRET_KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,24 +33,7 @@ async function removeFiles(sb: SupabaseClient, bucket: string, paths: (string | 
   }
 }
 
-async function deleteAccount(sb: SupabaseClient, userId: string): Promise<{ storeSubscription: boolean }> {
-  const { data: entitlement } = await sb
-    .from('entitlements')
-    .select('status, source, stripe_subscription_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (entitlement?.stripe_subscription_id && STRIPE_SECRET_KEY) {
-    const stripe = new Stripe(STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
-    try {
-      await stripe.subscriptions.cancel(entitlement.stripe_subscription_id);
-    } catch (e) {
-      // Already canceled subscriptions are fine; anything else must stop the deletion.
-      const code = (e as { code?: string }).code;
-      if (code !== 'resource_missing') throw e;
-    }
-  }
-
+async function deleteAccount(sb: SupabaseClient, userId: string): Promise<void> {
   const [avatars, menus, wifi, covers] = await Promise.all([
     sb.storage.from('avatars').list(userId, { limit: 1000 }),
     sb.from('place_menus').select('path').eq('user_id', userId),
@@ -80,8 +61,6 @@ async function deleteAccount(sb: SupabaseClient, userId: string): Promise<{ stor
 
   const { error } = await sb.auth.admin.deleteUser(userId);
   if (error) throw new Error(`delete_user: ${error.message}`);
-
-  return { storeSubscription: entitlement?.status === 'active' && entitlement.source === 'revenuecat' };
 }
 
 Deno.serve(async (req) => {
@@ -105,7 +84,8 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case 'delete': {
         if (body.confirm !== 'DELETE') return json({ error: 'confirmation_required' }, 400);
-        return json(await deleteAccount(sb, userData.user.id));
+        await deleteAccount(sb, userData.user.id);
+        return json({ ok: true });
       }
       default:
         return json({ error: 'unknown_action' }, 400);

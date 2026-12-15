@@ -31,7 +31,6 @@ import {
   showMeetingRooms,
   wifiFacts,
 } from '@/components/place/PlaceSections';
-import { PlusUpsell } from '@/components/PlusUpsell';
 import { ReviewItem, Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SignupBanner } from '@/components/SignupBanner';
@@ -139,7 +138,7 @@ export default function PlaceScreen() {
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
   const now = useNow();
-  const { user, isPlus, isAdmin, favoriteIds, toggleFavorite, ready } = useAuth();
+  const { user, isAdmin, favoriteIds, toggleFavorite, ready } = useAuth();
   const [flash, setFlash] = useState<string | null>(null);
   const [interstitial, setInterstitial] = useState(false);
   const [unlocking, setUnlocking] = useState<string | null>(null);
@@ -153,7 +152,7 @@ export default function PlaceScreen() {
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
   const website = place ? liveWebsite(place) : null;
-  const gateKey = `${isPlus}:${isAdmin}:${user?.id ?? ''}`;
+  const gateKey = `${isAdmin}:${user?.id ?? ''}`;
   const enabled = Boolean(place);
   const photosQuery = useQuery(`photos:${place?.id}:${gateKey}`, () => getPlacePhotos(place!.id), enabled);
   const reviewsQuery = useQuery(`reviews:${place?.id}:${gateKey}`, () => getPlaceReviews(place!.id), enabled);
@@ -320,7 +319,6 @@ export default function PlaceScreen() {
   const reviews = reviewsQuery.data ?? [];
   const ownReview = reviews.find((r) => r.is_own);
   const lockedTexts = reviews.filter((r) => r.is_locked && r.has_body).length;
-  const bodyLockedCount = reviews.filter((r) => r.body_locked).length;
   const quota = quotaQuery.data ?? null;
   const canUnlock = Boolean(user && quota && !quota.unlimited && quota.remaining > 0);
   const photos = photosQuery.data ?? [];
@@ -971,13 +969,6 @@ export default function PlaceScreen() {
                           <SignupGate
                             title={strings.funnel.lockedReviewsTitle(lockedTexts)}
                             body={strings.funnel.lockedReviewsBody}
-                          />
-                        ) : null}
-                        {user && quota && !quota.unlimited && bodyLockedCount > 0 ? (
-                          <PlusUpsell
-                            compact
-                            title={strings.place.unlocksLeft(quota.remaining)}
-                            message={`${strings.place.unlocksReset} ${strings.place.unlockPlusHint}`}
                           />
                         ) : null}
                         {unlockError ? <Notice tone="warning" body={unlockError} /> : null}

@@ -8,7 +8,7 @@ import { AddPhotos } from '@/components/place/AddPhotos';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { SearchField } from '@/components/SearchField';
-import { Badge, Button, CategoryBadge, Icon, Input, Notice, Screen, Skeleton, Text } from '@/components/ui';
+import { Button, CategoryBadge, Icon, Input, Notice, Screen, Skeleton, Text } from '@/components/ui';
 import { useDebounced } from '@/hooks/useDebounced';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { useQuery } from '@/hooks/useQuery';
@@ -36,8 +36,8 @@ export default function WelcomeRoute() {
 function WelcomeScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const { user, profile, isPlus, refresh } = useAuth();
-  const [step, setStep] = useState<'profile' | 'rate' | 'details' | 'plus'>('profile');
+  const { user, profile, refresh } = useAuth();
+  const [step, setStep] = useState<'profile' | 'rate' | 'details'>('profile');
   const [name, setName] = useState(profile?.display_name ?? '');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<PickedCity[] | null>(null);
@@ -176,14 +176,7 @@ function WelcomeScreen() {
     if (!user) return;
     await updateProfile(user.id, { onboarded_at: new Date().toISOString() }).catch(() => undefined);
     void refresh();
-    if (isPlus) router.replace(dest);
-    else setStep('plus');
-  };
-
-  // Plus opens on top of the destination, so closing the paywall lands where onboarding would have.
-  const openPlus = () => {
     router.replace(dest);
-    router.push('/plus');
   };
 
   return (
@@ -354,27 +347,6 @@ function WelcomeScreen() {
           />
           {ratedCount < GOAL ? <Button title={strings.welcome.rateSkip} variant="ghost" onPress={() => void finish()} /> : null}
         </View>
-      ) : step === 'plus' ? (
-        <View style={styles.form}>
-          <View style={styles.plusCard}>
-            <Badge label={strings.plus.title} tone="plus" icon="star" />
-            <Text variant="heading">{strings.welcome.plusTitle}</Text>
-            <Text tone="muted">{strings.welcome.plusBody}</Text>
-            <View style={styles.block}>
-              {strings.plus.features.map((f) => (
-                <View key={f} style={styles.plusFeature}>
-                  <Icon name="check" size={18} color={colors.plus} />
-                  <Text style={styles.flex}>{f}</Text>
-                </View>
-              ))}
-            </View>
-            <Text variant="smallStrong" tone="plus">
-              {strings.plus.priceSummary}
-            </Text>
-          </View>
-          <Button title={strings.welcome.plusCta} variant="plus" size="lg" fullWidth icon="star" onPress={openPlus} />
-          <Button title={strings.welcome.plusSkip} variant="ghost" onPress={() => router.replace(dest)} />
-        </View>
       ) : (
         <View style={styles.form}>
           <View style={styles.block}>
@@ -523,18 +495,5 @@ const styles = StyleSheet.create({
   detailBody: {
     gap: spacing.md,
     padding: spacing.md,
-  },
-  plusCard: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.plusSoft,
-    alignItems: 'flex-start',
-  },
-  plusFeature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    alignSelf: 'stretch',
   },
 });

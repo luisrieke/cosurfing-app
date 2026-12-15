@@ -25,7 +25,7 @@ const CLAUSES: LegalClause[] = [
   {
     title: 'No paid placement',
     paragraphs: [
-      'Venues cannot pay for a better position or for removing reviews. Cosurfing Plus only unlocks more content for the subscriber and does not affect rankings. Offers and referral links shared by members do not change the order; referral links are marked as such.',
+      'Venues cannot pay for a better position or for removing reviews. Offers and referral links shared by members do not change the order; referral links are marked as such.',
     ],
   },
   {

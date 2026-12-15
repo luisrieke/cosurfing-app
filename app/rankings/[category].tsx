@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 
 import NotFound from '../+not-found';
-import { AdSlot } from '@/components/AdSlot';
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
 import { DirectoryTabs } from '@/components/DirectoryTabs';
 import { CategorySwitcher } from '@/components/rankings/CategorySwitcher';
@@ -152,7 +151,6 @@ function GlobalRankingScreen({ category }: { category: NonNullable<ReturnType<ty
                     onPress={() => router.push(`/place/${p.slug}`)}
                   />
                   {!user && i === GATE_AFTER - 1 ? <SignupGate style={styles.gate} /> : null}
-                  {i === 19 ? <AdSlot /> : null}
                 </View>
               ))}
             </Glass>
