@@ -2,7 +2,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { currentRetreats, formatRetreatDates, localIsoDate, parseIsoDate, parseLatLng, retreatInputError, retreatPhase } from './retreats.ts';
+import {
+  currentRetreats,
+  formatRetreatDates,
+  localIsoDate,
+  organizerSlug,
+  parseIsoDate,
+  parseLatLng,
+  RETREAT_PIN_GAP_PX,
+  retreatInputError,
+  retreatPhase,
+  spreadRetreatPins,
+} from './retreats.ts';
 
 const r = (starts_on: string, ends_on: string) => ({ starts_on, ends_on });
 
@@ -58,5 +69,53 @@ describe('parsing', () => {
     assert.match(retreatInputError({ ...ok, ends_on: '2027-01-01' })!, /before/);
     assert.match(retreatInputError({ ...ok, ends_on: '2027-09-01' })!, /120 days/);
     assert.match(retreatInputError({ ...ok, url: 'instagram.com/x' })!, /https/);
+  });
+});
+
+describe('organizerSlug', () => {
+  it('makes url-safe slugs', () => {
+    assert.equal(organizerSlug('Casa Basilico'), 'casa-basilico');
+    assert.equal(organizerSlug('  Tursi Digital Nomads! '), 'tursi-digital-nomads');
+    assert.equal(organizerSlug('Café Señor'), 'cafe-senor');
+  });
+});
+
+describe('spreadRetreatPins', () => {
+  const metersPerPx = (lat: number, zoom: number) => (78_271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+  const meters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+    Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
+  const matera = { lat: 40.6664, lng: 16.6043 };
+
+  it('keeps a retreat where it is when nothing else is there', () => {
+    const out = spreadRetreatPins([{ id: 'a', ...matera }], [{ lat: 40.7, lng: 16.7 }], 15);
+    assert.deepEqual(out.get('a'), matera);
+  });
+  it('moves a retreat off a coliving at the same spot by one pin gap', () => {
+    const out = spreadRetreatPins([{ id: 'a', ...matera }], [matera], 15);
+    const shown = out.get('a')!;
+    const gap = RETREAT_PIN_GAP_PX * metersPerPx(matera.lat, 15);
+    assert.ok(Math.abs(meters(shown, matera) - gap) < 1);
+  });
+  it('fans out several editions in the same house without overlapping', () => {
+    const parga = { lat: 39.2858, lng: 20.3998 };
+    const out = spreadRetreatPins(
+      [
+        { id: 'spring', ...parga },
+        { id: 'autumn', ...parga },
+      ],
+      [{ lat: 39.285257, lng: 20.399817 }],
+      16,
+    );
+    const gap = RETREAT_PIN_GAP_PX * metersPerPx(parga.lat, 16);
+    const spring = out.get('spring')!;
+    const autumn = out.get('autumn')!;
+    assert.ok(meters(spring, autumn) >= gap * 0.99);
+    assert.ok(meters(spring, { lat: 39.285257, lng: 20.399817 }) >= gap * 0.99);
+  });
+  it('leaves retreats in nearby towns alone even when zoomed out', () => {
+    const tursi = { lat: 40.2465, lng: 16.4716 };
+    const out = spreadRetreatPins([{ id: 'm', ...matera }, { id: 't', ...tursi }], [], 4);
+    assert.deepEqual(out.get('m'), matera);
+    assert.deepEqual(out.get('t'), tursi);
   });
 });

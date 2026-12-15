@@ -1,11 +1,13 @@
-import { Linking, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, Button, Glass, Icon, IconButton, Text } from '@/components/ui';
 import { formatRetreatDates, retreatPhase, type Retreat } from '@/lib/retreats';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
-function phaseLabel(retreat: Retreat, today: string): string | null {
+/** "Starts in 12 days", "On now · 3 more days"; null once it has ended. */
+export function retreatPhaseLabel(retreat: Pick<Retreat, 'starts_on' | 'ends_on'>, today: string): string | null {
   const s = strings.retreats;
   const phase = retreatPhase(retreat, today);
   if (phase.kind === 'ended') return null;
@@ -16,8 +18,11 @@ function phaseLabel(retreat: Retreat, today: string): string | null {
 
 /** Map card for a selected retreat: dates first, since they are what makes it a retreat. */
 export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; today: string; onClose: () => void }) {
-  const phase = phaseLabel(retreat, today);
+  const router = useRouter();
+  const phase = retreatPhaseLabel(retreat, today);
   const link = retreat.url ?? retreat.source_url;
+  const organizer = retreat.organizer_ref;
+  const organizerText = organizer ? null : retreat.organizer;
   return (
     <Glass variant="strong" style={styles.sheet}>
       <View style={styles.row}>
@@ -40,7 +45,7 @@ export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; to
             </Text>
           ) : null}
           <Text variant="caption" tone="muted" numberOfLines={1}>
-            {[retreat.location_name, retreat.organizer ? strings.retreats.by(retreat.organizer) : null, retreat.price_note]
+            {[retreat.location_name, organizerText ? strings.retreats.by(organizerText) : null, retreat.price_note]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -51,6 +56,28 @@ export function RetreatSheet({ retreat, today, onClose }: { retreat: Retreat; to
         <Text variant="small" numberOfLines={3}>
           {retreat.description}
         </Text>
+      ) : null}
+      {organizer ? (
+        <Pressable
+          onPress={() => router.push(`/organizers/${organizer.slug}`)}
+          accessibilityRole="link"
+          accessibilityLabel={strings.retreats.moreByOrganizer(organizer.name)}
+          style={({ pressed }) => [styles.organizer, pressed && styles.pressed]}
+        >
+          <Icon name="users" size={16} color={colors.retreat} />
+          <View style={styles.text}>
+            <Text variant="caption" tone="muted">
+              {strings.retreats.organizedBy}
+            </Text>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {organizer.name}
+            </Text>
+          </View>
+          <Text variant="caption" style={{ color: colors.retreat }}>
+            {strings.retreats.moreRetreats}
+          </Text>
+          <Icon name="chevron-right" size={16} color={colors.retreat} />
+        </Pressable>
       ) : null}
       {link ? <Button title={strings.retreats.details} icon="external-link" size="sm" onPress={() => void Linking.openURL(link)} /> : null}
     </Glass>
@@ -90,5 +117,17 @@ const styles = StyleSheet.create({
   },
   close: {
     alignSelf: 'flex-start',
+  },
+  organizer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.retreatSoft,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });
