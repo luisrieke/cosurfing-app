@@ -1,8 +1,11 @@
 /**
  * Retreats: time-limited events for remote workers (coworking and coliving retreats, surf-and-work
- * weeks, nomad camps). They sit on the map next to places but only from now until they end.
- * Pure helpers only, so they can be unit tested without the app runtime.
+ * weeks, nomad camps). A retreat can belong to a lasting place (the coliving it happens in); all
+ * dates in one spot share a single pin. Pure helpers only, so they can be unit tested without the
+ * app runtime.
  */
+
+import type { PlaceCategory } from './types';
 
 export interface RetreatOrganizerRef {
   id: string;
@@ -15,8 +18,22 @@ export interface RetreatOrganizer extends RetreatOrganizerRef {
   description: string | null;
 }
 
+/** A place that hosts retreats, as the map needs it. */
+export interface RetreatPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  lat: number;
+  lng: number;
+  retreats_only: boolean;
+}
+
 export interface Retreat {
   id: string;
+  /** The lasting place it happens in; null for a spot that is not a place on the map. */
+  place_id: string | null;
+  place?: RetreatPlace | null;
   name: string;
   /** Legacy display name, kept in sync with `organizer_ref` for older app builds. */
   organizer: string | null;
@@ -37,7 +54,69 @@ export interface Retreat {
   created_at: string;
 }
 
-export type RetreatInput = Omit<Retreat, 'id' | 'created_at' | 'organizer_ref'>;
+export type RetreatInput = Omit<Retreat, 'id' | 'created_at' | 'organizer_ref' | 'place'>;
+
+/** A retreat starting within this many days makes its spot "active"; otherwise the pin is grey. */
+export const RETREAT_SOON_DAYS = 90;
+
+/** One pin on the map: a place or a coordinate, with every retreat still to come there. */
+export interface RetreatSpot {
+  /** The place's id when the spot is a place, so the place pin and the retreat pin are one. */
+  id: string;
+  place: RetreatPlace | null;
+  name: string;
+  lat: number;
+  lng: number;
+  /** Retreats not ended yet, soonest first. Empty for a retreats-only place with nothing planned. */
+  retreats: Retreat[];
+  /** A retreat is on now or starts within RETREAT_SOON_DAYS. */
+  active: boolean;
+}
+
+export const RETREAT_SPOT_PREFIX = 'retreat:';
+
+/** Retreats without a place that start this close (about 10 m) to each other share a pin. */
+function coordinateKey(lat: number, lng: number): string {
+  return `${RETREAT_SPOT_PREFIX}${lat.toFixed(4)},${lng.toFixed(4)}`;
+}
+
+export function retreatIsSoon(retreat: Pick<Retreat, 'starts_on' | 'ends_on'>, today: string, soonDays = RETREAT_SOON_DAYS): boolean {
+  const phase = retreatPhase(retreat, today);
+  return phase.kind === 'ongoing' || (phase.kind === 'upcoming' && phase.days <= soonDays);
+}
+
+/**
+ * Groups retreats into map spots: one per place, and one per coordinate for retreats without a
+ * place. Retreats-only places stay as spots even with nothing planned, so they never vanish.
+ */
+export function retreatSpots(retreats: Retreat[], retreatsOnlyPlaces: RetreatPlace[], today: string, soonDays = RETREAT_SOON_DAYS): RetreatSpot[] {
+  const spots = new Map<string, RetreatSpot>();
+  const spotFor = (place: RetreatPlace | null, fallback: Retreat | null): RetreatSpot => {
+    const id = place ? place.id : coordinateKey(fallback!.lat, fallback!.lng);
+    let spot = spots.get(id);
+    if (!spot) {
+      spot = {
+        id,
+        place,
+        name: place?.name ?? fallback!.name,
+        lat: place?.lat ?? fallback!.lat,
+        lng: place?.lng ?? fallback!.lng,
+        retreats: [],
+        active: false,
+      };
+      spots.set(id, spot);
+    }
+    return spot;
+  };
+  for (const place of retreatsOnlyPlaces) spotFor(place, null);
+  for (const r of currentRetreats(retreats, today)) {
+    const place = r.place ?? (r.place_id ? (retreatsOnlyPlaces.find((p) => p.id === r.place_id) ?? null) : null);
+    const spot = spotFor(place, r);
+    spot.retreats.push(r);
+    if (retreatIsSoon(r, today, soonDays)) spot.active = true;
+  }
+  return [...spots.values()].sort((a, b) => (a.retreats[0]?.starts_on ?? '9999').localeCompare(b.retreats[0]?.starts_on ?? '9999'));
+}
 
 export type RetreatPhase = { kind: 'upcoming'; days: number } | { kind: 'ongoing'; daysLeft: number } | { kind: 'ended' };
 

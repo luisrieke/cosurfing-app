@@ -27,8 +27,8 @@ import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
-import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
-import { currentRetreats, localIsoDate, spreadRetreatPins } from '@/lib/retreats';
+import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds, getRetreatsOnlyPlaces } from '@/lib/queries';
+import { localIsoDate, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -52,13 +52,17 @@ const PLACE_OFFSET = -100;
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
 /** Everything the legend can switch: the place categories, then retreats. */
 const MAP_KINDS: MarkerKind[] = [...PLACE_CATEGORIES, 'retreat'];
-const RETREAT_PREFIX = 'retreat:';
 
 const SELECTED_HINTS: Partial<Record<PlaceCategory, string>> = {
   coliving: strings.map.colivingsHint,
   active: strings.map.activeHint,
   hotel: strings.map.hotelHint,
 };
+
+/** A place that is open anyway keeps its own pin while its next retreat is far off. */
+function spotReplacesPlace(s: RetreatSpot): boolean {
+  return s.active || Boolean(s.place?.retreats_only);
+}
 
 function parseNumber(value: string | undefined): number | null {
   if (value === undefined || value === '') return null;
@@ -276,60 +280,72 @@ export default function HomeScreen() {
     }, [user, refetchMine]),
   );
   const mine = mineQuery.data;
-  const markers = useMemo(
-    () =>
-      visible.map((p) => ({
-        id: p.id,
-        lat: p.lat,
-        lng: p.lng,
-        category: p.category,
-        name: p.name,
-        mine: mine?.get(p.id),
-        forbidden: workForbidden(p.laptop_hours, p.laptop_source),
-      })),
-    [visible, mine],
-  );
-  // Retreats are few, so they load once for the whole world and show at every zoom level. They
-  // have no reviews or opening hours, so those filters hide them.
+  // Retreats are few, so they load once for the whole world and show at every zoom level. All
+  // dates in one spot share a pin, and places that only open for retreats stay on the map, grey
+  // while nothing is planned there soon. Opening-hours filters hide them.
   const today = localIsoDate(now);
   const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
-  const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
-  const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
-  // A retreat held in a coliving (or two editions in one house) would hide the other pin.
-  const mapZoom = viewport?.zoom ?? initial.zoom;
-  const retreatSpots = useMemo(() => spreadRetreatPins(retreats, markers, mapZoom), [retreats, markers, mapZoom]);
-  const allMarkers = useMemo(
-    () =>
-      retreatsShown
-        ? [
-            ...markers,
-            ...retreats.map((r) => ({
-              id: `${RETREAT_PREFIX}${r.id}`,
-              ...(retreatSpots.get(r.id) ?? { lat: r.lat, lng: r.lng }),
-              category: 'retreat' as const,
-              name: r.name,
-            })),
-          ]
-        : markers,
-    [markers, retreats, retreatsShown, retreatSpots],
+  const retreatPlacesQuery = useQuery('retreats-only-places', getRetreatsOnlyPlaces, isSupabaseConfigured);
+  const spots = useMemo(
+    () => retreatSpots(retreatsQuery.data ?? [], retreatPlacesQuery.data ?? [], today),
+    [retreatsQuery.data, retreatPlacesQuery.data, today],
   );
+  const spotById = useMemo(() => new Map(spots.map((s) => [s.id, s])), [spots]);
+  const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
+  const markers = useMemo(
+    () =>
+      visible
+        .filter((p) => {
+          const spot = spotById.get(p.id);
+          return !(retreatsShown && spot && spotReplacesPlace(spot));
+        })
+        .map((p) => {
+          const spot = spotById.get(p.id);
+          return {
+            id: p.id,
+            lat: p.lat,
+            lng: p.lng,
+            category: p.category,
+            name: p.name,
+            mine: mine?.get(p.id),
+            forbidden: workForbidden(p.laptop_hours, p.laptop_source),
+            dormant: Boolean(spot && !spot.active && spot.place?.retreats_only),
+          };
+        }),
+    [visible, mine, spotById, retreatsShown],
+  );
+  const mapZoom = viewport?.zoom ?? initial.zoom;
+  const spotMarkers = useMemo(() => {
+    if (!retreatsShown) return [];
+    const placeShown = new Set(markers.map((m) => m.id));
+    const shown = spots.filter((s) => !placeShown.has(s.id));
+    // A spot next to another place (a café two doors down) is fanned out so both stay tappable.
+    const at = spreadRetreatPins(shown, markers, mapZoom);
+    return shown.map((s) => ({
+      id: s.id,
+      ...(at.get(s.id) ?? { lat: s.lat, lng: s.lng }),
+      category: 'retreat' as const,
+      name: s.name,
+      dormant: !s.active,
+      count: s.retreats.length,
+    }));
+  }, [spots, markers, retreatsShown, mapZoom]);
+  const allMarkers = useMemo(() => [...markers, ...spotMarkers], [markers, spotMarkers]);
 
-  // "Show on map" from an organizer page: open that retreat's card even if a filter hid retreats.
+  // "Show on map" from an organizer page: open that retreat's spot even if a filter hid retreats.
   const retreatParam = typeof params.retreat === 'string' ? params.retreat : null;
   const [openedRetreat, setOpenedRetreat] = useState<string | null>(null);
-  if (retreatParam && openedRetreat !== retreatParam && retreats.some((r) => r.id === retreatParam)) {
+  const paramSpot = retreatParam ? spots.find((s) => s.retreats.some((r) => r.id === retreatParam)) : undefined;
+  if (retreatParam && openedRetreat !== retreatParam && paramSpot) {
     setOpenedRetreat(retreatParam);
     setPicked((prev) => (prev.size === 0 || prev.has('retreat') ? prev : new Set([...prev, 'retreat'])));
     setReviewed(false);
     setOpenNow(false);
     setWorkNow(false);
-    setSelectedId(`${RETREAT_PREFIX}${retreatParam}`);
+    setSelectedId(paramSpot.id);
   }
-  const selectedRetreat =
-    retreatsShown && selectedId?.startsWith(RETREAT_PREFIX)
-      ? (retreats.find((r) => `${RETREAT_PREFIX}${r.id}` === selectedId) ?? null)
-      : null;
-  const selected = visible.find((p) => p.id === selectedId) ?? null;
+  const selectedSpot = selectedId && spotMarkers.some((m) => m.id === selectedId) ? (spotById.get(selectedId) ?? null) : null;
+  const selected = selectedSpot ? null : (visible.find((p) => p.id === selectedId) ?? null);
   const cover = useQuery(`map-cover:${selected?.id}`, () => getPlaceCover(selected!.id), Boolean(selected));
   // While the next place's photo loads, the previous place's must not linger.
   const coverData = cover.loading ? null : (cover.data ?? null);
@@ -337,6 +353,8 @@ export default function HomeScreen() {
   const reviewedByMe = selected !== null && (mine?.has(selected.id) ?? false);
   const selectedForbidden = selected !== null && workForbidden(selected.laptop_hours, selected.laptop_source);
   const selectedNoWork = selectedForbidden ? noWorkNotice(selected.no_work_reason, selected.laptop_source) : null;
+  const selectedRetreatSpot = selected ? (spotById.get(selected.id) ?? null) : null;
+  const selectedDormant = Boolean(selectedRetreatSpot && !selectedRetreatSpot.active && selectedRetreatSpot.place?.retreats_only);
   const areaCity = selected?.city ?? mostCommonCity(visible);
   const suggestTarget: SuggestTarget = { city: areaCity?.slug, from: FROM_MAP };
 
@@ -422,7 +440,7 @@ export default function HomeScreen() {
     ? strings.common.backendNotConfigured
     : !zoomedIn
       ? !placesShown && retreatsShown
-        ? strings.map.retreatsOverview(retreats.length)
+        ? strings.map.retreatsOverview(spots.length)
         : cities.loading
           ? strings.map.loading
           : clusters.length > 0
@@ -538,8 +556,20 @@ export default function HomeScreen() {
       </View>
 
       <View pointerEvents="box-none" style={[styles.overlayBottom, { paddingBottom: insets.bottom + spacing.lg }]}>
-        {selectedRetreat ? (
-          <RetreatSheet retreat={selectedRetreat} today={today} onClose={() => setSelectedId(null)} />
+        {selectedSpot ? (
+          <RetreatSheet
+            spot={selectedSpot}
+            today={today}
+            onClose={() => setSelectedId(null)}
+            onOpenPlace={
+              selectedSpot.place
+                ? () => {
+                    if (viewport) rememberMapView({ ...viewport.center, zoom: viewport.zoom });
+                    router.push(placeHref(selectedSpot.place!.slug, FROM_MAP));
+                  }
+                : undefined
+            }
+          />
         ) : selected ? (
           <Glass variant="strong" style={styles.sheet}>
             <Pressable
@@ -627,6 +657,13 @@ export default function HomeScreen() {
                 tone={selectedNoWork.tone}
                 title={selectedNoWork.title}
                 body={selectedNoWork.body}
+                style={styles.sheetNotice}
+              />
+            ) : selectedDormant ? (
+              <Notice
+                tone="info"
+                title={strings.retreats.nothingSoonTitle}
+                body={selectedRetreatSpot!.retreats.length > 0 ? strings.retreats.nothingSoonBody : strings.retreats.nothingPlannedBody}
                 style={styles.sheetNotice}
               />
             ) : null}
