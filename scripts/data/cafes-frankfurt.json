@@ -1,0 +1,284 @@
+[
+ {
+  "existing_slug": "bruhmarkt-frankfurt-am-main-12198588401",
+  "name": "Brühmarkt – Gutleutstraße",
+  "address": "Gutleutstraße 5, 60329 Frankfurt am Main",
+  "website": "https://bruehmarkt.com/",
+  "description": "Coffee bar near the banking district that is quiet in the afternoons, with fast Wi-Fi and sockets in many corners.",
+  "wifi": "yes",
+  "power_outlets": "plenty",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker",
+   "https://cafezumarbeiten.de/cities/frankfurt-am-main"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "name": "Balance Deli",
+  "address": "Brönnerstraße 25, 60313 Frankfurt am Main",
+  "town": "Frankfurt am Main",
+  "lat": 50.1174527,
+  "lng": 8.6825594,
+  "website": "https://balance-group.de/deli/",
+  "opening_hours": "Mo-Su 09:00-17:00",
+  "description": "Vegetarian deli and community space inside the Balance Yoga studio in the city centre, reached through the shop, with a quiet room at the back and a large terrace.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": "weekdays",
+  "laptop_rules": "Laptops on weekdays only. The Wi-Fi code lasts one hour and is extended at the counter.",
+  "sources": [
+   "https://balance-group.de/deli/",
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker",
+   "https://www.happycow.net/reviews/balance-deli-frankfurt-139247"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "name": "STACKS Coffee",
+  "address": "Eschersheimer Landstraße 14, 60322 Frankfurt am Main",
+  "town": "Frankfurt am Main",
+  "lat": 50.1196558,
+  "lng": 8.6784158,
+  "website": "https://stacks.coffee/",
+  "opening_hours": "Mo-Fr 09:00-18:00; Sa,Su,PH 12:00-18:00",
+  "description": "Coffee bar on two floors on the ground floor of the Turmcenter near Eschenheimer Tor, with a large communal table and smaller tables upstairs. Card payment only.",
+  "wifi": "unknown",
+  "power_outlets": "some",
+  "laptops": "all",
+  "laptop_rules": "Laptop work is welcome on the upper floor, where most sockets are.",
+  "sources": [
+   "https://stacks.coffee/",
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker",
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "name": "kaffeemacherei",
+  "address": "Bornwiesenweg 4, 60322 Frankfurt am Main",
+  "town": "Frankfurt am Main",
+  "lat": 50.121709,
+  "lng": 8.6796492,
+  "website": "http://www.die-kaffeemacherei.de/",
+  "opening_hours": "We-Su 10:00-18:00",
+  "description": "Large café with brunch and many small tables in a side street of Nordend near the Oeder Weg.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": "weekdays",
+  "laptop_rules": "Laptops on weekdays only.",
+  "sources": [
+   "https://www.visitfrankfurt.travel/gastro/kaffeemacherei",
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "name": "Café le Flair",
+  "address": "Vogtstraße 43, 60322 Frankfurt am Main",
+  "town": "Frankfurt am Main",
+  "lat": 50.125721,
+  "lng": 8.6739121,
+  "website": "https://cafe-le-flair.com/",
+  "opening_hours": "Mo-Fr 07:30-19:00; Sa,Su 10:00-19:00",
+  "description": "Small barista café in Westend Nord that invites guests to stay and work, with free Wi-Fi, sockets and chargers to borrow at the counter.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": "all",
+  "laptop_rules": null,
+  "sources": [
+   "https://cafe-le-flair.com/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "elaine-frankfurt-am-main",
+  "name": "Elaine's Deli",
+  "address": "Taunustor 1-3, 60311 Frankfurt am Main",
+  "website": "https://elaines.world/",
+  "description": "Deli in the TaunusTurm in the banking district with long benches that leave room for a laptop. Music makes it a bit lively.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker",
+   "https://coworkingguide.de/coworking-cafes-frankfurt"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "copper-bay-frankfurt-am-main",
+  "name": "Copper Bay",
+  "address": "Sonnemannstraße 53, 60314 Frankfurt am Main",
+  "description": "Brunch café in Ostend facing the European Central Bank, with fast Wi-Fi. Lively at brunch time, and not every table has a socket.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://twork-app.com/de/blog/cafes-zum-arbeiten-in-frankfurt-die-besten-spots-fuer-remote-worker",
+   "https://herdfunk.de/unterwegs/cafes-mit-wlan/",
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "cafe-no-48-frankfurt-am-main",
+  "name": "Café No. 48",
+  "description": "Neighbourhood café in Nordend-Ost with specialty coffee, sourdough bread and homemade cake. Fast Wi-Fi and a socket at almost every table.",
+  "wifi": "yes",
+  "power_outlets": "plenty",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://herdfunk.de/unterwegs/cafes-mit-wlan/",
+   "https://www.deutschgym.com/post/7-laptop-friendly-cafes-in-frankfurt"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "hoppenworth-ploch-frankfurt-am-main",
+  "name": "Hoppenworth & Ploch – Friedberger Landstraße",
+  "description": "Branch of the Frankfurt coffee roastery in Nordend-Ost with stable Wi-Fi and many sockets.",
+  "wifi": "yes",
+  "power_outlets": "plenty",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://herdfunk.de/unterwegs/cafes-mit-wlan/",
+   "https://cafezumarbeiten.de/cities/frankfurt-am-main"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "under-pressure-frankfurt-am-main",
+  "name": "Café Under Pressure",
+  "address": "Große Rittergasse 20, 60594 Frankfurt am Main",
+  "description": "Small owner-run café in Sachsenhausen with a Finnish touch and a garden. Wi-Fi, but only about two sockets.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": "weekdays",
+  "laptop_rules": "Laptops are not welcome at weekends.",
+  "sources": [
+   "https://herdfunk.de/unterwegs/cafes-mit-wlan/",
+   "https://coworkingguide.de/coworking-cafes-frankfurt"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "soulmate-coffe-bar-frankfurt-am-main",
+  "name": "Soulmate",
+  "address": "Gräfstraße 74-76, 60486 Frankfurt am Main",
+  "description": "Family-run neighbourhood café in Bockenheim near the university campus, with all-day breakfast and homemade cake. The free Wi-Fi is meant for working.",
+  "wifi": "yes",
+  "power_outlets": null,
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://herdfunk.de/unterwegs/cafes-mit-wlan/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "cafe-tasse-frankfurt-am-main",
+  "name": "Café Tasse",
+  "description": "Calm, spacious café in Sachsenhausen with plenty of tables and homemade cake. Ask the staff for the Wi-Fi password.",
+  "wifi": "yes",
+  "power_outlets": null,
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/",
+   "https://cafezumarbeiten.de/cities/frankfurt-am-main"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "lesecafe-frankfurt-am-main",
+  "name": "Lesecafé",
+  "description": "Bookshop café in Sachsenhausen with bookshelves everywhere, even in the garden. The Wi-Fi is not the strongest.",
+  "wifi": "yes",
+  "power_outlets": null,
+  "laptops": "weekdays",
+  "laptop_rules": "Laptops on weekdays only, not at weekends or on public holidays.",
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/",
+   "https://buchhandlung-lesecafe.de/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "try-coffee-frankfurt-frankfurt-am-main",
+  "name": "TRY Coffee",
+  "address": "Zeil 5, 60313 Frankfurt am Main",
+  "description": "Café at the eastern end of the Zeil with many seats. The bar stools at the window are the best spots for a laptop.",
+  "wifi": "yes",
+  "power_outlets": null,
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://coworkingguide.de/coworking-cafes-frankfurt",
+   "https://www.trycoffee.de/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "tucano-coffee-frankfurt-am-main",
+  "name": "Tucano Coffee MyZeil",
+  "address": "Zeil 106, 60313 Frankfurt am Main",
+  "description": "Café inside the MyZeil shopping centre with many tables, strong Wi-Fi and books to browse. Busy in the afternoons and at weekends.",
+  "wifi": "yes",
+  "power_outlets": null,
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/",
+   "https://cafezumarbeiten.de/cities/frankfurt-am-main"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "braky-frankfurt-am-main",
+  "name": "Braky Café",
+  "address": "Sandweg 6C, 60316 Frankfurt am Main",
+  "description": "Modern, busy café on Sandweg with food and pastries. Wi-Fi on request; sockets mainly at the front tables.",
+  "wifi": "yes",
+  "power_outlets": "some",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "die-grune-kaffeebohne-frankfurt-am-main",
+  "name": "Die grüne Kaffeebohne",
+  "address": "Hanauer Landstraße 115, 60314 Frankfurt am Main",
+  "description": "Spacious brunch café in Ostend with well-spaced tables and sockets. The Wi-Fi is weak, so bring a hotspot.",
+  "wifi": "unknown",
+  "power_outlets": "some",
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/"
+  ],
+  "checked_on": "2026-12-15"
+ },
+ {
+  "existing_slug": "2b-coffee-studio-frankfurt-am-main",
+  "name": "2B Coffee Studio",
+  "address": "Schillerstraße 18, 60313 Frankfurt am Main",
+  "description": "Minimalist specialty coffee bar on Schillerstraße with plenty of seating and a quiet atmosphere. There may be no public Wi-Fi, so bring a hotspot.",
+  "wifi": "unknown",
+  "power_outlets": null,
+  "laptops": null,
+  "laptop_rules": null,
+  "sources": [
+   "https://www.girlontheeast.com/work-cafes-in-frankfurt/"
+  ],
+  "checked_on": "2026-12-15"
+ }
+]
