@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Button, Icon, type IconName, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -31,7 +32,15 @@ export function InquiryButton({
   style?: ViewStyle;
 }) {
   const { user } = useAuth();
-  const open = () => void Linking.openURL(tallyUrl(env.reachOutFormUrl, inquiryFormParams(subject, user)));
+  const router = useRouter();
+  const open = () => {
+    if (Platform.OS === 'web') {
+      const { email: _email, user_id: _userId, ...params } = inquiryFormParams(subject, null);
+      router.push({ pathname: '/request', params: Object.fromEntries(Object.entries(params).filter(([, v]) => v)) });
+    } else {
+      void Linking.openURL(tallyUrl(env.reachOutFormUrl, inquiryFormParams(subject, user)));
+    }
+  };
   return (
     <View style={[styles.cta, style]}>
       <Button
