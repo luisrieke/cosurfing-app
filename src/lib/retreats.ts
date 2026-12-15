@@ -26,6 +26,8 @@ export interface RetreatOrganizer extends RetreatOrganizerRef {
   facebook: string | null;
   /** Company path after linkedin.com/company/. */
   linkedin: string | null;
+  /** Site path under public/organizers/ or a URL on a host allowed in netlify.toml `remote_images`. */
+  logo_url: string | null;
 }
 
 /** A place that hosts retreats, as the map needs it. */

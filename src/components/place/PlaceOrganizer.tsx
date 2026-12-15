@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import { Icon, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { isSupabaseConfigured } from '@/lib/env';
 import { getPlaceOrganizers } from '@/lib/queries';
+import { coverUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -26,7 +28,11 @@ export function PlaceOrganizer({ placeId }: { placeId: string }) {
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         >
           <View style={styles.icon}>
-            <Icon name="users" size={18} color={colors.retreat} />
+            {o.logo_url ? (
+              <Image source={{ uri: coverUrl(o.logo_url, 96) }} style={styles.logo} contentFit="cover" accessibilityIgnoresInvertColors />
+            ) : (
+              <Icon name="users" size={18} color={colors.retreat} />
+            )}
           </View>
           <View style={styles.text}>
             <Text variant="caption" tone="muted">
@@ -66,6 +72,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.bg,
+    overflow: 'hidden',
+  },
+  logo: {
+    width: 32,
+    height: 32,
   },
   text: {
     flex: 1,

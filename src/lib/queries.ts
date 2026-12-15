@@ -2243,7 +2243,7 @@ export async function adminGetRetreats(): Promise<Retreat[]> {
 export async function getRetreatOrganizer(slug: string): Promise<RetreatOrganizer | null> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizers')
-    .select('id, slug, name, website, description, email, phone, address, instagram, facebook, linkedin')
+    .select('id, slug, name, website, description, email, phone, address, instagram, facebook, linkedin, logo_url')
     .eq('slug', slug)
     .maybeSingle();
   throwIf(error);
@@ -2283,14 +2283,19 @@ export async function getOrganizerPlaces(organizerId: string): Promise<Organizer
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+type PlaceOrganizerRef = RetreatOrganizerRef & Pick<RetreatOrganizer, 'logo_url'>;
+
 /** Organizers that run a place, with how many published places each of them runs. */
-export async function getPlaceOrganizers(placeId: string): Promise<(RetreatOrganizerRef & { place_count: number })[]> {
+export async function getPlaceOrganizers(placeId: string): Promise<(PlaceOrganizerRef & { place_count: number })[]> {
   const sb = requireSupabase();
-  const { data, error } = await sb.from('retreat_organizer_places').select('organizer:retreat_organizers(id, slug, name)').eq('place_id', placeId);
+  const { data, error } = await sb
+    .from('retreat_organizer_places')
+    .select('organizer:retreat_organizers(id, slug, name, logo_url)')
+    .eq('place_id', placeId);
   throwIf(error);
-  const organizers = ((data ?? []) as unknown as { organizer: RetreatOrganizerRef | null }[])
+  const organizers = ((data ?? []) as unknown as { organizer: PlaceOrganizerRef | null }[])
     .map((r) => r.organizer)
-    .filter((o): o is RetreatOrganizerRef => o !== null);
+    .filter((o): o is PlaceOrganizerRef => o !== null);
   if (organizers.length === 0) return [];
   const { data: links, error: linksError } = await sb
     .from('retreat_organizer_places')
