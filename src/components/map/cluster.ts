@@ -1,6 +1,15 @@
-import type { MapCity } from '@/lib/types';
+import type { MapCity, PlaceCategory } from '@/lib/types';
 
 import type { MapBounds, MapCluster } from './types';
+
+const COUNT_FIELDS = {
+  coworking: 'coworking_count',
+  cafe: 'cafe_count',
+  library: 'library_count',
+  coliving: 'coliving_count',
+  active: 'active_count',
+  hotel: 'hotel_count',
+} as const satisfies Record<PlaceCategory, keyof MapCity>;
 
 /** Grid cell size in screen pixels; cities closer than this on screen share one bubble. */
 const CELL_PX = 72;
@@ -39,26 +48,36 @@ function inBounds(c: MapCity, b: MapBounds): boolean {
  * Groups cities into bubbles on a fixed screen-space grid per whole zoom level. The grid is
  * anchored to the world, not the viewport, so bubbles stay put while panning.
  */
-export function clusterCities(cities: MapCity[], zoom: number, bounds: MapBounds, detailZoom: number): MapCluster[] {
+export function clusterCities(
+  cities: MapCity[],
+  categories: PlaceCategory[],
+  zoom: number,
+  bounds: MapBounds,
+  detailZoom: number,
+): MapCluster[] {
   const level = Math.max(0, Math.floor(zoom));
   const cell = CELL_PX / (256 * 2 ** level);
-  const groups = new Map<string, { x: number; y: number; weight: number; count: number; top: MapCity; cities: number }>();
+  const groups = new Map<string, { x: number; y: number; weight: number; count: number; top: MapCity; topCount: number; cities: number }>();
 
   for (const c of cities) {
-    if (c.place_count <= 0 || !inBounds(c, bounds)) continue;
+    const count = categories.reduce((sum, k) => sum + c[COUNT_FIELDS[k]], 0);
+    if (count <= 0 || !inBounds(c, bounds)) continue;
     const p = project(c.lat, c.lng);
     const key = `${level}:${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`;
     const g = groups.get(key);
     if (!g) {
-      groups.set(key, { x: p.x * c.place_count, y: p.y * c.place_count, weight: c.place_count, count: c.place_count, top: c, cities: 1 });
+      groups.set(key, { x: p.x * count, y: p.y * count, weight: count, count, top: c, topCount: count, cities: 1 });
       continue;
     }
-    g.x += p.x * c.place_count;
-    g.y += p.y * c.place_count;
-    g.weight += c.place_count;
-    g.count += c.place_count;
+    g.x += p.x * count;
+    g.y += p.y * count;
+    g.weight += count;
+    g.count += count;
     g.cities += 1;
-    if (c.place_count > g.top.place_count) g.top = c;
+    if (count > g.topCount) {
+      g.top = c;
+      g.topCount = count;
+    }
   }
 
   return [...groups.entries()].map(([id, g]) => {
@@ -68,6 +87,7 @@ export function clusterCities(cities: MapCity[], zoom: number, bounds: MapBounds
     const target = single
       ? { lat: g.top.lat, lng: g.top.lng, zoom: Math.max(g.top.zoom || 12, detailZoom + 2) }
       : { ...center, zoom: Math.min(level + 3, detailZoom + 2) };
-    return { id, lat: center.lat, lng: center.lng, count: g.count, label, target };
+    // The maps only redraw a bubble whose id changes, and a category filter changes its count and center.
+    return { id: `${id}:${g.count}`, lat: center.lat, lng: center.lng, count: g.count, label, target };
   });
 }

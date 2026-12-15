@@ -112,6 +112,7 @@ const emptyInput = (cityId: string): PlaceInput => ({
   access: 'unknown',
   access_note: null,
   address_unconfirmed: false,
+  retreats_only: false,
 });
 
 const ownLaptopSource = (s: PlaceInput['laptop_source']) => s === 'venue' || s === 'team';
@@ -469,6 +470,10 @@ function Editor({ placeId }: { placeId: string | null }) {
         <Pressable style={styles.checkbox} onPress={() => update('address_unconfirmed', !form.address_unconfirmed)} accessibilityRole="checkbox" accessibilityState={{ checked: form.address_unconfirmed }}>
           <Icon name={form.address_unconfirmed ? 'check-square' : 'square'} size={20} color={form.address_unconfirmed ? colors.warning : colors.textMuted} />
           <Text variant="small">{f.addressUnconfirmed}</Text>
+        </Pressable>
+        <Pressable style={styles.checkbox} onPress={() => update('retreats_only', !form.retreats_only)} accessibilityRole="checkbox" accessibilityState={{ checked: form.retreats_only }}>
+          <Icon name={form.retreats_only ? 'check-square' : 'square'} size={20} color={form.retreats_only ? colors.retreat : colors.textMuted} />
+          <Text variant="small">{f.retreatsOnly}</Text>
         </Pressable>
         <Pressable style={styles.checkbox} onPress={() => update('is_example', !form.is_example)} accessibilityRole="checkbox" accessibilityState={{ checked: form.is_example }}>
           <Icon name={form.is_example ? 'check-square' : 'square'} size={20} color={form.is_example ? colors.warning : colors.textMuted} />
