@@ -191,11 +191,12 @@ export default function RetreatScreen() {
           </Text>
         </View>
       ) : null}
-      {bookLink && !ended ? <Button title={p.book} icon="external-link" onPress={() => void Linking.openURL(bookLink)} /> : null}
+      {bookLink && !ended ? <Button title={p.book} icon="external-link" fullWidth onPress={() => void Linking.openURL(bookLink)} /> : null}
       <Button
         title={ownReview ? p.editReview : p.rate}
         icon="star"
         variant={bookLink && !ended ? 'secondary' : 'primary'}
+        fullWidth
         onPress={goReview}
       />
       <Button title={hasOwnDetails ? p.editDetails : p.addDetails} icon="edit-3" variant="ghost" size="sm" onPress={goReview} style={styles.selfStart} />
