@@ -520,9 +520,11 @@ export async function getMapCities(): Promise<MapCity[]> {
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await requireSupabase()
       .from('cities')
-      .select('slug, name, lat, lng, zoom, place_count')
+      .select(
+        'slug, name, lat, lng, zoom, place_count, coworking_count, cafe_count, library_count, coliving_count, active_count, hotel_count',
+      )
       .eq('status', 'active')
-      .gt('place_count', 0)
+      .or('place_count.gt.0,coliving_count.gt.0')
       .order('id')
       .range(from, from + pageSize - 1);
     throwIf(error);

@@ -244,15 +244,13 @@ export default function HomeScreen() {
   }, [viewport, shownCategories, reviewed, openNow, workNow, requery]);
 
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
-  // City bubbles only know the total place count, so a filter that leaves no place category (only
-  // retreats) drops them rather than showing places the filter excludes.
   const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
     () =>
-      viewport && !zoomedIn && placesShown && cities.data
-        ? clusterCities(cities.data, viewport.zoom, viewport.bounds, MIN_ZOOM)
+      viewport && !zoomedIn && cities.data
+        ? clusterCities(cities.data, shownCategories, viewport.zoom, viewport.bounds, MIN_ZOOM)
         : [],
-    [viewport, zoomedIn, placesShown, cities.data],
+    [viewport, zoomedIn, shownCategories, cities.data],
   );
   const clusterPlaces = clusters.reduce((sum, c) => sum + c.count, 0);
   const openCluster = (c: MapCluster) => mapRef.current?.flyTo(c.target, c.target.zoom);
@@ -509,7 +507,7 @@ export default function HomeScreen() {
             onPress={() => void locate()}
           />
         </View>
-        {zoomedIn ? (
+        {zoomedIn || isSupabaseConfigured ? (
           <View pointerEvents="box-none" style={styles.legend}>
             {MAP_KINDS.map((category) => (
               <LegendChip
@@ -521,20 +519,14 @@ export default function HomeScreen() {
                 onPress={() => toggleCategory(category)}
               />
             ))}
-            <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
-            <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
-            <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
-          </View>
-        ) : retreats.length > 0 && isSupabaseConfigured ? (
-          // Zoomed out only retreats are drawn as pins, so only they can be switched.
-          <View pointerEvents="box-none" style={styles.legend}>
-            <LegendChip
-              category="retreat"
-              shown={!hidden.has('retreat')}
-              picked={picked.has('retreat')}
-              filtering={filtering}
-              onPress={() => toggleCategory('retreat')}
-            />
+            {/* The city bubbles only count places per category, so these filters wait for the places. */}
+            {zoomedIn ? (
+              <>
+                <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
+                <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
+                <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
+              </>
+            ) : null}
           </View>
         ) : null}
         {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
