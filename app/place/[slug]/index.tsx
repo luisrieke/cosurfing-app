@@ -15,7 +15,7 @@ import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import { PlaceQrModal } from '@/components/place/PlaceQrModal';
 import { PlaceOrganizer } from '@/components/place/PlaceOrganizer';
-import { PlaceRetreats } from '@/components/place/PlaceRetreats';
+import { PlaceRetreatReviews, PlaceRetreats } from '@/components/place/PlaceRetreats';
 import {
   DetailRatings,
   FactTable,
@@ -54,6 +54,7 @@ import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
+import { retreatRatingAverage } from '@/lib/retreats';
 import {
   canShowInterstitial,
   dismissInterstitial,
@@ -79,6 +80,7 @@ import {
   getPlacePhotos,
   getPlaceRank,
   getPlaceRatingStats,
+  getPlaceRetreatReviews,
   getPlaceReviews,
   getPlaceSpeedTests,
   getPlaceWifiNotes,
@@ -157,6 +159,7 @@ export default function PlaceScreen() {
   const enabled = Boolean(place);
   const photosQuery = useQuery(`photos:${place?.id}:${gateKey}`, () => getPlacePhotos(place!.id), enabled);
   const reviewsQuery = useQuery(`reviews:${place?.id}:${gateKey}`, () => getPlaceReviews(place!.id), enabled);
+  const popUpReviewsQuery = useQuery(`place-retreat-reviews:${place?.id}:${gateKey}`, () => getPlaceRetreatReviews(place!.id), enabled);
   const factsQuery = useQuery(`facts:${place?.id}:${gateKey}`, () => getPlaceFacts(place!.id), enabled);
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
@@ -312,6 +315,9 @@ export default function PlaceScreen() {
   const ownReview = reviews.find((r) => r.is_own);
   const lockedTexts = reviews.filter((r) => r.is_locked && r.has_body).length;
   const bodyLockedCount = reviews.filter((r) => r.body_locked).length;
+  const popUpReviews = popUpReviewsQuery.data ?? [];
+  const popUpVisible = popUpReviews.filter((r) => r.status === 'visible').length;
+  const popUpAvg = retreatRatingAverage(popUpReviews);
   const quota = quotaQuery.data ?? null;
   const canUnlock = Boolean(user && quota && !quota.unlimited && quota.remaining > 0);
   const photos = photosQuery.data ?? [];
@@ -588,6 +594,14 @@ export default function PlaceScreen() {
                   <Text variant="smallStrong">{formatRating(place.rating_avg)}</Text>
                   <Text variant="small" tone="muted">
                     · {strings.place.reviewCount(place.review_count)}
+                  </Text>
+                </View>
+              ) : popUpVisible > 0 && popUpAvg !== null ? (
+                <View style={styles.ratingRow}>
+                  <Stars value={Math.round(popUpAvg)} size={14} />
+                  <Text variant="smallStrong">{formatRating(popUpAvg)}</Text>
+                  <Text variant="small" tone="muted">
+                    · {strings.retreats.placeReviewsShort(popUpVisible)}
                   </Text>
                 </View>
               ) : (
@@ -919,6 +933,8 @@ export default function PlaceScreen() {
                   <Section title={strings.place.scoreTitle}>
                     <ScoreBreakdownCard place={place} />
                   </Section>
+
+                  <PlaceRetreatReviews reviews={popUpReviews} signedIn={Boolean(user)} />
 
                   <Section
                     title={strings.place.reviews}

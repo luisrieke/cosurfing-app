@@ -240,9 +240,18 @@ export const RETREAT_RATING_KEYS = [
 ] as const;
 export type RetreatRatingKey = (typeof RETREAT_RATING_KEYS)[number];
 
-/** Row of `get_retreat_reviews`; texts, detail ratings and authors are `null` for visitors without an account. */
+/**
+ * Row of `get_retreat_reviews` / `get_place_retreat_reviews`; texts, detail ratings and authors are
+ * `null` for visitors without an account. Editions at the same place share their reviews, so a row
+ * can belong to another edition than the page it is shown on.
+ */
 export interface RetreatReview extends Record<RetreatRatingKey, number | null> {
   id: string;
+  retreat_id: string;
+  retreat_name: string;
+  retreat_slug: string;
+  retreat_starts_on: string;
+  retreat_ends_on: string;
   rating: number;
   attended: RetreatAttended;
   body: string | null;
@@ -271,6 +280,23 @@ export function retreatRatingAverage(reviews: Pick<RetreatReview, 'rating' | 'st
   const visible = reviews.filter((r) => r.status === 'visible');
   if (visible.length === 0) return null;
   return Math.round((visible.reduce((sum, r) => sum + r.rating, 0) / visible.length) * 10) / 10;
+}
+
+/**
+ * Place reviews and pop-up reviews of the same place as one rating, weighted by review count.
+ * Null while neither has a review.
+ */
+export function combineRatings(
+  ...parts: { rating_avg: number | null; review_count: number }[]
+): { rating_avg: number; review_count: number } | null {
+  let sum = 0;
+  let count = 0;
+  for (const p of parts) {
+    if (p.rating_avg === null || p.review_count <= 0) continue;
+    sum += Number(p.rating_avg) * p.review_count;
+    count += p.review_count;
+  }
+  return count > 0 ? { rating_avg: sum / count, review_count: count } : null;
 }
 
 /** Averages of the detail ratings members gave, keyed like the columns; keys nobody rated are left out. */

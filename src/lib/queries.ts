@@ -3,6 +3,7 @@ import type { LeaderboardEntry, LeaderboardPeriod, MyProgress } from './gamifica
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
 import {
+  combineRatings,
   organizerSlug,
   type Retreat,
   type RetreatDetailEntry,
@@ -2158,11 +2159,33 @@ export async function getRetreatBySlug(slug: string): Promise<Retreat | null> {
   return (data ?? null) as Retreat | null;
 }
 
-/** Visible reviews plus the caller's own; texts and names stay hidden from visitors without an account. */
+/**
+ * Visible reviews plus the caller's own, of this pop-up and every other edition at its place;
+ * texts and names stay hidden from visitors without an account.
+ */
 export async function getRetreatReviews(retreatId: string): Promise<RetreatReview[]> {
   const { data, error } = await requireSupabase().rpc('get_retreat_reviews', { p_retreat_id: retreatId });
   throwIf(error);
   return (data ?? []) as RetreatReview[];
+}
+
+/** Reviews of every pop-up held at a place, past editions included. */
+export async function getPlaceRetreatReviews(placeId: string): Promise<RetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('get_place_retreat_reviews', { p_place_id: placeId });
+  throwIf(error);
+  return (data ?? []) as RetreatReview[];
+}
+
+/** Average and count of visible pop-up reviews per place; places without any are left out. */
+export async function getPlaceRetreatRatings(placeIds: string[]): Promise<Map<string, { rating_avg: number; review_count: number }>> {
+  const out = new Map<string, { rating_avg: number; review_count: number }>();
+  if (placeIds.length === 0) return out;
+  const { data, error } = await requireSupabase().rpc('get_place_retreat_ratings', { p_place_ids: placeIds });
+  throwIf(error);
+  for (const row of (data ?? []) as { place_id: string; rating_avg: number | string; review_count: number }[]) {
+    out.set(row.place_id, { rating_avg: Number(row.rating_avg), review_count: Number(row.review_count) });
+  }
+  return out;
 }
 
 export async function upsertRetreatReview(userId: string, retreatId: string, input: RetreatReviewInput): Promise<void> {
@@ -2263,7 +2286,10 @@ export async function getOrganizerRetreats(organizerId: string, today: string): 
   return (data ?? []) as unknown as Retreat[];
 }
 
-/** Year-round places (colivings) the organizer runs. */
+/**
+ * Places (colivings) the organizer runs. Their rating combines the place reviews with the reviews
+ * of every pop-up held there.
+ */
 export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizer_places')
@@ -2272,14 +2298,20 @@ export async function getOrganizerPlaces(organizerId: string): Promise<Organizer
   throwIf(error);
   type Row = Omit<OrganizerPlace, 'city_name'> & { status: string; city: { name: string } | null };
   const rows = (data ?? []) as unknown as { place: Row | null }[];
-  return rows
-    .map((r) => r.place)
-    .filter((p): p is Row => p !== null && p.status === 'published')
-    .map(({ status: _status, city, ...p }) => ({
-      ...p,
-      rating_avg: p.rating_avg === null ? null : Number(p.rating_avg),
-      city_name: city?.name ?? null,
-    }))
+  const places = rows.map((r) => r.place).filter((p): p is Row => p !== null && p.status === 'published');
+  const popUps = await getPlaceRetreatRatings(places.map((p) => p.id));
+  return places
+    .map(({ status: _status, city, ...p }) => {
+      const own = { rating_avg: p.rating_avg === null ? null : Number(p.rating_avg), review_count: p.review_count };
+      const popUp = popUps.get(p.id);
+      const combined = popUp ? combineRatings(own, popUp) : null;
+      return {
+        ...p,
+        rating_avg: combined?.rating_avg ?? own.rating_avg,
+        review_count: combined?.review_count ?? own.review_count,
+        city_name: city?.name ?? null,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
