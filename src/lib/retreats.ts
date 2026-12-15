@@ -381,6 +381,23 @@ export function parsePriceAmount(value: string): number | null {
   return n <= 100_000 ? n : null;
 }
 
+/**
+ * One rating for everything an organizer runs: the average over all reviews of its places, so a
+ * house with 20 reviews counts more than one with 1. Null while none of them has a review.
+ */
+export function organizerRating(places: { rating_avg: number | null; review_count: number }[]): { avg: number; count: number; rated: number } | null {
+  let sum = 0;
+  let count = 0;
+  let rated = 0;
+  for (const p of places) {
+    if (p.rating_avg === null || p.review_count <= 0) continue;
+    sum += Number(p.rating_avg) * p.review_count;
+    count += p.review_count;
+    rated += 1;
+  }
+  return count > 0 ? { avg: sum / count, count, rated } : null;
+}
+
 /** "Casa Basilico" -> "casa-basilico"; accents are dropped. */
 export function organizerSlug(name: string): string {
   return name

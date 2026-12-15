@@ -9,6 +9,7 @@ import {
   type RetreatDetailValues,
   type RetreatInput,
   type RetreatOrganizer,
+  type RetreatOrganizerRef,
   type RetreatPlace,
   type RetreatReview,
   type RetreatReviewInput,
@@ -2096,6 +2097,9 @@ export interface OrganizerPlace {
   slug: string;
   name: string;
   category: PlaceCategory;
+  rating_avg: number | null;
+  review_count: number;
+  city_name: string | null;
 }
 
 /** Published retreats that have not ended on the viewer's calendar day `today` (YYYY-MM-DD). */
@@ -2265,15 +2269,43 @@ export async function getOrganizerRetreats(organizerId: string, today: string): 
 export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
   const { data, error } = await requireSupabase()
     .from('retreat_organizer_places')
-    .select('place:places(id, slug, name, category, status)')
+    .select('place:places(id, slug, name, category, status, rating_avg, review_count, city:cities(name))')
     .eq('organizer_id', organizerId);
   throwIf(error);
-  const rows = (data ?? []) as unknown as { place: (OrganizerPlace & { status: string }) | null }[];
+  type Row = Omit<OrganizerPlace, 'city_name'> & { status: string; city: { name: string } | null };
+  const rows = (data ?? []) as unknown as { place: Row | null }[];
   return rows
     .map((r) => r.place)
-    .filter((p): p is OrganizerPlace & { status: string } => p !== null && p.status === 'published')
-    .map(({ status: _status, ...p }) => p)
+    .filter((p): p is Row => p !== null && p.status === 'published')
+    .map(({ status: _status, city, ...p }) => ({
+      ...p,
+      rating_avg: p.rating_avg === null ? null : Number(p.rating_avg),
+      city_name: city?.name ?? null,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Organizers that run a place, with how many published places each of them runs. */
+export async function getPlaceOrganizers(placeId: string): Promise<(RetreatOrganizerRef & { place_count: number })[]> {
+  const sb = requireSupabase();
+  const { data, error } = await sb.from('retreat_organizer_places').select('organizer:retreat_organizers(id, slug, name)').eq('place_id', placeId);
+  throwIf(error);
+  const organizers = ((data ?? []) as unknown as { organizer: RetreatOrganizerRef | null }[])
+    .map((r) => r.organizer)
+    .filter((o): o is RetreatOrganizerRef => o !== null);
+  if (organizers.length === 0) return [];
+  const { data: links, error: linksError } = await sb
+    .from('retreat_organizer_places')
+    .select('organizer_id, place:places!inner(status)')
+    .in(
+      'organizer_id',
+      organizers.map((o) => o.id),
+    )
+    .eq('place.status', 'published');
+  throwIf(linksError);
+  const counts = new Map<string, number>();
+  for (const l of (links ?? []) as { organizer_id: string }[]) counts.set(l.organizer_id, (counts.get(l.organizer_id) ?? 0) + 1);
+  return organizers.map((o) => ({ ...o, place_count: counts.get(o.id) ?? 0 }));
 }
 
 /** Finds the organizer by name (case-insensitive) or creates it. */

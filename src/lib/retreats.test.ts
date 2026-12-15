@@ -7,6 +7,7 @@ import {
   currentRetreats,
   formatRetreatDates,
   localIsoDate,
+  organizerRating,
   organizerSlug,
   ownRetreatDetails,
   parseGroupSize,
@@ -248,5 +249,21 @@ describe('retreatSpots', () => {
       '2026-12-15',
     );
     assert.deepEqual(spots.map((s) => s.retreats.map((r) => r.id)), [['c'], ['a', 'b']]);
+  });
+});
+
+describe('organizerRating', () => {
+  it('weights each place by its number of reviews', () => {
+    const r = organizerRating([
+      { rating_avg: 5, review_count: 3 },
+      { rating_avg: 3, review_count: 1 },
+      { rating_avg: null, review_count: 0 },
+    ]);
+    assert.deepEqual(r, { avg: 4.5, count: 4, rated: 2 });
+  });
+
+  it('is null while no place has a review', () => {
+    assert.equal(organizerRating([{ rating_avg: null, review_count: 0 }]), null);
+    assert.equal(organizerRating([]), null);
   });
 });
