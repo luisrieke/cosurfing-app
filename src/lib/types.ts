@@ -795,7 +795,14 @@ export interface MapCity {
   lat: number;
   lng: number;
   zoom: number;
+  /** Every category except coliving. */
   place_count: number;
+  coworking_count: number;
+  cafe_count: number;
+  library_count: number;
+  coliving_count: number;
+  active_count: number;
+  hotel_count: number;
 }
 
 export interface MapPlace {
