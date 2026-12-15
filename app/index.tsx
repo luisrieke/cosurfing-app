@@ -28,7 +28,7 @@ import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
 import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds } from '@/lib/queries';
-import { currentRetreats, localIsoDate } from '@/lib/retreats';
+import { currentRetreats, localIsoDate, spreadRetreatPins } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -136,7 +136,7 @@ function LegendChip({
 }
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string }>();
+  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
@@ -297,16 +297,36 @@ export default function HomeScreen() {
   const retreatsQuery = useQuery(`retreats:${today}`, () => getCurrentRetreats(today), isSupabaseConfigured);
   const retreats = useMemo(() => currentRetreats(retreatsQuery.data ?? [], today), [retreatsQuery.data, today]);
   const retreatsShown = !hidden.has('retreat') && !reviewed && !timeFilter;
+  // A retreat held in a coliving (or two editions in one house) would hide the other pin.
+  const mapZoom = viewport?.zoom ?? initial.zoom;
+  const retreatSpots = useMemo(() => spreadRetreatPins(retreats, markers, mapZoom), [retreats, markers, mapZoom]);
   const allMarkers = useMemo(
     () =>
       retreatsShown
         ? [
             ...markers,
-            ...retreats.map((r) => ({ id: `${RETREAT_PREFIX}${r.id}`, lat: r.lat, lng: r.lng, category: 'retreat' as const, name: r.name })),
+            ...retreats.map((r) => ({
+              id: `${RETREAT_PREFIX}${r.id}`,
+              ...(retreatSpots.get(r.id) ?? { lat: r.lat, lng: r.lng }),
+              category: 'retreat' as const,
+              name: r.name,
+            })),
           ]
         : markers,
-    [markers, retreats, retreatsShown],
+    [markers, retreats, retreatsShown, retreatSpots],
   );
+
+  // "Show on map" from an organizer page: open that retreat's card even if a filter hid retreats.
+  const retreatParam = typeof params.retreat === 'string' ? params.retreat : null;
+  const [openedRetreat, setOpenedRetreat] = useState<string | null>(null);
+  if (retreatParam && openedRetreat !== retreatParam && retreats.some((r) => r.id === retreatParam)) {
+    setOpenedRetreat(retreatParam);
+    setPicked((prev) => (prev.size === 0 || prev.has('retreat') ? prev : new Set([...prev, 'retreat'])));
+    setReviewed(false);
+    setOpenNow(false);
+    setWorkNow(false);
+    setSelectedId(`${RETREAT_PREFIX}${retreatParam}`);
+  }
   const selectedRetreat =
     retreatsShown && selectedId?.startsWith(RETREAT_PREFIX)
       ? (retreats.find((r) => `${RETREAT_PREFIX}${r.id}` === selectedId) ?? null)
