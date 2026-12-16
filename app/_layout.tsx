@@ -1,12 +1,15 @@
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, type ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { TermsUpdateBanner } from '@/components/TermsUpdateBanner';
+import { ErrorState } from '@/components/ui';
+import { WebSafeAreaInsets } from '@/components/WebSafeAreaInsets';
 import { AuthProvider } from '@/lib/auth';
+import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 
 export const unstable_settings = {
@@ -25,9 +28,8 @@ const navigationTheme = {
   },
 };
 
-// On web the provider derives insets from its own position, so whenever iOS Safari scrolls the document
-// (toolbar collapse, keyboard, rubber band) the scroll offset turned into a top inset and pushed the floating
-// header down into the page. Pinning the app to the viewport keeps that offset at zero.
+// Pinning the app to the viewport leaves iOS Safari no document to scroll. Insets on web come from
+// WebSafeAreaInsets, because iOS can still shift fixed content (keyboard) and the provider would read that as an inset.
 const webViewport = {
   position: 'fixed',
   top: 0,
@@ -36,25 +38,47 @@ const webViewport = {
   bottom: 0,
 } as unknown as ViewStyle;
 
+// The web stack keeps every visited screen mounted (hidden), maps and their WebGL contexts included, until
+// iOS Safari runs out of memory and kills the tab into a white page. Screens two or more levels below the
+// top keep their state but release their effects, so their maps are torn down until the user comes back.
+const webActivityThreshold = Platform.OS === 'web' ? 2 : false;
+
+// Without a boundary an uncaught render error unmounts the whole app and leaves a blank page.
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
+      <ErrorState
+        actionLabel={Platform.OS === 'web' ? strings.common.reload : strings.common.retry}
+        onAction={() => (Platform.OS === 'web' ? window.location.reload() : void retry())}
+      />
+    </View>
+  );
+}
+
 export default function RootLayout() {
+  const app = (
+    <AuthProvider>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style="dark" />
+        <AmbientBackground />
+        <Stack
+          activityEnabled={webActivityThreshold}
+          screenOptions={{
+            headerShown: false,
+            // Native stack transitions overlap screens, so only web can show the shared ambient layer through.
+            contentStyle: { backgroundColor: Platform.OS === 'web' ? 'transparent' : colors.bg },
+            animation: Platform.OS === 'web' ? 'none' : 'default',
+          }}
+        />
+        <TermsUpdateBanner />
+      </ThemeProvider>
+    </AuthProvider>
+  );
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider style={Platform.OS === 'web' ? webViewport : undefined}>
-        <AuthProvider>
-          <ThemeProvider value={navigationTheme}>
-            <StatusBar style="dark" />
-            <AmbientBackground />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                // Native stack transitions overlap screens, so only web can show the shared ambient layer through.
-                contentStyle: { backgroundColor: Platform.OS === 'web' ? 'transparent' : colors.bg },
-                animation: Platform.OS === 'web' ? 'none' : 'default',
-              }}
-            />
-            <TermsUpdateBanner />
-          </ThemeProvider>
-        </AuthProvider>
+        {Platform.OS === 'web' ? <WebSafeAreaInsets>{app}</WebSafeAreaInsets> : app}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

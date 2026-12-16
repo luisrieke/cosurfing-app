@@ -1,7 +1,20 @@
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
-import type { Retreat, RetreatInput } from './retreats';
+import {
+  combineRatings,
+  organizerSlug,
+  type PopUpRating,
+  type Retreat,
+  type RetreatDetailEntry,
+  type RetreatDetailValues,
+  type RetreatInput,
+  type RetreatOrganizer,
+  type RetreatOrganizerRef,
+  type RetreatPlace,
+  type RetreatReview,
+  type RetreatReviewInput,
+} from './retreats';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
@@ -58,6 +71,7 @@ import type {
   ReviewSource,
   ReviewUnlockQuota,
   SearchArea,
+  SeasonValue,
   SpeedTest,
   SpeedTestKind,
   SpeedTestVerification,
@@ -483,9 +497,11 @@ export async function getMapCities(): Promise<MapCity[]> {
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await requireSupabase()
       .from('cities')
-      .select('slug, name, lat, lng, zoom, place_count')
+      .select(
+        'slug, name, lat, lng, zoom, place_count, coworking_count, cafe_count, library_count, coliving_count, active_count, hotel_count',
+      )
       .eq('status', 'active')
-      .gt('place_count', 0)
+      .or('place_count.gt.0,coliving_count.gt.0')
       .order('id')
       .range(from, from + pageSize - 1);
     throwIf(error);
@@ -596,13 +612,6 @@ export async function getPlaceContacts(placeId: string): Promise<PlaceContacts |
   const { data, error } = await requireSupabase().from('place_contacts').select('*').eq('place_id', placeId).maybeSingle();
   throwIf(error);
   return (data as PlaceContacts | null) ?? null;
-}
-
-/** Whether a published place has a phone number; open to visitors, the number itself is not. */
-export async function placeHasPhone(placeId: string): Promise<boolean> {
-  const { data, error } = await requireSupabase().rpc('place_has_phone', { p_place_id: placeId });
-  throwIf(error);
-  return Boolean(data);
 }
 
 export async function getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
@@ -1131,6 +1140,7 @@ export const PLACE_INPUT_FIELDS = [
   'access',
   'access_note',
   'address_unconfirmed',
+  'retreats_only',
 ] as const;
 
 /** Fields an admin can edit. Scores, counters and crawler state are maintained by the database. */
@@ -2028,8 +2038,22 @@ export async function adminSetDiscoveryAutoPublish(on: boolean): Promise<void> {
 // ---------------------------------------------------------------------------------------------
 // Retreats (time-limited events on the map)
 
-const RETREAT_COLUMNS =
-  'id, name, organizer, description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at';
+const RETREAT_PLACE_COLUMNS = 'id, slug, name, category, lat, lng, retreats_only';
+const RETREAT_COLUMNS = `id, slug, place_id, name, organizer, organizer_id, organizer_ref:retreat_organizers(id, slug, name), description, location_name, lat, lng, starts_on, ends_on, url, source_url, price_note, published, created_at, place:places(${RETREAT_PLACE_COLUMNS})`;
+
+export interface OrganizerPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  lat: number;
+  lng: number;
+  address: string | null;
+  rating_avg: number | null;
+  review_count: number;
+  city_name: string | null;
+  season: SeasonValue | null;
+}
 
 /** Published retreats that have not ended on the viewer's calendar day `today` (YYYY-MM-DD). */
 export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
@@ -2041,14 +2065,277 @@ export async function getCurrentRetreats(today: string): Promise<Retreat[]> {
     .order('starts_on')
     .limit(1000);
   throwIf(error);
-  return (data ?? []) as Retreat[];
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** Published places that only open for retreats; they stay on the map between retreats. */
+export async function getRetreatsOnlyPlaces(): Promise<RetreatPlace[]> {
+  const { data, error } = await requireSupabase()
+    .from('places')
+    .select(RETREAT_PLACE_COLUMNS)
+    .eq('retreats_only', true)
+    .eq('status', 'published')
+    .limit(1000);
+  throwIf(error);
+  return (data ?? []) as RetreatPlace[];
+}
+
+/** Retreats at one place that have not ended yet, soonest first. */
+export async function getPlaceRetreats(placeId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('place_id', placeId)
+    .eq('published', true)
+    .gte('ends_on', today)
+    .order('starts_on')
+    .limit(50);
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** A published place by slug, for linking a retreat to it. */
+export async function adminFindRetreatPlace(slug: string): Promise<RetreatPlace | null> {
+  const { data, error } = await requireSupabase().from('places').select(RETREAT_PLACE_COLUMNS).eq('slug', slug).maybeSingle();
+  throwIf(error);
+  return (data as RetreatPlace | null) ?? null;
+}
+
+export async function adminSetRetreatsOnly(placeId: string, on: boolean): Promise<void> {
+  const { error } = await requireSupabase().from('places').update({ retreats_only: on }).eq('id', placeId);
+  throwIf(error);
+}
+
+/** A published retreat, past ones included (admins also get unpublished ones). */
+export async function getRetreatBySlug(slug: string): Promise<Retreat | null> {
+  const { data, error } = await requireSupabase().from('retreats').select(RETREAT_COLUMNS).eq('slug', slug).maybeSingle();
+  throwIf(error);
+  return (data ?? null) as Retreat | null;
+}
+
+/**
+ * Visible reviews plus the caller's own, of this pop-up and every other edition at its place;
+ * texts and names stay hidden from visitors without an account.
+ */
+export async function getRetreatReviews(retreatId: string): Promise<RetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('get_retreat_reviews', { p_retreat_id: retreatId });
+  throwIf(error);
+  return (data ?? []) as RetreatReview[];
+}
+
+/** Reviews of every pop-up held at a place, past editions included. */
+export async function getPlaceRetreatReviews(placeId: string): Promise<RetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('get_place_retreat_reviews', { p_place_id: placeId });
+  throwIf(error);
+  return (data ?? []) as RetreatReview[];
+}
+
+/** Average and count of visible pop-up reviews per place; places without any are left out. */
+export async function getPlaceRetreatRatings(placeIds: string[]): Promise<Map<string, { rating_avg: number; review_count: number }>> {
+  const out = new Map<string, { rating_avg: number; review_count: number }>();
+  if (placeIds.length === 0) return out;
+  const { data, error } = await requireSupabase().rpc('get_place_retreat_ratings', { p_place_ids: placeIds });
+  throwIf(error);
+  for (const row of (data ?? []) as { place_id: string; rating_avg: number | string; review_count: number }[]) {
+    out.set(row.place_id, { rating_avg: Number(row.rating_avg), review_count: Number(row.review_count) });
+  }
+  return out;
+}
+
+export async function upsertRetreatReview(userId: string, retreatId: string, input: RetreatReviewInput): Promise<void> {
+  const body = input.body.trim();
+  const { error } = await requireSupabase()
+    .from('retreat_reviews')
+    .upsert(
+      {
+        retreat_id: retreatId,
+        user_id: userId,
+        attended: input.attended,
+        rating: input.rating,
+        body: body || null,
+        community_rating: input.community_rating,
+        organization_rating: input.organization_rating,
+        workspace_rating: input.workspace_rating,
+        accommodation_rating: input.accommodation_rating,
+        value_rating: input.value_rating,
+        rights_accepted_at: new Date().toISOString(),
+        terms_version: TERMS_VERSION,
+      },
+      { onConflict: 'retreat_id,user_id' },
+    );
+  throwIf(error);
+}
+
+export async function deleteRetreatReview(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('retreat_reviews').delete().eq('id', id);
+  throwIf(error);
+}
+
+export async function getRetreatDetails(retreatId: string): Promise<RetreatDetailEntry[]> {
+  const { data, error } = await requireSupabase().rpc('get_retreat_details', { p_retreat_id: retreatId });
+  throwIf(error);
+  return (data ?? []) as RetreatDetailEntry[];
+}
+
+/** Replaces the caller's details for the retreat; keys left out are removed. */
+export async function saveRetreatDetails(retreatId: string, details: RetreatDetailValues): Promise<void> {
+  const { error } = await requireSupabase().rpc('save_retreat_details', { p_retreat_id: retreatId, p_details: details });
+  throwIf(error);
+}
+
+export interface AdminRetreatReview {
+  id: string;
+  retreat_id: string;
+  retreat_name: string;
+  retreat_slug: string;
+  user_id: string;
+  author_name: string;
+  rating: number;
+  attended: RetreatReview['attended'];
+  body: string | null;
+  status: RetreatReview['status'];
+  created_at: string;
+  updated_at: string;
+}
+
+/** Pending reviews first, then the newest. */
+export async function adminGetRetreatReviews(): Promise<AdminRetreatReview[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_retreat_reviews');
+  throwIf(error);
+  return (data ?? []) as AdminRetreatReview[];
+}
+
+export async function adminSetRetreatReviewStatus(id: string, status: 'visible' | 'hidden' | 'rejected'): Promise<void> {
+  const { error } = await requireSupabase().from('retreat_reviews').update({ status }).eq('id', id);
+  throwIf(error);
 }
 
 /** Every retreat, past ones included, newest start first. */
 export async function adminGetRetreats(): Promise<Retreat[]> {
   const { data, error } = await requireSupabase().from('retreats').select(RETREAT_COLUMNS).order('starts_on', { ascending: false });
   throwIf(error);
-  return (data ?? []) as Retreat[];
+  return (data ?? []) as unknown as Retreat[];
+}
+
+export async function getRetreatOrganizer(slug: string): Promise<RetreatOrganizer | null> {
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizers')
+    .select('id, slug, name, website, description, email, phone, address, instagram, facebook, linkedin, logo_url')
+    .eq('slug', slug)
+    .maybeSingle();
+  throwIf(error);
+  return (data ?? null) as RetreatOrganizer | null;
+}
+
+/** An organizer's retreats that have not ended on the viewer's day `today`, soonest first. */
+export async function getOrganizerRetreats(organizerId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('organizer_id', organizerId)
+    .eq('published', true)
+    .gte('ends_on', today)
+    .order('starts_on');
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** An organizer's published retreats that ended before the viewer's day `today`, latest first. */
+export async function getOrganizerPastRetreats(organizerId: string, today: string): Promise<Retreat[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreats')
+    .select(RETREAT_COLUMNS)
+    .eq('organizer_id', organizerId)
+    .eq('published', true)
+    .lt('ends_on', today)
+    .order('starts_on', { ascending: false })
+    .limit(50);
+  throwIf(error);
+  return (data ?? []) as unknown as Retreat[];
+}
+
+/** Average and count of visible reviews per pop-up of an organizer; pop-ups without any are left out. */
+export async function getOrganizerRetreatRatings(organizerId: string): Promise<PopUpRating[]> {
+  const { data, error } = await requireSupabase().rpc('get_organizer_retreat_ratings', { p_organizer_id: organizerId });
+  throwIf(error);
+  return ((data ?? []) as { retreat_id: string; place_id: string | null; rating_avg: number | string; review_count: number }[]).map((r) => ({
+    ...r,
+    rating_avg: Number(r.rating_avg),
+    review_count: Number(r.review_count),
+  }));
+}
+
+/**
+ * Places (colivings) the organizer runs. Their rating combines the place reviews with the reviews
+ * of every pop-up held there.
+ */
+export async function getOrganizerPlaces(organizerId: string): Promise<OrganizerPlace[]> {
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizer_places')
+    .select('place:places(id, slug, name, category, season, status, lat, lng, address, rating_avg, review_count, city:cities(name))')
+    .eq('organizer_id', organizerId);
+  throwIf(error);
+  type Row = Omit<OrganizerPlace, 'city_name'> & { status: string; city: { name: string } | null };
+  const rows = (data ?? []) as unknown as { place: Row | null }[];
+  const places = rows.map((r) => r.place).filter((p): p is Row => p !== null && p.status === 'published');
+  const popUps = await getPlaceRetreatRatings(places.map((p) => p.id));
+  return places
+    .map(({ status: _status, city, ...p }) => {
+      const own = { rating_avg: p.rating_avg === null ? null : Number(p.rating_avg), review_count: p.review_count };
+      const popUp = popUps.get(p.id);
+      const combined = popUp ? combineRatings(own, popUp) : null;
+      return {
+        ...p,
+        rating_avg: combined?.rating_avg ?? own.rating_avg,
+        review_count: combined?.review_count ?? own.review_count,
+        city_name: city?.name ?? null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+type PlaceOrganizerRef = RetreatOrganizerRef & Pick<RetreatOrganizer, 'logo_url'>;
+
+/** Organizers that run a place, with how many published places each of them runs. */
+export async function getPlaceOrganizers(placeId: string): Promise<(PlaceOrganizerRef & { place_count: number })[]> {
+  const sb = requireSupabase();
+  const { data, error } = await sb
+    .from('retreat_organizer_places')
+    .select('organizer:retreat_organizers(id, slug, name, logo_url)')
+    .eq('place_id', placeId);
+  throwIf(error);
+  const organizers = ((data ?? []) as unknown as { organizer: PlaceOrganizerRef | null }[])
+    .map((r) => r.organizer)
+    .filter((o): o is PlaceOrganizerRef => o !== null);
+  if (organizers.length === 0) return [];
+  const { data: links, error: linksError } = await sb
+    .from('retreat_organizer_places')
+    .select('organizer_id, place:places!inner(status)')
+    .in(
+      'organizer_id',
+      organizers.map((o) => o.id),
+    )
+    .eq('place.status', 'published');
+  throwIf(linksError);
+  const counts = new Map<string, number>();
+  for (const l of (links ?? []) as { organizer_id: string }[]) counts.set(l.organizer_id, (counts.get(l.organizer_id) ?? 0) + 1);
+  return organizers.map((o) => ({ ...o, place_count: counts.get(o.id) ?? 0 }));
+}
+
+/** Finds the organizer by name (case-insensitive) or creates it. */
+export async function adminEnsureOrganizer(name: string): Promise<string> {
+  const sb = requireSupabase();
+  const trimmed = name.trim();
+  const { data: found, error } = await sb.from('retreat_organizers').select('id').ilike('name', trimmed.replace(/[\\%_]/g, '\\$&')).maybeSingle();
+  throwIf(error);
+  if (found) return (found as { id: string }).id;
+  const { data, error: insertError } = await sb
+    .from('retreat_organizers')
+    .insert({ name: trimmed, slug: organizerSlug(trimmed) || 'organizer' })
+    .select('id')
+    .single();
+  throwIf(insertError);
+  return (data as { id: string }).id;
 }
 
 export async function adminSaveRetreat(id: string | null, input: RetreatInput): Promise<void> {

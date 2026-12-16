@@ -75,7 +75,7 @@ const CLAUSES: LegalClause[] = [
     title: '9. Forms for venues and contact requests',
     paragraphs: [
       'Venue owners register through a form by Tally BV, Belgium. It receives the place you came from and, if you are signed in, your email address and user ID. We use your answers to verify that you run the place and to set up passes, offers and opening hours with you (Art. 6 (1) (b) GDPR).',
-      'Signed-in members can message a place through the “Reach out” form by Tally BV, Belgium, at the end of every place page. It receives the place, your email address and user ID, and the name, date and message you enter. We forward your request to the venue and send you its answer by email (Art. 6 (1) (b) GDPR). The phone numbers, email addresses and social accounts shown there are business contact details from OpenStreetMap and the venues’ own websites.',
+      'You can contact a place, host or pop-up through the “Send a request” form by Tally BV, Belgium, on its page. It receives the place, host or pop-up, your email address and user ID if you are signed in, and the name, date and message you enter. Your request reaches the Cosurfing team first; we pass it on to the venue or host and send you their answer by email (Art. 6 (1) (b) GDPR). The phone numbers, email addresses and social accounts behind “Show direct contact details” are business contact details from OpenStreetMap and the venues’ and hosts’ own websites.',
     ],
   },
   {

@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors } from '@/lib/theme';
 
 import { clusterCountLabel, clusterSize } from './cluster';
-import { FORBIDDEN_PIN_OPACITY, pinColor, pinIconPaths, pinLabel } from './pinSvg';
+import { FORBIDDEN_PIN_OPACITY, pinColor, pinCountLabel, pinIconPaths, pinLabel } from './pinSvg';
 import type { MapCluster, MapHandle, MapProps, MarkerKind } from './types';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -39,6 +39,8 @@ const css = `
 .cs-marker--photos .cs-pin__body { box-shadow: 0 0 0 3px ${colors.mineWithPhotos}, 0 2px 6px rgba(58,46,36,0.3); }
 .cs-marker--forbidden .cs-pin { opacity: ${FORBIDDEN_PIN_OPACITY}; }
 .cs-marker--forbidden .cs-pin__body, .cs-marker--forbidden .cs-pin__tail { background: ${colors.workForbidden} !important; }
+.cs-pin__count { position: absolute; top: -3px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; border: 2px solid #fff; background: ${colors.text}; color: #fff; font: 700 10px/14px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(58,46,36,0.3); }
+.cs-pin__count:empty { display: none; }
 .cs-cluster { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; font-family: inherit; }
 .cs-cluster__bubble { display: flex; align-items: center; justify-content: center; border-radius: 999px; background: ${colors.accent}; color: #fff; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 0 0 4px ${colors.sunny}99, 0 2px 6px rgba(58,46,36,0.3); }
 .cs-cluster__label { max-width: 140px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.85); color: ${colors.text}; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -94,7 +96,7 @@ function buildPin(category: MarkerKind, name: string): { root: HTMLDivElement; b
   button.className = 'cs-pin';
   button.setAttribute('aria-label', name);
   const color = pinColor(category);
-  button.innerHTML = `<span class="cs-pin__tail" style="background:${color}"></span><span class="cs-pin__body" style="background:${color}"><svg viewBox="0 0 24 24" aria-hidden="true">${pinIconPaths[category]}</svg></span>`;
+  button.innerHTML = `<span class="cs-pin__tail" style="background:${color}"></span><span class="cs-pin__body" style="background:${color}"><svg viewBox="0 0 24 24" aria-hidden="true">${pinIconPaths[category]}</svg></span><span class="cs-pin__count" aria-hidden="true"></span>`;
   root.appendChild(button);
   return { root, button };
 }
@@ -126,7 +128,7 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markerRefs = useRef<Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; button: HTMLButtonElement }>>(
+  const markerRefs = useRef<Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; button: HTMLButtonElement; category: MarkerKind }>>(
     new Map(),
   );
   const clusterRefs = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -148,6 +150,9 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     showControls,
     interactive,
   }));
+  // A screen deeper in the stack tears its map down (see app/_layout.tsx) and builds it again on return,
+  // which must reopen the camera where the user left it.
+  const cameraRef = useRef({ center: initialView.center, zoom: initialView.zoom });
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -156,8 +161,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE_URL,
-      center: initialView.center,
-      zoom: initialView.zoom,
+      center: cameraRef.current.center,
+      zoom: cameraRef.current.zoom,
       attributionControl: { compact: true },
       cooperativeGestures: false,
       interactive: initialView.interactive,
@@ -182,10 +187,12 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const markerStore = markerRefs.current;
     const clusterStore = clusterRefs.current;
     return () => {
+      cameraRef.current = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       map.remove();
       mapRef.current = null;
       markerStore.clear();
       clusterStore.clear();
+      userMarkerRef.current = null;
     };
   }, [initialView]);
 
@@ -194,15 +201,22 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const map = mapRef.current;
     if (!map) return;
     const existing = markerRefs.current;
-    const nextIds = new Set(markers.map((m) => m.id));
+    // A place that hosts retreats is drawn as a retreat pin or as its own category, under one id.
+    const nextKinds = new Map(markers.map((m) => [m.id, m.category]));
     for (const [id, entry] of existing) {
-      if (!nextIds.has(id)) {
+      if (nextKinds.get(id) !== entry.category) {
         entry.marker.remove();
         existing.delete(id);
       }
     }
     for (const m of markers) {
-      if (existing.has(m.id)) continue;
+      const known = existing.get(m.id);
+      if (known) {
+        // Retreat pins move aside when a place pin loads at the same spot.
+        const at = known.marker.getLngLat();
+        if (at.lng !== m.lng || at.lat !== m.lat) known.marker.setLngLat([m.lng, m.lat]);
+        continue;
+      }
       const { root, button } = buildPin(m.category, m.name);
       button.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -212,7 +226,7 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
       const marker = new maplibregl.Marker({ element: root, anchor: 'bottom', offset: [0, 2] })
         .setLngLat([m.lng, m.lat])
         .addTo(map);
-      existing.set(m.id, { marker, el: root, button });
+      existing.set(m.id, { marker, el: root, button, category: m.category });
     }
   }, [markers]);
 
@@ -254,8 +268,10 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
       entry.el.classList.toggle('cs-marker--reviewed', m.mine === 'reviewed');
       entry.el.classList.toggle('cs-marker--photo-only', m.mine === 'photoOnly');
       entry.el.classList.toggle('cs-marker--photos', m.mine === 'photos');
-      entry.el.classList.toggle('cs-marker--forbidden', Boolean(m.forbidden));
-      entry.button.setAttribute('aria-label', pinLabel(m.name, m.mine, m.forbidden));
+      entry.el.classList.toggle('cs-marker--forbidden', Boolean(m.forbidden || m.dormant));
+      entry.button.setAttribute('aria-label', pinLabel(m));
+      const count = entry.button.querySelector('.cs-pin__count');
+      if (count) count.textContent = pinCountLabel(m.count) ?? '';
     }
   }, [selectedId, markers]);
 

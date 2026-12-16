@@ -21,7 +21,7 @@ import {
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -126,6 +126,7 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 1 && first === 'rankings') return rankingsHubMeta;
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
+  if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
   if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
   if (first === 'country' && segments.length === 3) {
     const countryCategory = categoryFromSlug(segments[2]);
@@ -402,6 +403,58 @@ async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
   };
 }
 
+interface RetreatRow {
+  name: string;
+  slug: string;
+  organizer: string | null;
+  description: string | null;
+  location_name: string;
+  lat: number;
+  lng: number;
+  starts_on: string;
+  ends_on: string;
+  url: string | null;
+}
+
+async function retreatMeta(api: Api, origin: string, slug: string): Promise<Meta | null> {
+  const [retreat] = await api.rest<RetreatRow>(
+    'retreats?select=name,slug,organizer,description,location_name,lat,lng,starts_on,ends_on,url' +
+      `&slug=eq.${encodeURIComponent(slug)}&published=eq.true&limit=1`,
+  );
+  if (!retreat) return null;
+  const dates = retreat.starts_on === retreat.ends_on ? retreat.starts_on : `${retreat.starts_on} – ${retreat.ends_on}`;
+  const description =
+    retreat.description ??
+    `${retreat.name} in ${retreat.location_name}, ${dates}: a pop-up for remote workers. Dates, price, workspace, Wi‑Fi and reviews from people who went.`;
+  return {
+    title: `${retreat.name} · ${retreat.location_name} · Cosurfing`,
+    description,
+    image: null,
+    imageAlt: retreat.name,
+    body: `<h1>${esc(retreat.name)}</h1><p>${esc(`${dates} · ${retreat.location_name}`)}</p><p>${esc(description)}</p>`,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Event',
+        name: retreat.name,
+        description,
+        startDate: retreat.starts_on,
+        endDate: retreat.ends_on,
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        eventStatus: 'https://schema.org/EventScheduled',
+        url: `${origin}/retreat/${retreat.slug}`,
+        location: {
+          '@type': 'Place',
+          name: retreat.location_name,
+          address: retreat.location_name,
+          geo: { '@type': 'GeoCoordinates', latitude: retreat.lat, longitude: retreat.lng },
+        },
+        ...(retreat.organizer ? { organizer: { '@type': 'Organization', name: retreat.organizer, ...(retreat.url ? { url: retreat.url } : {}) } } : {}),
+      },
+    ],
+  };
+}
+
 function notFound(): Meta {
   return { title: 'Page not found · Cosurfing', description: 'This page does not exist on Cosurfing.', image: null, imageAlt: '', noindex: true };
 }
@@ -515,7 +568,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',

@@ -315,6 +315,8 @@ export interface Place {
   subtype: PlaceSubtype | null;
   /** The address comes from registers or press, not from the place itself: the page warns visitors. */
   address_unconfirmed: boolean;
+  /** Only opens for retreats: grey on the map while no retreat is planned there soon. */
+  retreats_only: boolean;
   /** Set when the address was derived from OSM around the pin; null when the place itself carries it. */
   address_source: 'osm_building' | 'osm_nearby' | null;
 }
@@ -737,7 +739,7 @@ export interface PlaceReport {
   created_at: string;
 }
 
-export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile';
+export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review';
 export type ContentReportReason = 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'other';
 export type ModerationReason = 'rules' | 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'duplicate';
 
@@ -786,7 +788,14 @@ export interface MapCity {
   lat: number;
   lng: number;
   zoom: number;
+  /** Every category except coliving. */
   place_count: number;
+  coworking_count: number;
+  cafe_count: number;
+  library_count: number;
+  coliving_count: number;
+  active_count: number;
+  hotel_count: number;
 }
 
 export interface MapPlace {

@@ -3,7 +3,7 @@ import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 import type { MyPlaceContribution } from '@/lib/types';
 
-import type { MarkerKind } from './types';
+import type { MapMarker, MarkerKind } from './types';
 
 /** Feather (MIT) and Lucide (ISC) icon paths used for pins on all platforms. */
 export const pinIconPaths: Record<MarkerKind, string> = {
@@ -25,14 +25,22 @@ export function pinColor(category: MarkerKind, forbidden = false): string {
 
 export const FORBIDDEN_PIN_OPACITY = 0.35;
 
+/** "2" … "9", then "9+": the badge on a pin that stands for several things. */
+export function pinCountLabel(count: number | undefined): string | null {
+  if (!count || count < 2) return null;
+  return count > 9 ? '9+' : String(count);
+}
+
 export function pinRingColor(mine: MyPlaceContribution | undefined): string | null {
   if (mine === 'photos') return colors.mineWithPhotos;
   if (mine === 'reviewed' || mine === 'photoOnly') return colors.mineReviewed;
   return null;
 }
 
-export function pinLabel(name: string, mine: MyPlaceContribution | undefined, forbidden = false): string {
+export function pinLabel({ name, mine, forbidden, dormant, count }: Pick<MapMarker, 'name' | 'mine' | 'forbidden' | 'dormant' | 'count'>): string {
   if (forbidden) return strings.map.pinWorkForbidden(name);
+  if (dormant) return strings.retreats.pinNothingSoon(name);
+  if (count && count > 1) return strings.retreats.pinDates(name, count);
   if (mine === 'photos') return strings.map.pinMineWithPhotos(name);
   if (mine === 'reviewed') return strings.map.pinMineReviewed(name);
   if (mine === 'photoOnly') return strings.map.pinMinePhotoOnly(name);
