@@ -8,7 +8,6 @@ import { CoffeeAccountCard } from '@/components/coffee/CoffeeAccountCard';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
-import { StreakCard } from '@/components/StreakCard';
 import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
@@ -29,7 +28,7 @@ export default function AccountRoute() {
 
 function AccountScreen() {
   const router = useRouter();
-  const { user, profile, isPlus, isAdmin, ownedPlaceIds, entitlement, favoriteIds, refresh, signOut } = useAuth();
+  const { user, profile, isAdmin, ownedPlaceIds, favoriteIds, refresh, signOut } = useAuth();
   const [name, setName] = useState(profile?.display_name ?? '');
   const [syncedName, setSyncedName] = useState(profile?.display_name ?? null);
   const [saving, setSaving] = useState(false);
@@ -72,9 +71,9 @@ function AccountScreen() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      const { storeSubscription } = await deleteAccount();
+      await deleteAccount();
       await signOut();
-      router.replace({ pathname: '/cities', params: { deleted: storeSubscription ? 'store' : '1' } });
+      router.replace({ pathname: '/cities', params: { deleted: '1' } });
     } catch {
       setDeleteError(strings.account.deleteAccountFailed);
       setDeleting(false);
@@ -154,7 +153,6 @@ function AccountScreen() {
         ) : null}
       </Card>
 
-      <StreakCard />
 
       {ownedPlaceIds.size > 0 ? (
         <Section title={strings.owner.areaTitle}>
@@ -209,29 +207,6 @@ function AccountScreen() {
       ) : null}
 
       {user ? <CoffeeAccountCard userId={user.id} /> : null}
-
-      <Card style={styles.plusCard}>
-        <View style={styles.plusRow}>
-          <View style={[styles.plusIcon, { backgroundColor: isPlus ? colors.plus : colors.bgMuted }]}>
-            <Icon name="star" size={18} color={isPlus ? colors.onAccent : colors.textMuted} />
-          </View>
-          <View style={styles.plusText}>
-            <Text variant="bodyStrong">{isPlus ? strings.account.plusActive : strings.account.plusInactive}</Text>
-            <Text variant="small" tone="muted">
-              {isPlus && entitlement?.current_period_end
-                ? entitlement.cancel_at_period_end
-                  ? strings.plus.endsOn(formatDate(entitlement.current_period_end))
-                  : strings.plus.renews(formatDate(entitlement.current_period_end))
-                : user?.email}
-            </Text>
-          </View>
-        </View>
-        <Button
-          title={isPlus ? strings.account.managePlus : strings.account.getPlus}
-          variant={isPlus ? 'secondary' : 'plus'}
-          onPress={() => router.push('/plus')}
-        />
-      </Card>
 
       <Section title={strings.account.displayName}>
         <Input
@@ -329,7 +304,6 @@ function AccountScreen() {
         <Button title={strings.common.signOut} variant="ghost" icon="log-out" onPress={() => signOut().then(() => router.replace('/'))} />
         {confirmDelete ? (
           <Notice tone="danger" title={strings.account.deleteAccountTitle} body={strings.account.deleteAccountBody}>
-            <Text variant="small">{strings.account.deleteAccountStoreNote}</Text>
             {deleteError ? (
               <Text variant="small" tone="danger">
                 {deleteError}

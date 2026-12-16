@@ -4,7 +4,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { getCoffeeCampaign, isCampaignOpen } from '@/lib/coffee';
-import { isSupabaseConfigured, isWebPaymentsConfigured } from '@/lib/env';
+import { isSupabaseConfigured } from '@/lib/env';
 import { categoryFromSlug, RANKING_COPY, RANKING_SLUGS } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, fontFamily, layout, spacing, typography } from '@/lib/theme';
@@ -14,9 +14,6 @@ export const LEGAL_LINKS: { label: string; href: Href }[] = [
   { label: strings.legal.privacy, href: '/privacy' },
   { label: strings.legal.terms, href: '/terms' },
   { label: strings.legal.ranking, href: '/how-rankings-work' },
-  { label: strings.legal.withdrawal, href: '/withdrawal' },
-  // § 312k BGB: must be reachable from every page as soon as subscriptions can be bought on the website.
-  ...(isWebPaymentsConfigured ? [{ label: strings.legal.cancel, href: '/cancel' as Href }] : []),
 ];
 
 export function SiteFooter({ extra }: { extra?: string | null }) {

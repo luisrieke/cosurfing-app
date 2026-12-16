@@ -13,6 +13,32 @@
     "https://[a-z0-9]+\\.supabase\\.co/storage/v1/object/public/.*",
   ]
 
+# Removed pages (leaderboard, Plus subscription, cancel and withdrawal pages) go to the home page.
+[[redirects]]
+  from = "/leaderboard"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/plus"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/plus/*"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/cancel"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/withdrawal"
+  to = "/"
+  status = 301
+
 # The map is the home page. Old /map links get a real 301 (query string kept) instead of the
 # client-side <Redirect> in app/map.tsx, so crawlers see a permanent redirect and index / instead.
 [[redirects]]

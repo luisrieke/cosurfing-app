@@ -10,17 +10,15 @@ import {
   useState,
 } from 'react';
 
-import { getEntitlement, getFavoriteIds, getMyOwnedPlaces, getProfile, setFavorite as persistFavorite } from './queries';
+import { getFavoriteIds, getMyOwnedPlaces, getProfile, setFavorite as persistFavorite } from './queries';
 import { supabase } from './supabase';
-import type { Entitlement, Profile } from './types';
+import type { Profile } from './types';
 
 interface AuthState {
   ready: boolean;
   session: Session | null;
   user: User | null;
   profile: Profile | null;
-  entitlement: Entitlement | null;
-  isPlus: boolean;
   isAdmin: boolean;
   /** Trusted contributor: new changes go live without admin review. */
   isLocalGuide: boolean;
@@ -39,8 +37,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(!supabase);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
-  const [isPlus, setIsPlus] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLocalGuide, setIsLocalGuide] = useState(false);
   const [ownedPlaceIds, setOwnedPlaceIds] = useState<Set<string>>(new Set());
@@ -51,18 +47,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const id = ++loadId.current;
     if (!user || !supabase) {
       setProfile(null);
-      setEntitlement(null);
-      setIsPlus(false);
       setIsAdmin(false);
       setIsLocalGuide(false);
       setOwnedPlaceIds(new Set());
       setFavoriteIds(new Set());
       return;
     }
-    const [profileRes, entitlementRes, plusRes, adminRes, guideRes, favRes, ownedRes] = await Promise.allSettled([
+    const [profileRes, adminRes, guideRes, favRes, ownedRes] = await Promise.allSettled([
       getProfile(user.id),
-      getEntitlement(user.id),
-      supabase.rpc('is_plus'),
       supabase.rpc('is_admin'),
       supabase.rpc('is_local_guide'),
       getFavoriteIds(user.id),
@@ -70,8 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
     if (id !== loadId.current) return;
     setProfile(profileRes.status === 'fulfilled' ? profileRes.value : null);
-    setEntitlement(entitlementRes.status === 'fulfilled' ? entitlementRes.value : null);
-    setIsPlus(plusRes.status === 'fulfilled' ? Boolean(plusRes.value.data) : false);
     setIsAdmin(adminRes.status === 'fulfilled' ? Boolean(adminRes.value.data) : false);
     setIsLocalGuide(guideRes.status === 'fulfilled' ? Boolean(guideRes.value.data) : false);
     setFavoriteIds(favRes.status === 'fulfilled' ? favRes.value : new Set());
@@ -143,8 +133,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       profile,
-      entitlement,
-      isPlus,
       isAdmin,
       isLocalGuide,
       ownedPlaceIds,
@@ -153,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       toggleFavorite,
       signOut,
     }),
-    [ready, session, profile, entitlement, isPlus, isAdmin, isLocalGuide, ownedPlaceIds, favoriteIds, refresh, toggleFavorite, signOut],
+    [ready, session, profile, isAdmin, isLocalGuide, ownedPlaceIds, favoriteIds, refresh, toggleFavorite, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

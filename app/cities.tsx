@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 
-import { AdSlot } from '@/components/AdSlot';
 import { CityCard } from '@/components/CityCard';
 import { CitySearch } from '@/components/CitySearch';
 import { DirectoryTabs } from '@/components/DirectoryTabs';
@@ -140,7 +139,7 @@ export default function CitiesScreen() {
           {deleted ? (
             <Notice
               tone="success"
-              body={deleted === 'store' ? `${strings.account.deleteAccountDone} ${strings.account.deleteAccountStoreNote}` : strings.account.deleteAccountDone}
+              body={strings.account.deleteAccountDone}
             />
           ) : null}
 
@@ -215,7 +214,6 @@ export default function CitiesScreen() {
                     ))}
                   </View>
                   {!user && rowIndex === Math.max(1, Math.ceil(8 / cols) - 1) ? <SignupGate style={styles.inlineGate} /> : null}
-                  {rowIndex === Math.ceil(24 / cols) - 1 ? <AdSlot /> : null}
                 </View>
               ))}
             </View>

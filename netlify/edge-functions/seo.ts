@@ -21,7 +21,7 @@ import {
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'plus', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 

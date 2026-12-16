@@ -2,9 +2,9 @@
 
 The best places to work in every big city, ranked. Every city with 500,000+ inhabitants plus curated nomad hotspots (~1,080 cities) gets a ranking of coworking spaces, laptop‑friendly cafés and libraries, with hard facts (measured Wi‑Fi speed, outlets, calls, day pass price, opening hours) and reviews from people who work there.
 
-Anyone can see the rankings, scores and hard facts. Review texts, detail ratings and the speed test history need a free account; Plus removes ads and unlocks all photos.
+Anyone can see the rankings, scores and hard facts. Review texts, detail ratings and the speed test history need a free account.
 
-One Expo codebase for **web (cosurfing.app), iOS and Android**. Supabase for data, auth and photos; Resend for email; Stripe (web) and RevenueCat (native) for the optional Plus subscription.
+One Expo codebase for **web (cosurfing.app), iOS and Android**. Supabase for data, auth and photos; Resend for email.
 
 ## Stack
 
@@ -14,7 +14,6 @@ One Expo codebase for **web (cosurfing.app), iOS and Android**. Supabase for dat
 | Map | MapLibre GL + OpenFreeMap tiles on web, `react-native-maps` on native (Apple Maps / Google Maps) |
 | Backend | Supabase: Postgres + RLS, Auth (email OTP), Storage, Edge Functions (Deno) |
 | Email | Resend (REST API from Edge Functions) |
-| Payments | Stripe Checkout + Customer Portal (web), RevenueCat (iOS/Android). Entitlements are written **only** by webhooks. |
 | Hosting | Netlify (`netlify.toml`), EAS for app builds |
 
 ## Project layout
@@ -34,8 +33,7 @@ app/                     Expo Router routes
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
-  account/               Level + points, favorites, reviews, Plus status
-  plus/                  Paywall + success page
+  account/               Level + points, favorites, reviews
   suggest.tsx            Suggest a place (signed in)
   admin/                 Admin area (guarded by is_admin()): cities + crawl status, places, reviews,
                          speed tests, suggestions, reports, waiting lists, venue owners
@@ -43,7 +41,7 @@ app/                     Expo Router routes
                          (owner_update_place only allows venue fields; every change is logged)
 src/
   components/            UI primitives, city ranking, place sections, speed test, sign-up gates, map
-  lib/                   theme, strings (all copy), supabase client, queries, auth, billing, funnel, speedtest
+  lib/                   theme, strings (all copy), supabase client, queries, auth, funnel, speedtest
   hooks/                 useQuery, usePaged, useBreakpoint, useUserLocation
 scripts/
   import-cities.mjs      GeoNames ≥500k + nomad hotspots + Wikimedia cover photos → cities + crawl queue
@@ -63,8 +61,8 @@ scripts/
   import-discovery-towns.mjs   Discovery candidates in "No city yet" → their GeoNames town as a new city (+ cover, hotel tile), then publishes them
 supabase/
   migrations/            Schema, RLS, RPCs, crawler schedule (applied to the project)
-  functions/             crawl-city, enrich-places, lookup-addresses, discover-places, verify-places, import-cities, waitlist, billing,
-                         stripe-webhook, revenuecat-webhook (_shared/web.ts: polite fetching and fact extraction)
+  functions/             crawl-city, enrich-places, lookup-addresses, discover-places, verify-places, import-cities, waitlist, account
+                         (_shared/web.ts: polite fetching and fact extraction)
 ```
 
 ## Local development
@@ -154,7 +152,7 @@ Hand-checked venues (like the Climbing District gyms in Paris) live in `scripts/
 
 Project: `cosurfing` (eu-central-1). Migrations in `supabase/migrations` are already applied, except `20261110180000_has_reviews_filter.sql` and `20261110200000_structured_opening_hours.sql` (apply both, in this order, with `supabase db push`; the second backfills about 32,000 places in one transaction, so run it at a quiet time). All Edge Functions are deployed.
 
-To reproduce elsewhere: `supabase link --project-ref <ref>`, `supabase db push`, add `crawler_secret` and `project_url` to Vault, run the city import, then `supabase functions deploy <name> --no-verify-jwt` for each function (they authenticate in code: public waitlist actions are rate‑limited, admin/billing actions verify the user's session, webhooks verify provider signatures/secrets).
+To reproduce elsewhere: `supabase link --project-ref <ref>`, `supabase db push`, add `crawler_secret` and `project_url` to Vault, run the city import, then `supabase functions deploy <name> --no-verify-jwt` for each function (they authenticate in code: public waitlist actions are rate‑limited, admin and account actions verify the user's session).
 
 ### Auth (email OTP)
 
@@ -180,16 +178,12 @@ Set in Dashboard → Edge Functions → Secrets (or `supabase secrets set`). `SU
 
 | Secret | Used by | Notes |
 | --- | --- | --- |
-| `SITE_URL` | waitlist, billing, cancel, moderation-notices | `https://cosurfing.app`; links in emails and Stripe return URLs |
-| `RESEND_API_KEY` | waitlist, cancel, moderation-notices | Until set, joining a waiting list returns `email_not_configured` and nothing is stored; moderation notices stay queued |
-| `RESEND_FROM` | waitlist, cancel, moderation-notices | Default `Luis from Cosurfing <luis@cosurfing.app>` |
-| `RESEND_REPLY_TO` | waitlist, cancel, moderation-notices | Monitored mailbox for replies (also the DSA contact point) |
-| `STRIPE_AUTOMATIC_TAX` | billing | `true` once Stripe Tax is set up: Checkout collects the billing address and charges VAT of the customer's country (OSS) |
-| `EMAIL_SANDBOX_TO` | waitlist, cancel, moderation-notices | **Testing safety net**: when set, every email is redirected to this address with the original recipient in the subject. Set it before any test, unset for production. |
+| `SITE_URL` | waitlist, moderation-notices | `https://cosurfing.app`; links in emails |
+| `RESEND_API_KEY` | waitlist, moderation-notices | Until set, joining a waiting list returns `email_not_configured` and nothing is stored; moderation notices stay queued |
+| `RESEND_FROM` | waitlist, moderation-notices | Default `Luis from Cosurfing <luis@cosurfing.app>` |
+| `RESEND_REPLY_TO` | waitlist, moderation-notices | Monitored mailbox for replies (also the DSA contact point) |
+| `EMAIL_SANDBOX_TO` | waitlist, moderation-notices | **Testing safety net**: when set, every email is redirected to this address with the original recipient in the subject. Set it before any test, unset for production. |
 | `RATE_LIMIT_SALT` | waitlist | Random string; IPs are only stored as salted hashes |
-| `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_WEEKLY`, `STRIPE_PRICE_ID_YEARLY`, `STRIPE_WEBHOOK_SECRET` | billing, stripe-webhook, account, cancel | See Stripe below |
-| `REVENUECAT_WEBHOOK_AUTH` | revenuecat-webhook | Shared secret RevenueCat sends in the `Authorization` header |
-| `ALLOW_DEV_ENTITLEMENTS` | billing | `true` only on a development project. Enables the clearly labelled "simulate Plus" toggle. Never set in production. |
 
 ## Resend
 
@@ -200,47 +194,12 @@ Set in Dashboard → Edge Functions → Secrets (or `supabase secrets set`). `SU
 
 Email flow: join → confirmation email (48 h token) → confirm → entry `verified` → ambassador email **"Help bring Cosurfing to {city}?"** from **Luis from Cosurfing** with the button **Book a chat with Luis** (https://cal.com/luisrieke/user-interview). Send status is stored per entry; failed sends are visible in **Admin → Waiting lists** and can be retried. Every ambassador email contains a one‑click leave link.
 
-## Plus (€0.99 / week or €29.99 / year)
+## Free account
 
-Visitors: rankings, work scores, star averages, all hard facts and all photos in full resolution. Written reviews are always shown blurred; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a home city and three quick ratings, and ends with a Plus offer.
-Free account: detail ratings, speed tests, points and levels, plus **3 review unlocks per day** (UTC day; an unlocked review stays unlocked). Ads are shown (labelled; development placeholder until a provider is configured).
-Plus: unlimited reviews and no ads, same status on every platform (entitlement lives in `public.entitlements`, keyed by user).
+Visitors: rankings, work scores, star averages and all hard facts. Written reviews are shown blurred and café cover photos only as previews; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a home city and three quick ratings.
+Free account: every written review, full photos, detail ratings, speed tests, points and levels. There is no paid tier (the Plus subscription, the leaderboard and weekly streaks were removed in `20261215120000_remove_leaderboard_streaks_plus.sql`; `is_plus()` now simply means "signed in").
 
-Protection is server‑side: `get_place_reviews()` returns review bodies only for the caller's own reviews, reviews in `review_unlocks`, Plus and admins; `unlock_review()` is the only writer of `review_unlocks` and enforces the daily limit (`review_unlock_limit()`); detail ratings and `get_place_speed_tests()` need a signed-in caller. Full photos live in the **private** `place-photos` bucket (storage RLS allows approved photos of published places for everyone) with 24 px previews in the public `place-previews` bucket.
-
-### Stripe (web)
-
-1. Create a product "Cosurfing Plus" with two recurring prices: €0.99 **weekly** → `STRIPE_PRICE_ID_WEEKLY` and €29.99 **yearly** → `STRIPE_PRICE_ID_YEARLY`. The checkout refuses a plan whose price id is missing (`plan_not_configured`).
-2. Enable the Customer Portal (Settings → Billing → Customer portal) so users can cancel.
-3. Add a webhook endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` → `STRIPE_WEBHOOK_SECRET`.
-4. Set `STRIPE_SECRET_KEY` and set `EXPO_PUBLIC_WEB_PAYMENTS=stripe` in the web build env so the paywall shows the real checkout button. This also puts the "Cancel contracts here" link (§ 312k BGB, page `/cancel`, function `cancel`) in the footer.
-5. Before the first sale: register for OSS, enable Stripe Tax with the origin address, then set `STRIPE_AUTOMATIC_TAX=true`.
-
-### RevenueCat (iOS / Android)
-
-1. Create the app(s), a weekly €0.99 and a yearly €29.99 subscription in App Store Connect / Play Console (same subscription group), an entitlement with the identifier **`plus`** attached to both, and a current offering with a **Weekly** and an **Annual** package. The paywall only shows plans the offering contains.
-2. Public SDK keys → `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`.
-3. Webhook: URL `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`, Authorization header value = `REVENUECAT_WEBHOOK_AUTH`.
-4. The app logs in to RevenueCat with the Supabase user id, so the webhook maps purchases to accounts.
-
-Until a provider is configured, the paywall says so and never shows a fake purchase. In `__DEV__` builds with `ALLOW_DEV_ENTITLEMENTS=true` on the server, a dashed **Development mode** box offers "Simulate Plus (no payment)" and stores the entitlement with `source = 'dev'`.
-
-### Plus waiting list (Tally, until payments are live)
-
-Set `EXPO_PUBLIC_PLUS_WAITLIST_URL` to a Tally form (`https://tally.so/r/<id>`) and the paywall on web, iOS and Android shows "Join the Plus waiting list" instead of a checkout, for signed-in users. The form is opened with `?email=…&user_id=…&plan=…&platform=…`; add hidden fields with exactly those names (and set the email field's pre-populate name to `email`) so every submission carries the Supabase user id. Turn on the form's self email notification (Integrations → Email notifications) to get an email per signup. Unset the variable to go back to the normal paywall.
-
-The live form is [Cosurfing Plus waiting list](https://tally.so/r/kb97qe) (Tally workspace Spacifik, edit at `https://tally.so/forms/kb97qe/edit`). It has the four hidden fields, prefills the email question from `email`, and emails the form owner on every signup. `EXPO_PUBLIC_PLUS_WAITLIST_URL=https://tally.so/r/kb97qe` is set on Netlify (all contexts); set it in EAS too before a native build.
-
-To unlock someone by hand, run in the Supabase SQL editor:
-
-```sql
-insert into public.entitlements (user_id, status, source, current_period_end)
-values ('<user_id from the submission>', 'active', 'manual', now() + interval '1 year')
-on conflict (user_id) do update
-  set status = 'active', source = 'manual', current_period_end = excluded.current_period_end;
-```
-
-Use `current_period_end = null` for no end date, and `status = 'inactive'` to take it back.
+Protection is server‑side: `get_place_reviews()` returns review bodies only to signed-in callers; detail ratings and `get_place_speed_tests()` need a signed-in caller. Full photos live in the **private** `place-photos` bucket (storage RLS allows approved photos of published places for everyone) with 24 px previews in the public `place-previews` bucket.
 
 ## Early Contributors coffee program
 
@@ -261,7 +220,6 @@ MapLibre loads its worker from a separate file that Metro cannot resolve, so `sc
 ## Remaining setup (not possible without credentials)
 
 - Resend domain + API key and `RESEND_REPLY_TO`; test with `EMAIL_SANDBOX_TO` first.
-- Stripe product/price/webhook; RevenueCat apps/entitlement/webhook.
 - Supabase Auth OTP template with `{{ .Token }}`, redirect URLs, custom SMTP.
 - First admin row. Places come from the crawler; add photos only when you have the rights to them.
 - Google Maps Android key, EAS project id, store listings.
@@ -272,6 +230,6 @@ MapLibre loads its worker from a separate file that Metro cannot resolve, so `sc
 - Only data that is known is shown; unknown facts render as "Unknown", never invented.
 - Every crawled fact names its source (OpenStreetMap or the venue's website, with the quoted sentence).
 - Account gating is enforced in the database RPCs, not only in the UI.
-- Service keys, Resend and payment secrets exist only in Edge Function secrets.
+- Service keys and Resend secrets exist only in Edge Function secrets.
 - Public forms are validated server‑side (honeypot, rate limits, token hashing).
-- Plus status is never set by the client; integrations are never shown as working when they are not configured.
+- Integrations are never shown as working when they are not configured.

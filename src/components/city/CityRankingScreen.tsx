@@ -13,7 +13,6 @@ import {
   View,
 } from 'react-native';
 
-import { AdSlot } from '@/components/AdSlot';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SearchField } from '@/components/SearchField';
 import { Shade } from '@/components/Shade';
@@ -246,7 +245,6 @@ export function CityRankingScreen({
               style={styles.gate}
             />
           ) : null}
-          {i === 19 ? <AdSlot /> : null}
         </View>
       ))}
     </Glass>

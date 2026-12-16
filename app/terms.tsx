@@ -66,35 +66,27 @@ const CLAUSES: LegalClause[] = [
     ],
   },
   {
-    title: '7. Cosurfing Plus',
-    paragraphs: [
-      'Cosurfing Plus is a paid subscription that unlocks additional content. Purchases in the iOS or Android app are handled by Apple or Google under their terms and are cancelled in your App Store or Google Play settings. Purchases on the web are processed by Stripe. Price, billing period and renewal are shown before you buy; all prices include VAT.',
-      'A web subscription renews automatically for the same period until you cancel it. You can cancel at any time with effect from the end of the current billing period, under Account → Manage subscription or on the page “Cancel contract”, which you can reach from every page without signing in.',
-      'Consumers have a statutory right of withdrawal, explained on the page “Right of withdrawal”.',
-    ],
-  },
-  {
-    title: '8. Acceptable use',
+    title: '7. Acceptable use',
     paragraphs: [
       'Do not scrape, copy or systematically extract data from Cosurfing, interfere with the service, create fake accounts, or try to manipulate reviews, speed tests or rankings.',
     ],
   },
   {
-    title: '9. Liability',
+    title: '8. Liability',
     paragraphs: [
       'We are liable without limitation for intent and gross negligence, for injury to life, body or health, and under the German Product Liability Act. For slight negligence we are only liable for breaches of essential contractual obligations (obligations whose fulfilment makes the proper use of the service possible in the first place and on which you may regularly rely), limited to the typical, foreseeable damage. Otherwise our liability is excluded.',
-      'We may change, restrict or discontinue free features. Features included in a paid Plus subscription stay available for the period you paid for.',
+      'We may change, restrict or discontinue free features.',
     ],
   },
   {
-    title: '10. Changes to these Terms',
+    title: '9. Changes to these Terms',
     paragraphs: [
       'We may change these Terms for valid reasons, for example new features, changes in the law or court decisions. We will show signed-in users the new version in the app at least 30 days before it takes effect, except where a change is required by law sooner, and ask you to accept it.',
-      'New Terms only apply to you once you accept them. If you do not accept, the previous version keeps applying. In that case we may end the use agreement for free features with two weeks’ notice; a paid subscription can then be ended at the end of its current period.',
+      'New Terms only apply to you once you accept them. If you do not accept, the previous version keeps applying. In that case we may end the use agreement with two weeks’ notice.',
     ],
   },
   {
-    title: '11. Governing law',
+    title: '10. Governing law',
     paragraphs: [
       'German law applies, excluding the UN Convention on Contracts for the International Sale of Goods. If you are a consumer, mandatory consumer protection rules of the country where you live remain unaffected. If you are a merchant, the place of jurisdiction is Berlin. If any provision is invalid, the rest of these Terms remain valid.',
     ],
