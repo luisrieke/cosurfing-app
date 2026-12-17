@@ -1244,12 +1244,12 @@ export const strings = {
     yourNotes: 'Your Wi‑Fi tips',
   },
   photos: {
-    add: 'Add photos',
-    title: 'Add photos of this place',
+    add: 'Add photos & videos',
+    title: 'Add photos & videos of this place',
     rules:
-      'Show the workspace: desks, seating, power outlets, the view. Only photos you took yourself, no recognizable people, no screens with private content.',
-    reviewNote: 'Photos appear after a quick review.',
-    choose: 'Choose photos',
+      'Show the place: the workspace, the rooms, the view, what a day there looks like. Only photos and videos you took yourself or have the rights to, no screens with private content.',
+    reviewNote: 'They appear after a quick review.',
+    choose: 'Choose photos & videos',
     perUpload: (max: number) => `Up to ${max} photos at a time.`,
     skipped: (max: number, skipped: number) =>
       `You can add up to ${max} photos at a time, so ${skipped === 1 ? '1 photo was' : `${skipped} photos were`} left out. Add ${skipped === 1 ? 'it' : 'them'} in another round.`,
@@ -1259,17 +1259,15 @@ export const strings = {
     thanks: (n: number) =>
       n === 1 ? 'Thanks! Your photo will appear after review.' : `Thanks! Your ${n} photos will appear after review.`,
     thanksLive: (n: number) => (n === 1 ? 'Thanks! Your photo is live.' : `Thanks! Your ${n} photos are live.`),
-    // Owners, organizers and admins: whole shoots, photos and videos.
-    addMedia: 'Add photos & videos',
-    titleMedia: 'Add photos & videos of this place',
-    chooseMedia: 'Choose photos & videos',
     mediaRules: (max: number, maxVideoMb: number) =>
-      `Pick as many as you like, up to ${max} at a time. Videos up to ${maxVideoMb} MB each; MP4 or MOV from a phone works best. Everything goes live right away.`,
+      `Pick as many as you like, up to ${max} at a time. Videos up to ${maxVideoMb} MB each; MP4 or MOV from a phone works best.`,
     dropHere: 'Or drop photos and videos here',
     dropHerePhotos: 'Or drop photos here',
     uploadingMedia: (n: number, total: number) => `Uploaded ${n} of ${total}…`,
     keepOpenMedia: 'Keep this page open until everything is uploaded. Videos take a while.',
-    thanksMedia: (n: number) => (n === 1 ? '1 file is live.' : `${n} photos and videos are live.`),
+    thanksMedia: (n: number) => (n === 1 ? 'Thanks! It is live.' : `Thanks! ${n} photos and videos are live.`),
+    thanksMediaReview: (n: number) =>
+      n === 1 ? 'Thanks! It will appear after review.' : `Thanks! Your ${n} photos and videos will appear after review.`,
     failed: (items: string[]) =>
       `${items.length === 1 ? '1 file' : `${items.length} files`} could not be uploaded: ${items.slice(0, 5).join(', ')}${items.length > 5 ? '…' : ''}`,
     rejected: (items: string[], maxVideoMb: number) =>
@@ -1939,6 +1937,8 @@ export const strings = {
     photosHint: 'Photos uploaded by users. Approved photos appear on the place page; rejected ones are deleted.',
     approvePhoto: 'Approve',
     rejectPhoto: 'Reject',
+    approveAll: (n: number) => `Approve all ${n}`,
+    approveAllConfirm: (n: number) => `Approve all ${n} pending items from this person?`,
     uploadedBy: (name: string) => `By ${name}`,
     cityCovers: 'City covers',
     cityCoversRow: 'Approve cover photos suggested for city pages',

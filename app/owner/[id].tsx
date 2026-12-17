@@ -26,7 +26,7 @@ import {
   type WeeklyHours,
 } from '@/lib/hours';
 import { formatLaptopWeekSummary, formatWeekSummary } from '@/lib/hoursText';
-import { MAX_OWNER_MEDIA_PER_UPLOAD } from '@/lib/photoUpload';
+import { MAX_PLACE_MEDIA_PER_UPLOAD } from '@/lib/photoUpload';
 import { type OwnerPatch, ownerGetPhotos, ownerGetPlace, ownerHidePhoto, ownerReorderPhotos, ownerUpdatePlace } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -413,7 +413,7 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
   const upload = useMediaUpload({
     placeId: place.id,
     userId: user?.id ?? null,
-    limit: MAX_OWNER_MEDIA_PER_UPLOAD,
+    limit: MAX_PLACE_MEDIA_PER_UPLOAD,
     videos: true,
     onUploaded: () => photos.refetch(true),
   });
@@ -474,7 +474,7 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
       }
     >
       <Text variant="small" tone="muted">
-        {o.photosHint} {strings.photos.mediaRules(MAX_OWNER_MEDIA_PER_UPLOAD, MAX_VIDEO_MB)}
+        {o.photosHint} {strings.photos.mediaRules(MAX_PLACE_MEDIA_PER_UPLOAD, MAX_VIDEO_MB)}
       </Text>
       {error ? <Notice tone="danger" body={error} /> : null}
       {upload.sent > 0 ? <Notice tone="success" body={strings.photos.thanksMedia(upload.sent)} /> : null}

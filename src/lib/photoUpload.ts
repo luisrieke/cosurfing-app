@@ -18,10 +18,8 @@ import type { MenuKind } from './types';
 export const FULL_WIDTH = 1600;
 export const PREVIEW_WIDTH = 24;
 export const MAX_USER_PHOTOS_PER_UPLOAD = 5;
-/** "Add photos" on a place page; the pending-review cap in place_photos_pending_limit() matches it. */
-export const MAX_PLACE_PHOTOS_PER_UPLOAD = 25;
-/** Owners and admins upload whole shoots (photos and videos) in one go. */
-export const MAX_OWNER_MEDIA_PER_UPLOAD = 200;
+/** Photos and videos per round for anyone; the pending-review cap in place_photos_pending_limit() matches it. */
+export const MAX_PLACE_MEDIA_PER_UPLOAD = 200;
 /** Matches the place-photos bucket's file_size_limit (20261217142947_place_videos.sql). */
 export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 /** Photos and videos uploading at the same time; a whole shoot goes up several times faster than one by one. */
@@ -505,7 +503,7 @@ export async function deletePlacePhoto(photo: { id: string; full_path: string; p
 }
 
 // ---------------------------------------------------------------------------
-// Bulk photos and videos (place owners, organizers, admins; members get photos only)
+// Bulk photos and videos for everyone; members' uploads wait for review
 // ---------------------------------------------------------------------------
 
 /**

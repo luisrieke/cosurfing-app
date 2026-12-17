@@ -762,17 +762,16 @@ export async function getPendingContributions(): Promise<PendingContribution[]> 
   return (data ?? []) as PendingContribution[];
 }
 
-/** Signed full-resolution URLs for photos in the moderation queue, keyed by photo id. */
-export async function getPendingPhotoUrls(photoIds: string[]): Promise<Map<string, string>> {
-  const urls = new Map<string, string>();
+/** Signed full-resolution URLs (and, for videos, the video URL) for photos in the moderation queue, keyed by photo id. */
+export async function getPendingPhotoUrls(photoIds: string[]): Promise<Map<string, { image: string | null; video: string | null }>> {
+  const urls = new Map<string, { image: string | null; video: string | null }>();
   if (photoIds.length === 0) return urls;
-  const { data, error } = await requireSupabase().from('place_photos').select('id, full_path').in('id', photoIds);
+  const { data, error } = await requireSupabase().from('place_photos').select('id, full_path, video_path').in('id', photoIds);
   throwIf(error);
-  const rows = (data ?? []) as { id: string; full_path: string }[];
-  const signed = await signedPhotoUrls(rows.map((r) => r.full_path));
+  const rows = (data ?? []) as { id: string; full_path: string; video_path: string | null }[];
+  const signed = await signedPhotoUrls(rows.flatMap((r) => (r.video_path ? [r.full_path, r.video_path] : [r.full_path])));
   for (const row of rows) {
-    const url = signed.get(row.full_path);
-    if (url) urls.set(row.id, url);
+    urls.set(row.id, { image: signed.get(row.full_path) ?? null, video: row.video_path ? (signed.get(row.video_path) ?? null) : null });
   }
   return urls;
 }
@@ -1284,6 +1283,7 @@ export interface PendingPhoto {
   place_id: string;
   full_path: string;
   preview_path: string;
+  video_path: string | null;
   created_at: string;
   rights_accepted_at: string | null;
   place: Pick<Place, 'id' | 'name' | 'slug'> | null;
@@ -1293,7 +1293,7 @@ export interface PendingPhoto {
 export async function adminGetPendingPhotos(): Promise<PendingPhoto[]> {
   const { data, error } = await requireSupabase()
     .from('place_photos')
-    .select('id, place_id, full_path, preview_path, created_at, rights_accepted_at, place:places(id, name, slug), uploader:profiles(display_name)')
+    .select('id, place_id, full_path, preview_path, video_path, created_at, rights_accepted_at, place:places(id, name, slug), uploader:profiles(display_name)')
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
     .limit(100);

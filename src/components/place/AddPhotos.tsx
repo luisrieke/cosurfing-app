@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { MAX_VIDEO_MB, MediaDropZone, useMediaUpload } from '@/components/place/useMediaUpload';
 import { Button, Notice, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { MAX_OWNER_MEDIA_PER_UPLOAD, MAX_PLACE_PHOTOS_PER_UPLOAD } from '@/lib/photoUpload';
+import { MAX_PLACE_MEDIA_PER_UPLOAD } from '@/lib/photoUpload';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -18,17 +18,16 @@ interface AddPhotosProps {
 }
 
 /**
- * "Add photos" for signed-in users: pick, upload as pending (admins and local guides go live right away).
- * The place's owners (organizers, venues) and admins can add whole shoots, videos included.
+ * "Add photos & videos" for signed-in users: whole shoots at once, videos included. Members' uploads
+ * wait for review; the place's owners, local guides and admins go live right away.
  * Usage rights are covered by the Terms accepted at sign-up.
  */
 export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosProps) {
   const { isAdmin, isLocalGuide, ownedPlaceIds } = useAuth();
-  const isOwner = isAdmin || ownedPlaceIds.has(placeId);
-  const goesLive = isOwner || isLocalGuide;
-  const limit = isOwner ? MAX_OWNER_MEDIA_PER_UPLOAD : MAX_PLACE_PHOTOS_PER_UPLOAD;
+  const goesLive = isAdmin || isLocalGuide || ownedPlaceIds.has(placeId);
+  const limit = MAX_PLACE_MEDIA_PER_UPLOAD;
   const [open, setOpen] = useState(false);
-  const upload = useMediaUpload({ placeId, userId, limit, videos: isOwner, onUploaded });
+  const upload = useMediaUpload({ placeId, userId, limit, videos: true, onUploaded });
 
   const start = () => {
     if (!userId) {
@@ -42,26 +41,26 @@ export function AddPhotos({ placeId, userId, onSignIn, onUploaded }: AddPhotosPr
   if (!open) {
     return (
       <View style={styles.wrap}>
-        <Button title={isOwner ? strings.photos.addMedia : strings.photos.add} icon="camera" variant="secondary" size="sm" onPress={start} style={styles.selfStart} />
+        <Button title={strings.photos.add} icon="camera" variant="secondary" size="sm" onPress={start} style={styles.selfStart} />
       </View>
     );
   }
 
   return (
     <View style={styles.panel}>
-      <Text variant="bodyStrong">{isOwner ? strings.photos.titleMedia : strings.photos.title}</Text>
+      <Text variant="bodyStrong">{strings.photos.title}</Text>
       <Text variant="small" tone="muted">
-        {isOwner ? strings.photos.mediaRules(limit, MAX_VIDEO_MB) : `${strings.photos.rules} ${strings.photos.perUpload(limit)}`}
+        {strings.photos.rules} {strings.photos.mediaRules(limit, MAX_VIDEO_MB)}
         {goesLive ? '' : ` ${strings.photos.reviewNote}`}
       </Text>
       {upload.sent > 0 ? (
-        <Notice tone="success" body={isOwner ? strings.photos.thanksMedia(upload.sent) : goesLive ? strings.photos.thanksLive(upload.sent) : strings.photos.thanks(upload.sent)} />
+        <Notice tone="success" body={goesLive ? strings.photos.thanksMedia(upload.sent) : strings.photos.thanksMediaReview(upload.sent)} />
       ) : null}
       {upload.status}
-      <MediaDropZone onFiles={upload.drop} videos={isOwner} disabled={upload.busy}>
+      <MediaDropZone onFiles={upload.drop} videos disabled={upload.busy}>
         <View style={styles.actions}>
           <Button
-            title={isOwner ? strings.photos.chooseMedia : strings.photos.choose}
+            title={strings.photos.choose}
             icon="image"
             loading={upload.busy}
             disabled={upload.busy}

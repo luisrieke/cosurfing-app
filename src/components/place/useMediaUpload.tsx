@@ -13,7 +13,7 @@ interface Options {
   userId: string | null;
   /** Most files per round. */
   limit: number;
-  /** Lets people pick videos too (owners, organizers, admins). */
+  /** Lets people pick videos as well as photos. */
   videos: boolean;
   /** Called once a round put at least one file up, so the page can refetch its gallery. */
   onUploaded?: () => void | Promise<void>;

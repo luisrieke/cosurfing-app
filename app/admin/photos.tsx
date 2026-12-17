@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AdminShell } from '@/components/admin/AdminShell';
+import { PlaceVideo } from '@/components/PlaceVideo';
 import { Button, Card, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
@@ -14,10 +15,10 @@ import { signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
-async function loadPending(): Promise<(PendingPhoto & { url: string | null })[]> {
+async function loadPending(): Promise<(PendingPhoto & { url: string | null; videoUrl: string | null })[]> {
   const photos = await adminGetPendingPhotos();
-  const urls = await signedPhotoUrls(photos.map((p) => p.full_path));
-  return photos.map((p) => ({ ...p, url: urls.get(p.full_path) ?? null }));
+  const urls = await signedPhotoUrls(photos.flatMap((p) => (p.video_path ? [p.full_path, p.video_path] : [p.full_path])));
+  return photos.map((p) => ({ ...p, url: urls.get(p.full_path) ?? null, videoUrl: p.video_path ? (urls.get(p.video_path) ?? null) : null }));
 }
 
 export default function AdminPhotos() {
@@ -58,7 +59,9 @@ export default function AdminPhotos() {
         <View style={styles.grid}>
           {(photos.data ?? []).map((p) => (
             <Card key={p.id} style={styles.card}>
-              {p.url ? (
+              {p.videoUrl ? (
+                <PlaceVideo uri={p.videoUrl} autoPlay={false} style={styles.image} />
+              ) : p.url ? (
                 <Image source={{ uri: p.url }} style={styles.image} contentFit="cover" />
               ) : (
                 <View style={[styles.image, styles.missing]} />
