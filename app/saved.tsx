@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { CollectionList } from '@/components/CollectionList';
 import { PlaceListRow, PlaceListRowSkeleton } from '@/components/PlaceListRow';
 import { BookmarkIcon } from '@/components/SaveButton';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -99,6 +100,14 @@ export default function SavedScreen() {
           <Glass variant="strong" style={styles.card}>
             {content}
           </Glass>
+          {user ? (
+            <View style={styles.collections}>
+              <Text variant="heading">{strings.collections.yours}</Text>
+              <Glass variant="strong" style={[styles.card, styles.collectionsCard]}>
+                <CollectionList userId={user.id} own />
+              </Glass>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       <SiteHeader />
@@ -127,6 +136,12 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing.sm,
     borderRadius: radius.lg,
+  },
+  collections: {
+    gap: spacing.sm,
+  },
+  collectionsCard: {
+    padding: spacing.md,
   },
   empty: {
     alignItems: 'center',

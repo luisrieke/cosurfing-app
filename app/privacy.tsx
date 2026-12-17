@@ -44,7 +44,7 @@ const CLAUSES: LegalClause[] = [
     title: '5. Your account',
     paragraphs: [
       'To create an account we need your email address. We send you a one-time code to sign in. We store the date and the version of the Terms of Use you accepted. Legal basis: Art. 6 (1) (b) GDPR (contract).',
-      'During onboarding you can add a display name, a profile picture and your home cities. Your display name, profile picture, level, points and your published places, reviews and photos are shown on your public profile and next to your contributions. Your email address is never shown to other users.',
+      'During onboarding you can add a display name, a profile picture and your home cities. Your display name, profile picture, level, points and your published places, reviews, photos and collections are shown on your public profile and next to your contributions. Collections are public lists of places: anyone with the link can see them with your display name, and search engines can list them. The places you save to your Saved list stay private. Your email address is never shown to other users.',
       'Sign-in and account emails are sent through Supabase.',
     ],
   },
@@ -101,7 +101,7 @@ const CLAUSES: LegalClause[] = [
   {
     title: '11. How long we keep data',
     paragraphs: [
-      'Account data is kept until you delete your account. When you delete it, we delete your sign-in data, profile, profile picture, reviews and ratings, saved places, facts, speed tests, menus, offers, Wi‑Fi tips, suggestions and reports. Photos of places stay on Cosurfing without your name, as described in the Terms of Use. Data we must keep by law (such as payment records of the coffee program) is kept for the period required, then deleted. Technical rate-limit entries are deleted after 7 days.',
+      'Account data is kept until you delete your account. When you delete it, we delete your sign-in data, profile, profile picture, reviews and ratings, saved places, collections, facts, speed tests, menus, offers, Wi‑Fi tips, suggestions and reports. Photos of places stay on Cosurfing without your name, as described in the Terms of Use. Data we must keep by law (such as payment records of the coffee program) is kept for the period required, then deleted. Technical rate-limit entries are deleted after 7 days.',
     ],
   },
   {

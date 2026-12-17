@@ -30,6 +30,7 @@ app/                     Expo Router routes
                          state from cities.region (slug "<region>-<country>"); opened from the search
                          (get_area, get_area_ranking, get_area_cities, list_areas)
   place/[slug]/          Place profile (score, hard facts, website facts, reviews, speed test), review form, report
+                         + "Who’s been here" check-ins (dates at a place or a pop-up: here now, going, been here)
   feed.tsx               Community feed: new photos, reviews, retreat reviews and speed tests from members, newest
                          first; one post per member, place (or retreat) and day (get_feed). Signed-out visitors see
                          anonymous posts without texts or speed tests, like on place pages. Signed-in members land

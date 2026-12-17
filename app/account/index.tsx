@@ -8,6 +8,7 @@ import { CoffeeAccountCard } from '@/components/coffee/CoffeeAccountCard';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
+import { CollectionList } from '@/components/CollectionList';
 import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
@@ -277,6 +278,10 @@ function AccountScreen() {
             ))}
           </View>
         )}
+      </Section>
+
+      <Section title={strings.collections.yours}>
+        {user ? <CollectionList userId={user.id} own /> : null}
       </Section>
 
       <Section title={strings.account.myReviews}>
