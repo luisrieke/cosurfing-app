@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { CheckIns } from '@/components/CheckIns';
 import { InquiryButton } from '@/components/Inquiry';
 import { retreatPhaseLabel } from '@/components/map/RetreatSheet';
 import { RatingBars, RatingDistribution } from '@/components/place/PlaceSections';
@@ -279,6 +280,12 @@ export default function RetreatScreen() {
               ) : null}
 
               {!wide ? <Section title={p.location}>{mapPreview}</Section> : null}
+
+              <CheckIns
+                target={{ retreatId: retreat.id }}
+                retreatDates={{ starts_on: retreat.starts_on, ends_on: retreat.ends_on }}
+                disabled={!retreat.published}
+              />
 
               <Section
                 title={p.details}

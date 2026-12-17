@@ -1,3 +1,4 @@
+import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
@@ -2597,4 +2598,41 @@ export async function adminSaveRetreat(id: string | null, input: RetreatInput): 
 export async function adminDeleteRetreat(id: string): Promise<void> {
   const { error } = await requireSupabase().from('retreats').delete().eq('id', id);
   throwIf(error);
+}
+
+// ---------------------------------------------------------------------------
+// Check-ins: who has been, is or will be at a place or a pop-up
+// ---------------------------------------------------------------------------
+
+export type CheckInTarget = { placeId: string } | { retreatId: string };
+
+function targetColumns(target: CheckInTarget): { place_id: string | null; retreat_id: string | null } {
+  return 'placeId' in target ? { place_id: target.placeId, retreat_id: null } : { place_id: null, retreat_id: target.retreatId };
+}
+
+export async function getCheckIns(target: CheckInTarget): Promise<CheckIn[]> {
+  const cols = targetColumns(target);
+  const { data, error } = await requireSupabase().rpc('get_check_ins', { p_place_id: cols.place_id, p_retreat_id: cols.retreat_id });
+  throwIf(error);
+  return (data ?? []) as CheckIn[];
+}
+
+export async function saveCheckIn(userId: string, target: CheckInTarget, input: CheckInInput, id?: string | null): Promise<void> {
+  const sb = requireSupabase();
+  const row = { starts_on: input.starts_on.trim(), ends_on: input.ends_on.trim(), note: input.note.trim() || null };
+  const { error } = id
+    ? await sb.from('check_ins').update(row).eq('id', id)
+    : await sb.from('check_ins').insert({ ...row, ...targetColumns(target), user_id: userId });
+  throwIf(error);
+}
+
+export async function deleteCheckIn(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('check_ins').delete().eq('id', id);
+  throwIf(error);
+}
+
+export async function getProfileCheckIns(userId: string): Promise<ProfileCheckIn[]> {
+  const { data, error } = await requireSupabase().rpc('get_profile_check_ins', { p_user: userId });
+  throwIf(error);
+  return (data ?? []) as ProfileCheckIn[];
 }
