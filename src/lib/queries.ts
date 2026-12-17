@@ -63,7 +63,12 @@ import type {
   ProfilePhotoRow,
   ProfilePlace,
   ProfileReviewRow,
+  ProfileLinks,
+  ProfileTrip,
   PublicProfile,
+  RelationshipStatus,
+  TripInput,
+  UserCollection,
   PendingContribution,
   RankedPlace,
   RankingFilters,
@@ -732,7 +737,46 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
     is_guide: Boolean(row.is_guide),
     guide_revoked: Boolean(row.guide_revoked),
     first_review_count: Number(row.first_review_count ?? 0),
+    links: row.links && typeof row.links === 'object' ? row.links : {},
+    like_count: Number(row.like_count ?? 0),
+    trip_count: Number(row.trip_count ?? 0),
+    country_count: Number(row.country_count ?? 0),
+    collection_count: Number(row.collection_count ?? 0),
   };
+}
+
+/** A member's travels; empty for visitors without an account. */
+export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
+  const { data, error } = await requireSupabase().rpc('get_profile_trips', { p_user: userId });
+  throwIf(error);
+  return (data ?? []) as ProfileTrip[];
+}
+
+export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = tripId
+    ? await sb.from('trips').update(input).eq('id', tripId)
+    : await sb.from('trips').insert({ ...input, user_id: userId });
+  throwIf(error);
+}
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  const { error } = await requireSupabase().from('trips').delete().eq('id', tripId);
+  throwIf(error);
+}
+
+export async function setPhotoLike(photoId: string, liked: boolean): Promise<{ liked: boolean; like_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_photo_like', { p_photo: photoId, p_liked: liked });
+  throwIf(error);
+  const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+  return { liked: Boolean(row?.liked), like_count: Number(row?.like_count ?? 0) };
+}
+
+/** Public collections of a member (plus hidden ones for the owner), newest first. */
+export async function getUserCollections(userId: string): Promise<UserCollection[]> {
+  const { data, error } = await requireSupabase().rpc('get_user_collections', { p_user: userId });
+  throwIf(error);
+  return ((data ?? []) as UserCollection[]).map((c) => ({ ...c, place_count: Number(c.place_count) }));
 }
 
 export async function getProfilePlaces(userId: string): Promise<ProfilePlace[]> {
@@ -750,7 +794,11 @@ export async function getProfileReviews(userId: string): Promise<ProfileReviewRo
 export async function getProfilePhotos(userId: string): Promise<ProfilePhotoRow[]> {
   const { data, error } = await requireSupabase().rpc('get_profile_photos', { p_user: userId });
   throwIf(error);
-  return (data ?? []) as ProfilePhotoRow[];
+  return ((data ?? []) as ProfilePhotoRow[]).map((p) => ({
+    ...p,
+    like_count: Number(p.like_count ?? 0),
+    liked: Boolean(p.liked),
+  }));
 }
 
 export async function getPendingContributions(): Promise<PendingContribution[]> {
@@ -947,6 +995,9 @@ export async function updateProfile(
     avatar_path?: string | null;
     onboarded_at?: string | null;
     email_nudges?: boolean;
+    bio?: string | null;
+    relationship_status?: RelationshipStatus | null;
+    links?: ProfileLinks;
   },
 ): Promise<void> {
   const { error } = await requireSupabase().from('profiles').update(patch).eq('id', userId);

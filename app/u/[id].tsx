@@ -1,10 +1,13 @@
-import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
+import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
+import { PhotoGrid } from '@/components/profile/PhotoGrid';
+import { PhotoPostViewer } from '@/components/profile/PhotoPostViewer';
+import { TravelsTab } from '@/components/profile/TravelsTab';
 import { Stars } from '@/components/Reviews';
 import { ReportButton } from '@/components/ReportButton';
 import { LevelMark, UserAvatar } from '@/components/UserBadge';
@@ -12,12 +15,12 @@ import { type MapHandle, PlacesMap } from '@/components/map';
 import {
   Badge,
   Button,
-  Card,
   CategoryBadge,
   EmptyState,
+  Icon,
+  type IconName,
   Notice,
   Screen,
-  Section,
   Skeleton,
   Text,
   TopBar,
@@ -27,19 +30,46 @@ import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
-import { confirmedPoints, GUIDE_POINTS, levelFor } from '@/lib/levels';
 import {
   getProfilePhotos,
   getProfilePlaces,
   getProfileReviews,
+  getProfileTrips,
   getPublicProfile,
+  getUserCollections,
   setGuideRevoked,
+  setPhotoLike,
   unlockReview,
 } from '@/lib/queries';
-import { avatarUrl, previewUrl, signedPhotoUrls } from '@/lib/storage';
+import { shareLink, siteLink } from '@/lib/share';
+import { compactCount, visibleProfileLinks } from '@/lib/social';
+import { avatarUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { PlaceCategory } from '@/lib/types';
+import type { PlaceCategory, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
+
+type Tab = 'photos' | 'travels' | 'collections' | 'places' | 'reviews';
+
+const TABS: { key: Tab; icon: IconName; label: string }[] = [
+  { key: 'photos', icon: 'grid', label: strings.profile.tabPhotos },
+  { key: 'travels', icon: 'globe', label: strings.profile.tabTravels },
+  { key: 'collections', icon: 'bookmark', label: strings.profile.tabCollections },
+  { key: 'places', icon: 'map-pin', label: strings.profile.tabPlaces },
+  { key: 'reviews', icon: 'star', label: strings.profile.tabReviews },
+];
+
+const LINK_ICONS: Record<ProfileLinkKey, IconName> = {
+  instagram: 'instagram',
+  tiktok: 'music',
+  youtube: 'youtube',
+  linkedin: 'linkedin',
+  x: 'twitter',
+  website: 'link',
+};
+
+function isTab(value: unknown): value is Tab {
+  return typeof value === 'string' && TABS.some((t) => t.key === value);
+}
 
 export default function ProfileRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,19 +77,37 @@ export default function ProfileRoute() {
   return <ProfileScreen userId={userId} />;
 }
 
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={styles.stat} accessibilityRole={onPress ? 'button' : undefined}>
+      <Text variant="heading">{compactCount(value)}</Text>
+      <Text variant="caption" tone="muted">
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function ProfileScreen({ userId }: { userId: string }) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab: Tab = isTab(params.tab) ? params.tab : 'photos';
+  const setTab = (next: Tab) => router.setParams({ tab: next === 'photos' ? undefined : next });
+
   const { user, isAdmin } = useAuth();
-  const profile = useQuery(`profile:${userId}`, () => getPublicProfile(userId), Boolean(userId));
-  const places = useQuery(`profile-places:${userId}:${user?.id ?? ''}`, () => getProfilePlaces(userId), Boolean(userId));
-  const reviews = useQuery(`profile-reviews:${userId}:${user?.id ?? ''}`, () => getProfileReviews(userId), Boolean(userId));
-  const photos = useQuery(`profile-photos:${userId}:${user?.id ?? ''}`, () => getProfilePhotos(userId), Boolean(userId));
-  const photoRows = photos.data ?? [];
+  const viewer = user?.id ?? '';
+  const profile = useQuery(`profile:${userId}:${viewer}`, () => getPublicProfile(userId), Boolean(userId));
+  const places = useQuery(`profile-places:${userId}:${viewer}`, () => getProfilePlaces(userId), Boolean(userId));
+  const reviews = useQuery(`profile-reviews:${userId}:${viewer}`, () => getProfileReviews(userId), Boolean(userId));
+  const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
+  const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
+  const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
+  const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
   const slow = useSlowConnection();
   // Public previews are 24px placeholders. Full files live in a private bucket, so the grid
   // signs them after the blur is on screen and skips them on a slow connection.
   const fullPhotos = useQuery(
-    `profile-photo-full:${userId}:${user?.id ?? ''}:${photoRows.map((p) => p.id).join(',')}`,
+    `profile-photo-full:${userId}:${viewer}:${photoRows.map((p) => p.id).join(',')}`,
     () => signedPhotoUrls(photoRows.map((p) => p.full_path)),
     photoRows.length > 0 && !slow,
   );
@@ -67,6 +115,9 @@ function ProfileScreen({ userId }: { userId: string }) {
   const [revoking, setRevoking] = useState(false);
   const [unlocking, setUnlocking] = useState<string | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [openPhoto, setOpenPhoto] = useState<number | null>(null);
+  const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   const markers = useMemo(
     () =>
@@ -82,15 +133,17 @@ function ProfileScreen({ userId }: { userId: string }) {
   const center = markers[0] ? { lat: markers[0].lat, lng: markers[0].lng } : { lat: 48.5, lng: 10 };
 
   useEffect(() => {
-    if (markers.length === 0) return;
+    if (tab !== 'places' || markers.length === 0) return;
     const timer = setTimeout(() => mapRef.current?.fitMarkers({ top: 32, right: 32, bottom: 32, left: 32 }), 400);
     return () => clearTimeout(timer);
-  }, [markers]);
+  }, [markers, tab]);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   if (!userId) {
     return (
       <Screen>
-        <TopBar title={strings.profile.title} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <TopBar title={strings.profile.title} onBack={back} />
         <EmptyState icon="user" title={strings.profile.notFound} />
       </Screen>
     );
@@ -98,15 +151,16 @@ function ProfileScreen({ userId }: { userId: string }) {
   if (profile.loading && !profile.data) {
     return (
       <Screen>
-        <TopBar title={strings.profile.title} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <Skeleton height={120} />
+        <TopBar title={strings.profile.title} onBack={back} />
+        <Skeleton height={160} />
+        <Skeleton height={320} />
       </Screen>
     );
   }
   if (profile.error) {
     return (
       <Screen>
-        <TopBar title={strings.profile.title} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <TopBar title={strings.profile.title} onBack={back} />
         <Notice tone="danger" body={profile.error.message} />
       </Screen>
     );
@@ -114,16 +168,16 @@ function ProfileScreen({ userId }: { userId: string }) {
   if (!profile.data) {
     return (
       <Screen>
-        <TopBar title={strings.profile.title} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <TopBar title={strings.profile.title} onBack={back} />
         <EmptyState icon="user" title={strings.profile.notFound} actionLabel={strings.notFound.home} onAction={() => router.replace('/')} />
       </Screen>
     );
   }
 
   const person = profile.data;
-  const confirmed = confirmedPoints(person.points, person.points_pending);
-  const level = levelFor(confirmed);
   const own = user?.id === person.id;
+  const links = visibleProfileLinks(person.links);
+  const collectionRows = collections.data ?? [];
 
   const toggleRevoke = async () => {
     setRevoking(true);
@@ -145,76 +199,213 @@ function ProfileScreen({ userId }: { userId: string }) {
     }
   };
 
+  const like = async (photo: ProfilePhotoRow, liked: boolean) => {
+    if (!user) {
+      setOpenPhoto(null);
+      router.push(signUpHref(`/u/${userId}`));
+      return;
+    }
+    const before = likes[photo.id] ?? { liked: photo.liked, count: photo.like_count };
+    if (before.liked === liked) return;
+    setLikes((l) => ({ ...l, [photo.id]: { liked, count: Math.max(0, before.count + (liked ? 1 : -1)) } }));
+    try {
+      const result = await setPhotoLike(photo.id, liked);
+      setLikes((l) => ({ ...l, [photo.id]: { liked: result.liked, count: result.like_count } }));
+    } catch {
+      setLikes((l) => ({ ...l, [photo.id]: before }));
+    }
+  };
+
+  const shareProfile = async () => {
+    const result = await shareLink(siteLink(`/u/${person.id}`), person.display_name, strings.profile.profileShareText(person.display_name));
+    if (result === 'shared') return;
+    setShareNote(result === 'copied' ? strings.profile.linkCopied : strings.profile.shareFailed);
+    setTimeout(() => setShareNote(null), 2000);
+  };
+
+  const totalLikes =
+    person.like_count +
+    Object.entries(likes).reduce((sum, [id, s]) => {
+      const p = photoRows.find((r) => r.id === id);
+      return p ? sum + (s.count - p.like_count) : sum;
+    }, 0);
+
   return (
     <Screen>
       <Head>
         <title>{`${person.display_name} · Cosurfing`}</title>
+        {person.bio ? <meta name="description" content={person.bio} /> : null}
       </Head>
-      <TopBar title={person.display_name} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <TopBar title={person.display_name} onBack={back} />
 
-      <Card style={styles.header}>
+      <View style={styles.header}>
         <View style={styles.identity}>
-          {person.avatar_path ? (
-            <Pressable
-              onPress={() => setAvatarOpen(true)}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={strings.profile.openAvatar}
-            >
-              <UserAvatar name={person.display_name} path={person.avatar_path} size={64} />
-            </Pressable>
-          ) : (
-            <UserAvatar name={person.display_name} path={person.avatar_path} size={64} />
-          )}
-          <View style={styles.identityText}>
-            <Text variant="title">{person.display_name}</Text>
-            <LevelMark points={person.points} pending={person.points_pending} guide={person.is_guide} />
-            <Text variant="bodyStrong">{strings.levels.points(person.points)}</Text>
-            {person.first_review_count > 0 ? (
-              <View style={styles.inline}>
-                <Badge label={strings.profile.firstReviews(person.first_review_count)} tone="warning" icon="flag" />
-              </View>
-            ) : null}
-            {person.points_pending > 0 ? (
-              <Text variant="caption" tone="muted">
-                {strings.levels.underReview(person.points_pending)}
-              </Text>
-            ) : null}
-            <Text variant="caption" tone="faint">
-              {person.is_guide
-                ? strings.levels.guideLive
-                : confirmed >= GUIDE_POINTS
-                  ? strings.levels.guideHeld
-                  : `${strings.levels.confirmed(confirmed)} · ${strings.levels.toGuide(GUIDE_POINTS - confirmed)}`}
-            </Text>
+          <Pressable
+            onPress={() => setAvatarOpen(true)}
+            disabled={!person.avatar_path}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={strings.profile.openAvatar}
+            style={styles.avatarRing}
+          >
+            <UserAvatar name={person.display_name} path={person.avatar_path} size={88} />
+          </Pressable>
+          <View style={styles.stats}>
+            <Stat value={person.photo_count} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
+            <Stat value={Math.max(0, totalLikes)} label={strings.profile.statLikes} />
+            <Stat value={person.country_count} label={strings.profile.statCountries} onPress={() => setTab('travels')} />
+            <Stat value={person.collection_count} label={strings.profile.statCollections} onPress={() => setTab('collections')} />
           </View>
         </View>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${level.progress * 100}%` }]} />
+
+        <View style={styles.about}>
+          <Text variant="heading">{person.display_name}</Text>
+          <View style={styles.inline}>
+            <LevelMark points={person.points} pending={person.points_pending} guide={person.is_guide} />
+            {person.first_review_count > 0 ? (
+              <Badge label={strings.profile.firstReviews(person.first_review_count)} tone="warning" icon="flag" />
+            ) : null}
+          </View>
+          {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
+          <View style={styles.inline}>
+            {person.home_city_name && person.home_city_slug ? (
+              <Pressable onPress={() => router.push(`/${person.home_city_slug}`)} accessibilityRole="link" style={styles.meta}>
+                <Icon name="home" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted">
+                  {strings.profile.livesIn(person.home_city_name)}
+                </Text>
+              </Pressable>
+            ) : null}
+            {person.relationship_status ? (
+              <View style={styles.meta}>
+                <Icon name="heart" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted">
+                  {strings.relationship[person.relationship_status]}
+                </Text>
+              </View>
+            ) : null}
+            {person.joined_at ? (
+              <View style={styles.meta}>
+                <Icon name="calendar" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted">
+                  {strings.profile.joined(formatDate(person.joined_at))}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          {links.length > 0 ? (
+            <View style={styles.inline}>
+              {links.map((l) => (
+                <Pressable
+                  key={l.key}
+                  onPress={() => void Linking.openURL(l.url)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${strings.profileLinks[l.key]}: ${l.label}`}
+                  style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
+                >
+                  <Icon name={LINK_ICONS[l.key]} size={14} color={colors.accent} />
+                  <Text variant="smallStrong" tone="accent" numberOfLines={1} style={styles.linkText}>
+                    {l.key === 'website' ? l.label : `${strings.profileLinks[l.key]} ${l.label}`}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.actions}>
+          {own ? (
+            <Button title={strings.profile.editProfile} variant="secondary" size="sm" onPress={() => router.push('/account/profile')} style={styles.action} />
+          ) : null}
+          <Button
+            title={shareNote ?? strings.profile.shareProfile}
+            icon={shareNote === strings.profile.linkCopied ? 'check' : 'share'}
+            variant="secondary"
+            size="sm"
+            onPress={() => void shareProfile()}
+            style={styles.action}
+          />
+          {!own ? <ReportButton type="profile" id={person.id} /> : null}
         </View>
         {isAdmin ? (
           <Button
             title={person.guide_revoked ? strings.profile.allowAutoPublish : strings.profile.stopAutoPublish}
-            variant="secondary"
+            variant="ghost"
             size="sm"
             loading={revoking}
             onPress={() => void toggleRevoke()}
             style={styles.selfStart}
           />
         ) : null}
-        {!own ? <ReportButton type="profile" id={person.id} label /> : null}
-      </Card>
-      <ImageViewer
-        uri={avatarOpen && person.avatar_path ? avatarUrl(person.avatar_path) : null}
-        onClose={() => setAvatarOpen(false)}
-      />
 
-      <Section title={strings.profile.places}>
-        {places.loading && !places.data ? (
-          <Skeleton height={280} />
-        ) : markers.length === 0 ? (
-          <Text tone="muted">{strings.profile.emptyPlaces}</Text>
+        <CollectionHighlights collections={collectionRows} />
+      </View>
+
+      <ImageViewer uri={avatarOpen && person.avatar_path ? avatarUrl(person.avatar_path) : null} onClose={() => setAvatarOpen(false)} />
+
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map((t) => {
+          const active = t.key === tab;
+          return (
+            <Pressable
+              key={t.key}
+              onPress={() => setTab(t.key)}
+              style={[styles.tab, active && styles.tabActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={t.label}
+            >
+              <Icon name={t.icon} size={20} color={active ? colors.text : colors.textFaint} />
+              <Text variant="caption" style={{ color: active ? colors.text : colors.textFaint }} numberOfLines={1}>
+                {t.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {tab === 'photos' ? (
+        photos.loading && !photos.data ? (
+          <Skeleton height={240} />
+        ) : photoRows.length === 0 ? (
+          <View style={styles.empty}>
+            <Icon name="camera" size={22} color={colors.textMuted} />
+            <Text tone="muted">{strings.profile.emptyPhotos}</Text>
+          </View>
         ) : (
-          <PlacesMap
+          <PhotoGrid photos={photoRows} fullUrls={fullPhotos.data} likes={likes} own={own} onOpen={setOpenPhoto} />
+        )
+      ) : null}
+
+      {tab === 'travels' ? (
+        trips.loading && !trips.data ? (
+          <Skeleton height={160} />
+        ) : (
+          <TravelsTab
+            trips={trips.data ?? []}
+            own={own}
+            signedIn={Boolean(user)}
+            onAdd={() => router.push('/account/profile')}
+            onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
+          />
+        )
+      ) : null}
+
+      {tab === 'collections' ? (
+        collections.loading && !collections.data ? (
+          <Skeleton height={160} />
+        ) : (
+          <CollectionsTab collections={collectionRows} own={own} ownerName={person.display_name} />
+        )
+      ) : null}
+
+      {tab === 'places' ? (
+        <View style={styles.list}>
+          {places.loading && !places.data ? (
+            <Skeleton height={280} />
+          ) : markers.length === 0 ? (
+            <Text tone="muted">{strings.profile.emptyPlaces}</Text>
+          ) : (
+            <PlacesMap
               ref={mapRef}
               center={center}
               zoom={markers.length === 1 ? 13 : 4}
@@ -228,8 +419,7 @@ function ProfileScreen({ userId }: { userId: string }) {
               showControls
               style={styles.map}
             />
-        )}
-        <View style={styles.list}>
+          )}
           {(places.data ?? []).map((p) => (
             <Pressable key={p.id} style={styles.row} onPress={() => router.push(`/place/${p.slug}`)} accessibilityRole="link">
               <View style={styles.rowText}>
@@ -244,10 +434,10 @@ function ProfileScreen({ userId }: { userId: string }) {
             </Pressable>
           ))}
         </View>
-      </Section>
+      ) : null}
 
-      <Section title={strings.profile.reviews}>
-        {reviews.loading && !reviews.data ? (
+      {tab === 'reviews' ? (
+        reviews.loading && !reviews.data ? (
           <Skeleton height={80} />
         ) : (reviews.data ?? []).length === 0 ? (
           <Text tone="muted">{strings.profile.emptyReviews}</Text>
@@ -295,47 +485,22 @@ function ProfileScreen({ userId }: { userId: string }) {
               </View>
             ))}
           </View>
-        )}
-      </Section>
+        )
+      ) : null}
 
-      <Section title={strings.profile.photos}>
-        {photos.loading && !photos.data ? (
-          <Skeleton height={120} />
-        ) : (photos.data ?? []).length === 0 ? (
-          <Text tone="muted">{strings.profile.emptyPhotos}</Text>
-        ) : (
-          <View style={styles.photos}>
-            {(photos.data ?? []).map((p) => {
-              const fullUrl = fullPhotos.data?.get(p.full_path) ?? null;
-              return (
-                <Pressable key={p.id} style={styles.photo} onPress={() => router.push(`/place/${p.place_slug}`)} accessibilityRole="link">
-                  <View style={styles.photoImage}>
-                    <Image source={{ uri: previewUrl(p.preview_path) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} />
-                    {fullUrl ? (
-                      <Image
-                        source={{ uri: fullUrl }}
-                        style={StyleSheet.absoluteFill}
-                        contentFit="cover"
-                        transition={200}
-                        loading="lazy"
-                        recyclingKey={p.id}
-                      />
-                    ) : null}
-                  </View>
-                  <Text variant="caption" numberOfLines={1}>
-                    {p.place_name}
-                  </Text>
-                  {own && p.status === 'pending' ? (
-                    <Text variant="caption" tone="muted">
-                      {strings.account.underReview}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-      </Section>
+      <PhotoPostViewer
+        photos={photoRows}
+        index={openPhoto}
+        fullUrls={fullPhotos.data}
+        likes={likes}
+        onLike={(photo, liked) => void like(photo, liked)}
+        onIndex={setOpenPhoto}
+        onClose={() => setOpenPhoto(null)}
+        onOpenPlace={(photo) => {
+          setOpenPhoto(null);
+          router.push(`/place/${photo.place_slug}`);
+        }}
+      />
     </Screen>
   );
 }
@@ -343,26 +508,84 @@ function ProfileScreen({ userId }: { userId: string }) {
 const styles = StyleSheet.create({
   header: {
     gap: spacing.md,
+    paddingTop: spacing.sm,
   },
   identity: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.lg,
     alignItems: 'center',
   },
-  identityText: {
+  avatarRing: {
+    padding: 3,
+    borderRadius: 52,
+    borderWidth: 2,
+    borderColor: colors.sunny,
+  },
+  stats: {
     flex: 1,
-    gap: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
     minWidth: 0,
   },
-  track: {
-    height: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.bgMuted,
-    overflow: 'hidden',
+  stat: {
+    alignItems: 'center',
+    minWidth: 56,
   },
-  fill: {
-    height: '100%',
-    backgroundColor: colors.accent,
+  about: {
+    gap: spacing.xs,
+  },
+  bio: {
+    marginTop: 2,
+  },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    maxWidth: '100%',
+  },
+  linkPressed: {
+    opacity: 0.6,
+  },
+  linkText: {
+    flexShrink: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
+  },
+  tabs: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginTop: spacing.sm,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 2,
+    borderTopColor: 'transparent',
+    marginTop: -1,
+  },
+  tabActive: {
+    borderTopColor: colors.text,
+  },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xl,
   },
   map: {
     height: 280,
@@ -401,23 +624,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  photos: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  photo: {
-    width: 160,
-    maxWidth: '48%',
-    gap: 4,
-  },
-  photoImage: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: colors.bgMuted,
   },
   selfStart: {
     alignSelf: 'flex-start',

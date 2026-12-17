@@ -33,7 +33,11 @@ app/                     Expo Router routes
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
-  account/               Level + points, favorites, reviews
+  account/               Level + points, favorites, reviews; account/profile edits the public profile
+                         (photo, bio, relationship status, social links, travels)
+  u/[id].tsx             Public profile, Instagram style: stats, bio, links, collection highlights and tabs for
+                         photos (likeable, set_photo_like), travels (public.trips, signed-in visitors only),
+                         collections (shareable links), places and reviews
   suggest.tsx            Suggest a place (signed in)
   admin/                 Admin area (guarded by is_admin()): cities + crawl status, places, reviews,
                          speed tests, suggestions, reports, waiting lists, venue owners
