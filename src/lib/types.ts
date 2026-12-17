@@ -739,7 +739,7 @@ export interface PlaceReport {
   created_at: string;
 }
 
-export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review';
+export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review' | 'collection';
 export type ContentReportReason = 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'other';
 export type ModerationReason = 'rules' | 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'duplicate';
 
@@ -990,4 +990,61 @@ export interface DiscoveryOverview {
   /** Counts by category, then status. */
   candidates: Record<string, Record<string, number>>;
   tiles: Record<string, Record<string, number>>;
+}
+
+/** Row of `get_user_collections`: a member's public list of places. */
+export interface CollectionSummary {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  place_count: number;
+  /** Removed after a report; only the owner and admins still see it. */
+  hidden: boolean;
+  updated_at: string;
+  cover_preview_path: string | null;
+}
+
+/** Row of `get_my_collections_for_place`: the save sheet's choices. */
+export interface CollectionChoice {
+  id: string;
+  slug: string;
+  title: string;
+  place_count: number;
+  has_place: boolean;
+}
+
+export interface CollectionPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  subtype: PlaceSubtype | null;
+  address: string | null;
+  lat: number;
+  lng: number;
+  city_name: string;
+  city_slug: string;
+  country_name: string;
+  work_score: number;
+  rating_avg: number | null;
+  review_count: number;
+  download_median_mbps: number | null;
+  cover_preview_path: string | null;
+  note: string | null;
+  added_at: string;
+}
+
+/** Result of `get_collection`: one collection page. */
+export interface Collection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  place_count: number;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+  owner: { id: string; display_name: string; avatar_path: string | null };
+  places: CollectionPlace[];
 }

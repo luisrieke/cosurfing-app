@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CollectionList } from '@/components/CollectionList';
 import { ImageViewer } from '@/components/ImageViewer';
 import { Stars } from '@/components/Reviews';
 import { ReportButton } from '@/components/ReportButton';
@@ -244,6 +245,10 @@ function ProfileScreen({ userId }: { userId: string }) {
             </Pressable>
           ))}
         </View>
+      </Section>
+
+      <Section title={own ? strings.collections.yours : strings.collections.theirs}>
+        <CollectionList userId={person.id} own={own} />
       </Section>
 
       <Section title={strings.profile.reviews}>

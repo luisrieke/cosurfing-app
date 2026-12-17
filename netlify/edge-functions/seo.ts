@@ -15,13 +15,19 @@ import {
   rankingWhere,
   slugForCategory,
 } from '../../src/lib/rankingCategories.ts';
+import {
+  COLLECTION_INDEX_MIN_PLACES,
+  collectionSeoDescription,
+  collectionSeoTitle,
+  collectionWhere,
+} from '../../src/lib/collections.ts';
 
 // The site is a client-rendered SPA, so crawlers and link-preview bots (Google, Instagram, WhatsApp,
 // iMessage, Slack, ...) first see the static index.html. This swaps its default title, description and
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'collections']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -127,6 +133,7 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
   if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
   if (first === 'country' && segments.length === 3) {
     const countryCategory = categoryFromSlug(segments[2]);
@@ -455,6 +462,101 @@ async function retreatMeta(api: Api, origin: string, slug: string): Promise<Meta
   };
 }
 
+interface CollectionRow {
+  slug: string;
+  title: string;
+  description: string | null;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+  owner: { id: string; display_name: string };
+  places: {
+    slug: string;
+    name: string;
+    category: string;
+    address: string | null;
+    lat: number;
+    lng: number;
+    city_name: string;
+    city_slug: string;
+    country_name: string;
+    work_score: number;
+    review_count: number;
+    download_median_mbps: number | null;
+    cover_preview_path: string | null;
+    note: string | null;
+  }[];
+}
+
+async function collectionMeta(api: Api, origin: string, slug: string): Promise<Meta | null> {
+  const collection = await api.rpc<CollectionRow | null>('get_collection', { p_slug: slug });
+  if (!collection) return notFound();
+  const { places } = collection;
+  const where = collectionWhere(places);
+  const h1 = collection.title;
+  const title = collectionSeoTitle(collection.title, where);
+  const description = collection.description ?? collectionSeoDescription(places.length, where, collection.owner.display_name);
+  const url = `${origin}/collections/${collection.slug}`;
+  const cover = places.find((p) => p.cover_preview_path)?.cover_preview_path;
+  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  const cities = [...new Map(places.map((p) => [p.city_slug, p])).values()];
+  const items = places
+    .map((p) => {
+      const facts = [
+        `${p.city_name}, ${p.country_name}`,
+        Number(p.work_score) > 0 ? `Work score ${Number(p.work_score).toFixed(1)}/10` : null,
+        p.download_median_mbps !== null ? `${Math.round(Number(p.download_median_mbps))} Mbps Wi‑Fi` : null,
+        p.review_count > 0 ? `${p.review_count} ${p.review_count === 1 ? 'review' : 'reviews'}` : null,
+      ].filter(Boolean) as string[];
+      return `<li><a href="/place/${attr(p.slug)}">${esc(p.name)}</a> · ${esc(facts.join(' · '))}${p.note ? `<p>${esc(p.note)}</p>` : ''}</li>`;
+    })
+    .join('');
+  return {
+    title: `${title} · Cosurfing`,
+    description,
+    image: cover ? `${supabaseUrl}/storage/v1/object/public/place-previews/${cover.split('/').map(encodeURIComponent).join('/')}` : null,
+    imageAlt: collection.title,
+    noindex: collection.hidden || places.length < COLLECTION_INDEX_MIN_PLACES,
+    body: page(h1, description, [
+      `<p>Curated by <a href="/u/${attr(collection.owner.id)}">${esc(collection.owner.display_name)}</a> · ${places.length} ${places.length === 1 ? 'place' : 'places'}</p>`,
+      places.length ? `<ol>${items}</ol>` : '<p>No places in this collection yet.</p>',
+      cities.length
+        ? `<h2>More places to work</h2><ul>${cities
+            .map((p) => `<li><a href="/${attr(p.city_slug)}">${esc(`Best places to work in ${p.city_name}`)}</a></li>`)
+            .join('')}</ul>`
+        : '',
+    ]),
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: collection.title,
+        description,
+        url,
+        datePublished: collection.created_at,
+        dateModified: collection.updated_at,
+        author: { '@type': 'Person', name: collection.owner.display_name, url: `${origin}/u/${collection.owner.id}` },
+        mainEntity: {
+          '@type': 'ItemList',
+          name: collection.title,
+          numberOfItems: places.length,
+          itemListOrder: 'https://schema.org/ItemListUnordered',
+          itemListElement: places.map((p, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            url: `${origin}/place/${p.slug}`,
+            name: p.name,
+          })),
+        },
+      },
+      breadcrumbs(origin, [
+        [collection.owner.display_name, `/u/${collection.owner.id}`],
+        [collection.title, `/collections/${collection.slug}`],
+      ]),
+    ],
+  };
+}
+
 function notFound(): Meta {
   return { title: 'Page not found · Cosurfing', description: 'This page does not exist on Cosurfing.', image: null, imageAlt: '', noindex: true };
 }
@@ -568,7 +670,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/collections/:slug', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',

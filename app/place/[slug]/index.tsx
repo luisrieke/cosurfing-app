@@ -14,6 +14,7 @@ import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import { PlaceQrModal } from '@/components/place/PlaceQrModal';
+import { SaveToCollectionSheet } from '@/components/SaveToCollectionSheet';
 import { PlaceOrganizer } from '@/components/place/PlaceOrganizer';
 import { PlaceRetreatReviews, PlaceRetreats } from '@/components/place/PlaceRetreats';
 import {
@@ -151,6 +152,7 @@ export default function PlaceScreen() {
   const [testError, setTestError] = useState<string | null>(null);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
 
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
@@ -570,7 +572,10 @@ export default function PlaceScreen() {
                 accessibilityLabel={isFav ? strings.place.favorited : strings.place.favorite}
                 color={isFav ? colors.danger : colors.text}
                 onPress={() => {
-                  if (requireUser(selfHref)) void toggleFavorite(place.id);
+                  if (!requireUser(selfHref)) return;
+                  // Saving always asks which collections the place should go in as well.
+                  if (!isFav) void toggleFavorite(place.id);
+                  setSaveOpen(true);
                 }}
               />
             </View>
@@ -1092,6 +1097,9 @@ export default function PlaceScreen() {
       <SignupBanner />
       <ScoreInfoModal place={place} visible={scoreInfo} onClose={() => setScoreInfo(false)} />
       <PlaceQrModal name={place.name} url={pageUrl} visible={qrOpen} onClose={() => setQrOpen(false)} />
+      {user ? (
+        <SaveToCollectionSheet visible={saveOpen} placeId={place.id} placeName={place.name} onClose={() => setSaveOpen(false)} />
+      ) : null}
       <SignupInterstitial
         visible={interstitial}
         onClose={() => {
