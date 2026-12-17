@@ -3,11 +3,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { fogEdgeGeoJson, fogGeoJson } from '@/lib/scratchMap';
 import { colors } from '@/lib/theme';
 
 import { clusterCountLabel, clusterSize } from './cluster';
 import { FORBIDDEN_PIN_OPACITY, pinColor, pinCountLabel, pinIconPaths, pinLabel } from './pinSvg';
-import type { MapCluster, MapHandle, MapProps, MarkerKind } from './types';
+import { FOG_COLOR, FOG_EDGE_COLOR, FOG_OPACITY, type MapCluster, type MapHandle, type MapProps, type MarkerKind } from './types';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const CSS_ID = 'cosurfing-map-css';
@@ -80,6 +81,49 @@ function brightenBaseMap(map: maplibregl.Map) {
   }
 }
 
+const FOG_SOURCE = 'cs-fog';
+const FOG_EDGE_SOURCE = 'cs-fog-edge';
+
+/**
+ * Draws, updates or removes the scratch map's fog. It needs a loaded style: until then it waits for the
+ * map to settle, and the style.load handler calls it again whenever the style is (re)built.
+ */
+function applyFog(map: maplibregl.Map, getCells: () => readonly number[] | null | undefined) {
+  if (!map.isStyleLoaded()) {
+    map.once('idle', () => applyFog(map, getCells));
+    return;
+  }
+  const cells = getCells();
+  const fill = map.getSource(FOG_SOURCE) as maplibregl.GeoJSONSource | undefined;
+  const edge = map.getSource(FOG_EDGE_SOURCE) as maplibregl.GeoJSONSource | undefined;
+  if (!cells) {
+    if (map.getLayer('cs-fog-edge')) map.removeLayer('cs-fog-edge');
+    if (map.getLayer('cs-fog')) map.removeLayer('cs-fog');
+    if (fill) map.removeSource(FOG_SOURCE);
+    if (edge) map.removeSource(FOG_EDGE_SOURCE);
+    return;
+  }
+  if (fill && edge) {
+    fill.setData(fogGeoJson(cells));
+    edge.setData(fogEdgeGeoJson(cells));
+    return;
+  }
+  map.addSource(FOG_SOURCE, { type: 'geojson', data: fogGeoJson(cells), tolerance: 0 });
+  map.addSource(FOG_EDGE_SOURCE, { type: 'geojson', data: fogEdgeGeoJson(cells), tolerance: 0 });
+  map.addLayer({
+    id: 'cs-fog',
+    type: 'fill',
+    source: FOG_SOURCE,
+    paint: { 'fill-color': FOG_COLOR, 'fill-opacity': FOG_OPACITY },
+  });
+  map.addLayer({
+    id: 'cs-fog-edge',
+    type: 'line',
+    source: FOG_EDGE_SOURCE,
+    paint: { 'line-color': FOG_EDGE_COLOR, 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.8, 8, 2.5] },
+  });
+}
+
 function ensureCss() {
   if (typeof document === 'undefined' || document.getElementById(CSS_ID)) return;
   const style = document.createElement('style');
@@ -123,7 +167,7 @@ function buildCluster(cluster: MapCluster): HTMLButtonElement {
 }
 
 export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
-  { center, zoom, markers, clusters, selectedId, onSelect, onClusterPress, userLocation, onMoveEnd, showControls, interactive = true, style },
+  { center, zoom, markers, clusters, selectedId, onSelect, onClusterPress, userLocation, onMoveEnd, showControls, interactive = true, fog, style },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -141,6 +185,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   onMoveEndRef.current = onMoveEnd;
   const markersRef = useRef(markers);
   markersRef.current = markers;
+  const fogRef = useRef(fog);
+  fogRef.current = fog;
 
   // The map is created once with the mount-time view; later camera moves go through
   // flyTo / fitMarkers. A snapshot, not the live props, is therefore the effect's input.
@@ -170,7 +216,10 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     if (initialView.showControls && initialView.interactive) {
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     }
-    map.on('style.load', () => brightenBaseMap(map));
+    map.on('style.load', () => {
+      brightenBaseMap(map);
+      applyFog(map, () => fogRef.current);
+    });
     map.on('click', () => onSelectRef.current(null));
     const emitViewport = () => {
       const b = map.getBounds();
@@ -229,6 +278,12 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
       existing.set(m.id, { marker, el: root, button, category: m.category });
     }
   }, [markers]);
+
+  // Scratch map fog.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) applyFog(map, () => fogRef.current);
+  }, [fog]);
 
   // Sync city clusters (zoomed-out overview).
   useEffect(() => {

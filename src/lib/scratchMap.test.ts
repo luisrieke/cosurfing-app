@@ -1,0 +1,118 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import {
+  cellAreaKm2,
+  cellOf,
+  cellXY,
+  fogGeoJson,
+  fogPolygons,
+  formatPercent,
+  scratchStats,
+  signedArea,
+  traceRings,
+} from './scratchMap.ts';
+
+const cell = (lat: number, lng: number) => cellOf(lat, lng);
+
+describe('cells', () => {
+  it('matches public.scratch_cell', () => {
+    assert.equal(cellOf(-90, -180), 0);
+    assert.equal(cellOf(52.52, 13.4), 142 * 360 + 193); // Berlin
+    assert.equal(cellOf(90, 180), 179 * 360 + 359);
+    assert.deepEqual(cellXY(cellOf(-33.9, 151.2)), { x: 331, y: 56 }); // Sydney
+  });
+
+  it('cells shrink towards the poles and add up to the Earth', () => {
+    assert.ok(cellAreaKm2(cell(0.5, 0)) > cellAreaKm2(cell(60.5, 0)));
+    let total = 0;
+    for (let c = 0; c < 360 * 180; c++) total += cellAreaKm2(c);
+    assert.ok(Math.abs(total - 510_065_622) / 510_065_622 < 0.001);
+  });
+});
+
+describe('scratchStats', () => {
+  it('counts every cell once and ignores bad ids', () => {
+    const berlin = cell(52.5, 13.4);
+    const stats = scratchStats([berlin, berlin, -1, 1e9]);
+    assert.equal(stats.cells, 1);
+    assert.ok(stats.km2 > 7000 && stats.km2 < 8000);
+    assert.ok(stats.percent > 0.004 && stats.percent < 0.006);
+  });
+
+  it('is zero without cells', () => {
+    assert.deepEqual(scratchStats([]), { cells: 0, km2: 0, percent: 0 });
+  });
+});
+
+describe('formatPercent', () => {
+  it('keeps small shares readable', () => {
+    assert.equal(formatPercent(0), '0%');
+    assert.equal(formatPercent(0.005312), '0.0053%');
+    assert.equal(formatPercent(0.42), '0.42%');
+    assert.equal(formatPercent(0.4), '0.4%');
+    assert.equal(formatPercent(3.14), '3.1%');
+    assert.equal(formatPercent(27.6), '28%');
+  });
+});
+
+describe('fog', () => {
+  it('cuts one hole for one cell', () => {
+    const polys = fogPolygons([cell(52.5, 13.4)]);
+    assert.equal(polys.length, 1);
+    assert.equal(polys[0]!.holes.length, 1);
+    const hole = polys[0]!.holes[0]!;
+    assert.equal(hole.length, 5);
+    assert.deepEqual(hole[0], hole[4]);
+    assert.ok(signedArea(hole.slice(0, -1)) < 0, 'holes run clockwise');
+    assert.ok(signedArea(polys[0]!.outer.slice(0, -1)) > 0, 'the world runs counter-clockwise');
+  });
+
+  it('merges neighbouring cells into one hole', () => {
+    const cells = [cell(52.5, 13.4), cell(52.5, 14.4), cell(53.5, 13.4)];
+    const holes = fogPolygons(cells)[0]!.holes;
+    assert.equal(holes.length, 1);
+    assert.equal(holes[0]!.length, 7); // an L-shape has 6 corners
+  });
+
+  it('keeps cells that only touch at a corner apart', () => {
+    const rings = traceRings([cell(10.5, 10.5), cell(11.5, 11.5)]);
+    assert.equal(rings.length, 2);
+    assert.ok(rings.every((r) => r.clockwise && r.ring.length === 4));
+  });
+
+  it('leaves an undiscovered enclave as fog inside a discovered ring', () => {
+    const cells: number[] = [];
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) if (dx !== 1 || dy !== 1) cells.push(cell(10.5 + dy, 10.5 + dx));
+    const polys = fogPolygons(cells);
+    assert.equal(polys.length, 2);
+    assert.equal(polys[0]!.holes.length, 1);
+    assert.equal(polys[1]!.holes.length, 0);
+    assert.deepEqual(polys[1]!.outer.slice(0, -1).sort(), [
+      [11, 11],
+      [11, 12],
+      [12, 11],
+      [12, 12],
+    ].sort());
+  });
+
+  it('puts a discovered island inside an enclave into the enclave', () => {
+    const cells: number[] = [];
+    for (let dy = 0; dy < 5; dy++) for (let dx = 0; dx < 5; dx++) {
+      const ring = dx === 0 || dx === 4 || dy === 0 || dy === 4;
+      if (ring || (dx === 2 && dy === 2)) cells.push(cell(10.5 + dy, 10.5 + dx));
+    }
+    const polys = fogPolygons(cells);
+    assert.equal(polys.length, 2);
+    assert.equal(polys[0]!.holes.length, 1);
+    assert.equal(polys[1]!.holes.length, 1);
+  });
+
+  it('builds a MultiPolygon', () => {
+    const geo = fogGeoJson([cell(1, 1)]);
+    assert.equal(geo.geometry.type, 'MultiPolygon');
+    assert.equal(geo.geometry.coordinates.length, 1);
+    assert.equal(geo.geometry.coordinates[0]!.length, 2);
+  });
+});

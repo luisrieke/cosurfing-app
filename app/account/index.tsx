@@ -154,6 +154,16 @@ function AccountScreen() {
         ) : null}
         {user ? (
           <Button
+            title={strings.scratch.openMyMap}
+            icon="globe"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push(`/u/${user.id}?tab=world`)}
+            style={styles.selfStart}
+          />
+        ) : null}
+        {user ? (
+          <Button
             title={strings.profile.editProfile}
             icon="edit-2"
             variant="ghost"

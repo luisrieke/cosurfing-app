@@ -38,9 +38,11 @@ import {
   getPlaceCover,
   getPlacesInBounds,
   getRetreatsOnlyPlaces,
+  getScratchCells,
 } from '@/lib/queries';
 import { localIsoDate, RETREAT_PIN_SPREAD_ZOOM, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
+import { formatPercent, scratchStats } from '@/lib/scratchMap';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem, LatLng, MapPlace, PlaceCard, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
@@ -60,6 +62,13 @@ const PLACE_ZOOM = 16;
 const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
+type FogMode = 'all' | 'mine' | null;
+const EMPTY_CELLS: number[] = [];
+
+function parseFogMode(value: string | undefined): FogMode {
+  return value === 'all' || value === 'mine' ? value : null;
+}
+
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
 /** Desktop: the list of places in view sits left of the map. */
 const SIDEBAR_WIDTH = 440;
@@ -155,7 +164,7 @@ function LegendChip({
 }
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string }>();
+  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string; fog?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
@@ -186,6 +195,14 @@ export default function HomeScreen() {
   const [workNow, setWorkNow] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [requery, setRequery] = useState(0);
+  // Scratch map: dark grey fog over the blind spots, everyone's (all) or the member's own (mine).
+  const [fogMode, setFogMode] = useState<FogMode>(() => parseFogMode(params.fog));
+  // A link (e.g. "My scratch map" on a profile) can switch the fog on an already mounted map.
+  const [fogParam, setFogParam] = useState(params.fog);
+  if (params.fog !== fogParam) {
+    setFogParam(params.fog);
+    if (params.fog !== undefined) setFogMode(parseFogMode(params.fog));
+  }
 
   // The stack can hand an already mounted map new coordinates (e.g. "Show map" on a city page).
   const presetKey = `${params.lat ?? ''},${params.lng ?? ''},${params.zoom ?? ''}`;
@@ -265,6 +282,11 @@ export default function HomeScreen() {
   }, [viewport, shownCategories, reviewed, openNow, workNow, requery]);
 
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
+  const fogAll = useQuery('scratch:all', () => getScratchCells(null), fogMode === 'all' && isSupabaseConfigured);
+  const fogMine = useQuery(`scratch:${user?.id}`, () => getScratchCells(user!.id), fogMode === 'mine' && Boolean(user) && isSupabaseConfigured);
+  // The fog covers everything at once; discovered areas clear as soon as they load.
+  const fogCells = fogMode === 'all' ? (fogAll.data ?? EMPTY_CELLS) : fogMode === 'mine' && user ? (fogMine.data ?? EMPTY_CELLS) : null;
+  const toggleFog = (mode: Exclude<FogMode, null>) => setFogMode((m) => (m === mode ? null : mode));
   const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
     () =>
@@ -583,6 +605,12 @@ export default function HomeScreen() {
             onPress={() => toggleCategory(category)}
           />
         ))}
+        {isSupabaseConfigured ? (
+          <Chip label={strings.scratch.blindSpots} icon="eye-off" selected={fogMode === 'all'} color={colors.text} onPress={() => toggleFog('all')} />
+        ) : null}
+        {isSupabaseConfigured && user ? (
+          <Chip label={strings.scratch.myMap} icon="globe" selected={fogMode === 'mine'} color={colors.text} onPress={() => toggleFog('mine')} />
+        ) : null}
         {/* The city bubbles only count places per category, so these filters wait for the places. */}
         {zoomedIn ? (
           <>
@@ -599,6 +627,10 @@ export default function HomeScreen() {
 
   const notices = (
     <>
+      {fogMode === 'all' ? <Notice tone="info" body={strings.scratch.blindSpotsHint} style={styles.notice} /> : null}
+      {fogMode === 'mine' && user && fogMine.data ? (
+        <Notice tone="info" body={strings.scratch.myMapHint(formatPercent(scratchStats(fogMine.data).percent))} style={styles.notice} />
+      ) : null}
       {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
       {selected && SELECTED_HINTS[selected.category] ? (
         <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
@@ -759,6 +791,7 @@ export default function HomeScreen() {
         userLocation={location.location}
         onMoveEnd={onMoveEnd}
         showControls={isDesktop}
+        fog={fogCells}
         style={sidebar ? { ...StyleSheet.absoluteFill, left: SIDEBAR_WIDTH } : StyleSheet.absoluteFill}
       />
 
