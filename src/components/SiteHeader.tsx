@@ -3,7 +3,8 @@ import { usePathname, useRouter } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Glass, Icon, IconButton, Text } from '@/components/ui';
+import { BookmarkIcon } from '@/components/SaveButton';
+import { Button, Glass, Icon, type IconName, IconButton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
@@ -72,16 +73,25 @@ export function SiteHeader({ back }: { back?: boolean }) {
           </Pressable>
           {isDesktop ? (
             <View style={styles.nav}>
-              <NavLink label={strings.nav.map} active={pathname === '/'} onPress={() => router.push('/')} />
-              <NavLink label={strings.nav.cities} active={pathname === '/cities' || pathname.startsWith('/rankings')} onPress={() => router.push('/cities')} />
-              <NavLink label={strings.nav.feed} active={pathname === '/feed'} onPress={() => router.push('/feed')} />
-              <NavLink label={strings.nav.suggest} active={pathname === '/suggest'} onPress={() => router.push('/suggest')} />
+              <NavLink icon="map" label={strings.nav.map} active={pathname === '/'} onPress={() => router.push('/')} />
+              <NavLink icon="bookmark" label={strings.nav.saved} active={pathname === '/saved'} onPress={() => router.push('/saved')} />
+              <NavLink icon="list" label={strings.nav.cities} active={pathname === '/cities' || pathname.startsWith('/rankings')} onPress={() => router.push('/cities')} />
+              <NavLink icon="image" label={strings.nav.feed} active={pathname === '/feed'} onPress={() => router.push('/feed')} />
+              <NavLink icon="plus-circle" label={strings.nav.suggest} active={pathname === '/suggest'} onPress={() => router.push('/suggest')} />
             </View>
           ) : null}
         </View>
         <View style={styles.right}>
           {!isDesktop ? (
             <>
+              <Pressable
+                onPress={() => router.push('/saved')}
+                accessibilityRole="link"
+                accessibilityLabel={strings.nav.saved}
+                style={({ pressed }) => [styles.iconLink, pressed && { backgroundColor: colors.glass }]}
+              >
+                <BookmarkIcon filled={pathname === '/saved'} size={20} color={pathname === '/saved' ? colors.accent : colors.text} />
+              </Pressable>
               <IconButton
                 icon="list"
                 accessibilityLabel={strings.nav.cities}
@@ -175,7 +185,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
   );
 }
 
-function NavLink({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function NavLink({ icon, label, active, onPress }: { icon: IconName; label: string; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -186,6 +196,7 @@ function NavLink({ label, active, onPress }: { label: string; active: boolean; o
         active && styles.navLinkActive,
       ]}
     >
+      <Icon name={icon} size={16} color={active ? colors.accent : colors.textMuted} />
       <Text variant="smallStrong" tone={active ? 'default' : 'muted'}>
         {label}
       </Text>
@@ -236,6 +247,9 @@ const styles = StyleSheet.create({
     marginLeft: spacing.lg,
   },
   navLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
@@ -307,6 +321,13 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: '100%',
     height: '100%',
+  },
+  iconLink: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   noBorder: {
     borderWidth: 0,

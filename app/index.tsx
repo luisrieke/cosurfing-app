@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clusterCities, type MapCluster, type MapHandle, type MapViewport, PlacesMap } from '@/components/map';
@@ -10,6 +10,8 @@ import type { MarkerKind } from '@/components/map/types';
 import { RetreatSheet } from '@/components/map/RetreatSheet';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { HoursStatusLine } from '@/components/hours';
+import { PlaceListRow, PlaceListRowSkeleton } from '@/components/PlaceListRow';
+import { SaveButton } from '@/components/SaveButton';
 import { pinColor } from '@/components/map/pinSvg';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -27,12 +29,21 @@ import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
-import { getCityBySlug, getCurrentRetreats, getMapCities, getMyReviewedPlaces, getPlaceCover, getPlacesInBounds, getRetreatsOnlyPlaces } from '@/lib/queries';
+import {
+  getCityBySlug,
+  getCurrentRetreats,
+  getMapCities,
+  getMyReviewedPlaces,
+  getPlaceCards,
+  getPlaceCover,
+  getPlacesInBounds,
+  getRetreatsOnlyPlaces,
+} from '@/lib/queries';
 import { localIsoDate, RETREAT_PIN_SPREAD_ZOOM, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CityListItem, LatLng, MapPlace, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
+import type { CityListItem, LatLng, MapPlace, PlaceCard, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
 
 
 /** Below this zoom an area holds too many places to load at once. */
@@ -50,6 +61,10 @@ const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
+/** Desktop: the list of places in view sits left of the map. */
+const SIDEBAR_WIDTH = 440;
+/** Places the sidebar lists at first, and adds with every "Show more". */
+const LIST_PAGE = 30;
 /** Everything the legend can switch: the place categories, then retreats. */
 const MAP_KINDS: MarkerKind[] = [...PLACE_CATEGORIES, 'retreat'];
 
@@ -146,8 +161,9 @@ export default function HomeScreen() {
   const { isDesktop } = useBreakpoint();
   const mapRef = useRef<MapHandle | null>(null);
   const location = useUserLocation();
-  const { user } = useAuth();
+  const { user, favoriteIds } = useAuth();
   const slow = useSlowConnection();
+  const sidebar = isDesktop;
 
   const [initial] = useState(() => {
     const lat = parseNumber(params.lat);
@@ -168,6 +184,7 @@ export default function HomeScreen() {
   const [reviewed, setReviewed] = useState(params.reviewed === '1');
   const [openNow, setOpenNow] = useState(false);
   const [workNow, setWorkNow] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [requery, setRequery] = useState(0);
 
   // The stack can hand an already mounted map new coordinates (e.g. "Show map" on a city page).
@@ -262,7 +279,9 @@ export default function HomeScreen() {
   const filterNow = timeFilter ? now : null;
   const visible = useMemo(() => {
     if (!zoomedIn) return [];
-    const shown = places.filter((p) => !hidden.has(p.category) && (!reviewed || p.review_count > 0));
+    const shown = places.filter(
+      (p) => !hidden.has(p.category) && (!reviewed || p.review_count > 0) && (!savedOnly || favoriteIds.has(p.id)),
+    );
     if (!filterNow) return shown;
     // The server filtered when the area loaded; drop places that closed since.
     const minutes = new Map<string | null, number | null>();
@@ -271,7 +290,7 @@ export default function HomeScreen() {
       return minutes.get(tz) ?? null;
     };
     return shown.filter((p) => matchesTimeFilter(p.hours, p.laptop_hours, p.category, minuteIn(p.timezone), { openNow, workNow }));
-  }, [zoomedIn, places, hidden, reviewed, filterNow, openNow, workNow]);
+  }, [zoomedIn, places, hidden, reviewed, savedOnly, favoriteIds, filterNow, openNow, workNow]);
   const mineQuery = useQuery(`my-reviewed-places:${user?.id}`, () => getMyReviewedPlaces(user!.id), Boolean(user) && isSupabaseConfigured);
   const refetchMine = mineQuery.refetch;
   useFocusEffect(
@@ -294,7 +313,7 @@ export default function HomeScreen() {
   const spotById = useMemo(() => new Map(spots.map((s) => [s.id, s])), [spots]);
   const mapZoom = viewport?.zoom ?? initial.zoom;
   const retreatsShown =
-    !hidden.has('retreat') && !reviewed && !timeFilter && (mapZoom >= MIN_ZOOM || picked.has('retreat'));
+    !hidden.has('retreat') && !reviewed && !savedOnly && !timeFilter && (mapZoom >= MIN_ZOOM || picked.has('retreat'));
   const markers = useMemo(
     () =>
       visible
@@ -342,6 +361,7 @@ export default function HomeScreen() {
     setOpenedRetreat(retreatParam);
     setPicked((prev) => (prev.size === 0 || prev.has('retreat') ? prev : new Set([...prev, 'retreat'])));
     setReviewed(false);
+    setSavedOnly(false);
     setOpenNow(false);
     setWorkNow(false);
     setSelectedId(paramSpot.id);
@@ -388,6 +408,7 @@ export default function HomeScreen() {
       return next.size === MAP_KINDS.length ? new Set() : next;
     });
     setReviewed(false);
+    setSavedOnly(false);
     setOpenNow(false);
     setWorkNow(false);
     setSelectedId(p.id);
@@ -438,6 +459,56 @@ export default function HomeScreen() {
     });
   }, [initial.preset, requestLocation, flyNearMe]);
 
+  // Desktop list: cards (photo and facts) load for the places in view, a page at a time, and stay cached.
+  // "Show more" counts for the current view and filters only.
+  const listKey = viewport
+    ? `${viewport.center.lat},${viewport.center.lng},${viewport.zoom}|${shownCategories.join()}|${reviewed}|${savedOnly}|${openNow}|${workNow}`
+    : '';
+  const [listPage, setListPage] = useState({ key: listKey, size: LIST_PAGE });
+  const listSize = listPage.key === listKey ? listPage.size : LIST_PAGE;
+  const showMore = () => setListPage({ key: listKey, size: listSize + LIST_PAGE });
+  const listIds = useMemo(() => (sidebar ? visible.slice(0, listSize).map((p) => p.id) : []), [sidebar, visible, listSize]);
+  // Café covers depend on being signed in, so the cache belongs to one user.
+  const cacheUser = user?.id ?? null;
+  const [cardCache, setCardCache] = useState(() => ({
+    user: cacheUser,
+    cards: new Map<string, PlaceCard>() as ReadonlyMap<string, PlaceCard>,
+    missing: new Set<string>() as ReadonlySet<string>,
+  }));
+  if (cardCache.user !== cacheUser) setCardCache({ user: cacheUser, cards: new Map(), missing: new Set() });
+  const cards = cardCache.cards;
+  useEffect(() => {
+    if (!isSupabaseConfigured || cardCache.user !== cacheUser) return;
+    const missing = listIds.filter((id) => !cardCache.cards.has(id) && !cardCache.missing.has(id));
+    if (missing.length === 0) return;
+    let active = true;
+    const t = setTimeout(async () => {
+      try {
+        const loaded = await getPlaceCards(missing);
+        if (!active) return;
+        setCardCache((prev) => {
+          if (prev.user !== cacheUser) return prev;
+          const nextCards = new Map(prev.cards);
+          for (const c of loaded) nextCards.set(c.id, c);
+          // Places that are no longer published: no row, and no endless refetching.
+          const nextMissing = new Set(prev.missing);
+          for (const id of missing) if (!nextCards.has(id)) nextMissing.add(id);
+          return { user: prev.user, cards: nextCards, missing: nextMissing };
+        });
+      } catch {
+        // The map still works; the rows stay placeholders until the next move.
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [listIds, cardCache, cacheUser]);
+  const openListPlace = (slug: string) => {
+    if (viewport) rememberMapView({ ...viewport.center, zoom: viewport.zoom });
+    router.push(placeHref(slug, FROM_MAP));
+  };
+
   const status = !isSupabaseConfigured
     ? strings.common.backendNotConfigured
     : !zoomedIn
@@ -456,6 +527,220 @@ export default function HomeScreen() {
             ? strings.map.countReviewed(visible.length)
             : strings.map.count(visible.length);
   const empty = zoomedIn && !loading && visible.length === 0;
+  const emptyTitle = savedOnly ? strings.map.savedEmptyTitle : reviewed ? strings.map.reviewedEmptyTitle : strings.map.emptyTitle;
+  const emptyBody = savedOnly ? strings.map.savedEmptyBody : reviewed ? strings.map.reviewedEmptyBody : strings.map.emptyBody;
+
+  const search = (
+    <GlobalSearch
+      onSelectArea={openArea}
+      onSelectCity={(c) => {
+        setPickedArea(null);
+        void openCity(c);
+      }}
+      onSelectPlace={(p) => {
+        setPickedArea(null);
+        openPlace(p);
+      }}
+    />
+  );
+
+  const areaPill = pickedArea ? (
+    <View pointerEvents="box-none" style={styles.topRow}>
+      <Glass variant="strong" style={styles.countryPill}>
+        <Pressable accessibilityRole="link" onPress={() => router.push(searchAreaPath(pickedArea))} style={styles.countryLink}>
+          <Icon name={pickedArea.kind === 'country' ? 'flag' : 'map'} size={14} color={colors.accent} />
+          <Text variant="smallStrong" numberOfLines={1} style={styles.statusText}>
+            {strings.country.countryLink(pickedArea.name)}
+          </Text>
+          <Icon name="chevron-right" size={14} color={colors.textMuted} />
+        </Pressable>
+        <IconButton icon="x" size={32} accessibilityLabel={strings.common.close} onPress={() => setPickedArea(null)} />
+      </Glass>
+    </View>
+  ) : null;
+
+  const nearMeButton = (
+    <Button
+      title={location.status === 'loading' ? strings.map.locating : strings.map.nearMe}
+      icon="navigation"
+      variant="secondary"
+      size="sm"
+      loading={location.status === 'loading'}
+      onPress={() => void locate()}
+    />
+  );
+
+  const legend =
+    zoomedIn || isSupabaseConfigured ? (
+      <View pointerEvents="box-none" style={styles.legend}>
+        {MAP_KINDS.map((category) => (
+          <LegendChip
+            key={category}
+            category={category}
+            shown={!hidden.has(category)}
+            picked={picked.has(category)}
+            filtering={filtering}
+            onPress={() => toggleCategory(category)}
+          />
+        ))}
+        {/* The city bubbles only count places per category, so these filters wait for the places. */}
+        {zoomedIn ? (
+          <>
+            {user && favoriteIds.size > 0 ? (
+              <Chip label={strings.saved.filter} icon="bookmark" selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
+            ) : null}
+            <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
+            <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
+            <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
+          </>
+        ) : null}
+      </View>
+    ) : null;
+
+  const notices = (
+    <>
+      {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
+      {selected && SELECTED_HINTS[selected.category] ? (
+        <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
+      ) : null}
+      {location.message ? <Notice tone="warning" body={location.message} style={styles.notice} /> : null}
+      {error ? <Notice tone="danger" body={error} style={styles.notice} /> : null}
+    </>
+  );
+
+  const suggestCard = (
+    <Glass variant="strong" style={[styles.sheet, sidebar && styles.sidebarSuggest]}>
+      <View style={styles.suggestText}>
+        <Text variant="bodyStrong">{empty ? emptyTitle : strings.map.missingHere}</Text>
+        <Text variant="small" tone="muted">
+          {empty ? emptyBody : strings.suggestCta.searchMissBody}
+        </Text>
+      </View>
+      <Button title={strings.map.addPlace} icon="plus" onPress={() => router.push(suggestRoute(suggestTarget))} />
+    </Glass>
+  );
+
+  const placeSheet = selected ? (
+    <Glass variant="strong" style={styles.sheet}>
+      <Pressable
+        onPress={() => openListPlace(selected.slug)}
+        accessibilityRole="link"
+        accessibilityLabel={selected.name}
+        style={styles.placeRow}
+      >
+        <View style={styles.thumbWrap}>
+          <View style={[styles.thumb, { backgroundColor: `${pinColor(selected.category, selectedForbidden)}18` }]}>
+            {coverData ? (
+              <>
+                <Image source={{ uri: coverData.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
+                {coverFull ? (
+                  <Image source={{ uri: coverFull }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={selected.id} />
+                ) : null}
+              </>
+            ) : (
+              <Icon name={categoryIcon(selected.category)} size={24} color={pinColor(selected.category, selectedForbidden)} />
+            )}
+          </View>
+          <ScoreBadge score={selected.work_score} size="sm" style={styles.thumbScore} />
+        </View>
+        <View style={styles.placeText}>
+          <Text variant="bodyStrong" numberOfLines={1}>
+            {selected.name}
+          </Text>
+          <View style={styles.placeMeta}>
+            <CategoryBadge category={selected.category} />
+            <Text variant="caption" tone="muted" numberOfLines={1} style={styles.placeMetaText}>
+              {[
+                location.location ? formatDistance(distanceKm(location.location, selected)) : null,
+                selectedNoWork
+                  ? selectedNoWork.short
+                  : selected.review_count > 0
+                    ? strings.ranking.reviews(selected.review_count)
+                    : strings.map.provisional,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+          {selected.address ? (
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {selected.address}
+            </Text>
+          ) : null}
+          <HoursStatusLine
+            hours={selected.hours}
+            laptop={selected.laptop_hours}
+            category={selected.category}
+            timezone={selected.timezone}
+            now={now}
+            showWork={workNow || selected.laptop_hours !== null}
+          />
+          {reviewedByMe ? (
+            <View style={styles.reviewedByMe}>
+              <Icon name="check-circle" size={13} color={colors.success} />
+              <Text variant="caption" numberOfLines={1} style={{ color: colors.success }}>
+                {strings.map.reviewedByYou}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Icon name="chevron-right" size={20} color={colors.textMuted} />
+      </Pressable>
+      <View style={styles.sheetActions}>
+        <IconButton icon="x" accessibilityLabel={strings.common.close} onPress={() => setSelectedId(null)} size={32} />
+        <SaveButton placeId={selected.id} placeName={selected.name} size={32} />
+      </View>
+      {selectedNoWork ? (
+        <Notice tone={selectedNoWork.tone} title={selectedNoWork.title} body={selectedNoWork.body} style={styles.sheetNotice} />
+      ) : selectedDormant ? (
+        <Notice
+          tone="info"
+          title={strings.retreats.nothingSoonTitle}
+          body={selectedRetreatSpot!.retreats.length > 0 ? strings.retreats.nothingSoonBody : strings.retreats.nothingPlannedBody}
+          style={styles.sheetNotice}
+        />
+      ) : null}
+    </Glass>
+  ) : null;
+
+  const retreatSheet = selectedSpot ? (
+    <RetreatSheet
+      spot={selectedSpot}
+      today={today}
+      onClose={() => setSelectedId(null)}
+      onOpenPlace={selectedSpot.place ? () => openListPlace(selectedSpot.place!.slug) : undefined}
+    />
+  ) : null;
+
+  const statusPill = (
+    <Glass variant="strong" style={styles.status}>
+      {loading ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name="map" size={14} color={colors.textMuted} />}
+      <Text variant="smallStrong" numberOfLines={2} style={styles.statusText}>
+        {status}
+      </Text>
+    </Glass>
+  );
+
+  const list = zoomedIn && isSupabaseConfigured ? (
+    <View style={styles.list}>
+      {listIds.map((id) => {
+        const card = cards.get(id);
+        if (card) {
+          return <PlaceListRow key={id} place={card} selected={id === selectedId} onPress={() => openListPlace(card.slug)} />;
+        }
+        return cardCache.missing.has(id) ? null : <PlaceListRowSkeleton key={id} />;
+      })}
+      {visible.length > listSize ? (
+        <Button
+          title={strings.map.showMore}
+          variant="secondary"
+          size="sm"
+          onPress={showMore}
+          style={styles.showMore}
+        />
+      ) : null}
+    </View>
+  ) : null;
 
   return (
     <View style={styles.root}>
@@ -474,215 +759,53 @@ export default function HomeScreen() {
         userLocation={location.location}
         onMoveEnd={onMoveEnd}
         showControls={isDesktop}
-        style={StyleSheet.absoluteFill}
+        style={sidebar ? { ...StyleSheet.absoluteFill, left: SIDEBAR_WIDTH } : StyleSheet.absoluteFill}
       />
+
+      {sidebar ? (
+        <View style={styles.sidebar}>
+          <SiteHeaderSpacer />
+          <View style={styles.sidebarSearch}>{search}</View>
+          <ScrollView style={styles.sidebarScroll} contentContainerStyle={styles.sidebarContent} keyboardShouldPersistTaps="handled">
+            {areaPill}
+            {legend}
+            {notices}
+            <View style={styles.listHeader}>
+              <View style={styles.listTitle}>
+                {loading ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+                <Text variant="heading" numberOfLines={2} style={styles.statusText}>
+                  {zoomedIn && !(loading && places.length === 0) && visible.length < LIMIT ? strings.map.inView(visible.length) : status}
+                </Text>
+              </View>
+              {nearMeButton}
+            </View>
+            {list}
+            {zoomedIn ? suggestCard : null}
+          </ScrollView>
+        </View>
+      ) : (
+        <View pointerEvents="box-none" style={styles.overlayTop}>
+          <SiteHeaderSpacer />
+          <View pointerEvents="box-none" style={styles.searchRow}>
+            {search}
+          </View>
+          {areaPill}
+          <View pointerEvents="box-none" style={styles.topRow}>
+            {statusPill}
+            {nearMeButton}
+          </View>
+          {legend}
+          {notices}
+        </View>
+      )}
+
       <SiteHeader back={initial.preset} />
 
-      <View pointerEvents="box-none" style={styles.overlayTop}>
-        <SiteHeaderSpacer />
-        <View pointerEvents="box-none" style={styles.searchRow}>
-          <GlobalSearch
-            onSelectArea={openArea}
-            onSelectCity={(c) => {
-              setPickedArea(null);
-              void openCity(c);
-            }}
-            onSelectPlace={(p) => {
-              setPickedArea(null);
-              openPlace(p);
-            }}
-          />
-        </View>
-        {pickedArea ? (
-          <View pointerEvents="box-none" style={styles.topRow}>
-            <Glass variant="strong" style={styles.countryPill}>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.push(searchAreaPath(pickedArea))}
-                style={styles.countryLink}
-              >
-                <Icon name={pickedArea.kind === 'country' ? 'flag' : 'map'} size={14} color={colors.accent} />
-                <Text variant="smallStrong" numberOfLines={1} style={styles.statusText}>
-                  {strings.country.countryLink(pickedArea.name)}
-                </Text>
-                <Icon name="chevron-right" size={14} color={colors.textMuted} />
-              </Pressable>
-              <IconButton icon="x" size={32} accessibilityLabel={strings.common.close} onPress={() => setPickedArea(null)} />
-            </Glass>
-          </View>
-        ) : null}
-        <View pointerEvents="box-none" style={styles.topRow}>
-          <Glass variant="strong" style={styles.status}>
-            {loading ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name="map" size={14} color={colors.textMuted} />}
-            <Text variant="smallStrong" numberOfLines={2} style={styles.statusText}>
-              {status}
-            </Text>
-          </Glass>
-          <Button
-            title={location.status === 'loading' ? strings.map.locating : strings.map.nearMe}
-            icon="navigation"
-            variant="secondary"
-            size="sm"
-            loading={location.status === 'loading'}
-            onPress={() => void locate()}
-          />
-        </View>
-        {zoomedIn || isSupabaseConfigured ? (
-          <View pointerEvents="box-none" style={styles.legend}>
-            {MAP_KINDS.map((category) => (
-              <LegendChip
-                key={category}
-                category={category}
-                shown={!hidden.has(category)}
-                picked={picked.has(category)}
-                filtering={filtering}
-                onPress={() => toggleCategory(category)}
-              />
-            ))}
-            {/* The city bubbles only count places per category, so these filters wait for the places. */}
-            {zoomedIn ? (
-              <>
-                <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
-                <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
-                <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
-              </>
-            ) : null}
-          </View>
-        ) : null}
-        {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
-        {selected && SELECTED_HINTS[selected.category] ? (
-          <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
-        ) : null}
-        {location.message ? <Notice tone="warning" body={location.message} style={styles.notice} /> : null}
-        {error ? <Notice tone="danger" body={error} style={styles.notice} /> : null}
-      </View>
-
-      <View pointerEvents="box-none" style={[styles.overlayBottom, { paddingBottom: insets.bottom + spacing.lg }]}>
-        {selectedSpot ? (
-          <RetreatSheet
-            spot={selectedSpot}
-            today={today}
-            onClose={() => setSelectedId(null)}
-            onOpenPlace={
-              selectedSpot.place
-                ? () => {
-                    if (viewport) rememberMapView({ ...viewport.center, zoom: viewport.zoom });
-                    router.push(placeHref(selectedSpot.place!.slug, FROM_MAP));
-                  }
-                : undefined
-            }
-          />
-        ) : selected ? (
-          <Glass variant="strong" style={styles.sheet}>
-            <Pressable
-              onPress={() => {
-                if (viewport) rememberMapView({ ...viewport.center, zoom: viewport.zoom });
-                router.push(placeHref(selected.slug, FROM_MAP));
-              }}
-              accessibilityRole="link"
-              accessibilityLabel={selected.name}
-              style={styles.placeRow}
-            >
-              <View style={styles.thumbWrap}>
-                <View style={[styles.thumb, { backgroundColor: `${pinColor(selected.category, selectedForbidden)}18` }]}>
-                  {coverData ? (
-                    <>
-                      <Image source={{ uri: coverData.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
-                      {coverFull ? (
-                        <Image
-                          source={{ uri: coverFull }}
-                          style={StyleSheet.absoluteFill}
-                          contentFit="cover"
-                          transition={200}
-                          recyclingKey={selected.id}
-                        />
-                      ) : null}
-                    </>
-                  ) : (
-                    <Icon name={categoryIcon(selected.category)} size={24} color={pinColor(selected.category, selectedForbidden)} />
-                  )}
-                </View>
-                <ScoreBadge score={selected.work_score} size="sm" style={styles.thumbScore} />
-              </View>
-              <View style={styles.placeText}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {selected.name}
-                </Text>
-                <View style={styles.placeMeta}>
-                  <CategoryBadge category={selected.category} />
-                  <Text variant="caption" tone="muted" numberOfLines={1} style={styles.placeMetaText}>
-                    {[
-                      location.location ? formatDistance(distanceKm(location.location, selected)) : null,
-                      selectedNoWork
-                        ? selectedNoWork.short
-                        : selected.review_count > 0
-                          ? strings.ranking.reviews(selected.review_count)
-                          : strings.map.provisional,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                </View>
-                {selected.address ? (
-                  <Text variant="caption" tone="muted" numberOfLines={1}>
-                    {selected.address}
-                  </Text>
-                ) : null}
-                <HoursStatusLine
-                  hours={selected.hours}
-                  laptop={selected.laptop_hours}
-                  category={selected.category}
-                  timezone={selected.timezone}
-                  now={now}
-                  showWork={workNow || selected.laptop_hours !== null}
-                />
-                {reviewedByMe ? (
-                  <View style={styles.reviewedByMe}>
-                    <Icon name="check-circle" size={13} color={colors.success} />
-                    <Text variant="caption" numberOfLines={1} style={{ color: colors.success }}>
-                      {strings.map.reviewedByYou}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Icon name="chevron-right" size={20} color={colors.textMuted} />
-            </Pressable>
-            <IconButton
-              icon="x"
-              accessibilityLabel={strings.common.close}
-              onPress={() => setSelectedId(null)}
-              size={32}
-              style={styles.close}
-            />
-            {selectedNoWork ? (
-              <Notice
-                tone={selectedNoWork.tone}
-                title={selectedNoWork.title}
-                body={selectedNoWork.body}
-                style={styles.sheetNotice}
-              />
-            ) : selectedDormant ? (
-              <Notice
-                tone="info"
-                title={strings.retreats.nothingSoonTitle}
-                body={selectedRetreatSpot!.retreats.length > 0 ? strings.retreats.nothingSoonBody : strings.retreats.nothingPlannedBody}
-                style={styles.sheetNotice}
-              />
-            ) : null}
-          </Glass>
-        ) : (
-          <Glass variant="strong" style={styles.sheet}>
-            <View style={styles.suggestText}>
-              <Text variant="bodyStrong">
-                {empty ? (reviewed ? strings.map.reviewedEmptyTitle : strings.map.emptyTitle) : strings.map.missingHere}
-              </Text>
-              <Text variant="small" tone="muted">
-                {empty ? (reviewed ? strings.map.reviewedEmptyBody : strings.map.emptyBody) : strings.suggestCta.searchMissBody}
-              </Text>
-            </View>
-            <Button title={strings.map.addPlace} icon="plus" onPress={() => router.push(suggestRoute(suggestTarget))} />
-          </Glass>
-        )}
+      <View
+        pointerEvents="box-none"
+        style={[styles.overlayBottom, sidebar && { left: SIDEBAR_WIDTH }, { paddingBottom: insets.bottom + spacing.lg }]}
+      >
+        {retreatSheet ?? placeSheet ?? (sidebar ? null : suggestCard)}
       </View>
     </View>
   );
@@ -838,8 +961,59 @@ const styles = StyleSheet.create({
   placeMetaText: {
     flexShrink: 1,
   },
-  close: {
+  sheetActions: {
     alignSelf: 'flex-start',
+    gap: spacing.xs,
+  },
+  sidebar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: SIDEBAR_WIDTH,
+    zIndex: 2,
+    backgroundColor: colors.bg,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  sidebarSearch: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+    // Above the list, so the search results cover it.
+    zIndex: 10,
+  },
+  sidebarScroll: {
+    flex: 1,
+  },
+  sidebarContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xl,
+    gap: spacing.md,
+  },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  listTitle: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  list: {
+    marginHorizontal: -spacing.sm,
+  },
+  showMore: {
+    alignSelf: 'center',
+    marginTop: spacing.sm,
+  },
+  sidebarSuggest: {
+    maxWidth: undefined,
   },
   sheetNotice: {
     width: '100%',
