@@ -30,6 +30,7 @@ app/                     Expo Router routes
                          state from cities.region (slug "<region>-<country>"); opened from the search
                          (get_area, get_area_ranking, get_area_cities, list_areas)
   place/[slug]/          Place profile (score, hard facts, website facts, reviews, speed test), review form, report
+                         + "Who’s been here" check-ins (dates at a place or a pop-up: here now, going, been here)
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up

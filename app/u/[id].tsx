@@ -25,10 +25,13 @@ import {
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
+import { checkInWhen, formatCheckInDates } from '@/lib/checkIns';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
 import { confirmedPoints, GUIDE_POINTS, levelFor } from '@/lib/levels';
+import { localIsoDate, retreatHref } from '@/lib/retreats';
 import {
+  getProfileCheckIns,
   getProfilePhotos,
   getProfilePlaces,
   getProfileReviews,
@@ -53,6 +56,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const profile = useQuery(`profile:${userId}`, () => getPublicProfile(userId), Boolean(userId));
   const places = useQuery(`profile-places:${userId}:${user?.id ?? ''}`, () => getProfilePlaces(userId), Boolean(userId));
   const reviews = useQuery(`profile-reviews:${userId}:${user?.id ?? ''}`, () => getProfileReviews(userId), Boolean(userId));
+  const checkIns = useQuery(`profile-check-ins:${userId}:${user?.id ?? ''}`, () => getProfileCheckIns(userId), Boolean(userId) && Boolean(user));
   const photos = useQuery(`profile-photos:${userId}:${user?.id ?? ''}`, () => getProfilePhotos(userId), Boolean(userId));
   const photoRows = photos.data ?? [];
   const slow = useSlowConnection();
@@ -244,6 +248,40 @@ function ProfileScreen({ userId }: { userId: string }) {
             </Pressable>
           ))}
         </View>
+      </Section>
+
+      <Section title={strings.checkIns.profileTitle}>
+        {!user ? (
+          <Text tone="muted">{strings.checkIns.profileLocked}</Text>
+        ) : checkIns.loading && !checkIns.data ? (
+          <Skeleton height={64} />
+        ) : (checkIns.data ?? []).length === 0 ? (
+          <Text tone="muted">{strings.checkIns.profileEmpty}</Text>
+        ) : (
+          <View style={styles.list}>
+            {(checkIns.data ?? []).map((c) => {
+              const when = checkInWhen(c, localIsoDate(new Date()));
+              return (
+                <Pressable
+                  key={c.id}
+                  style={styles.row}
+                  onPress={() => router.push(c.kind === 'place' ? `/place/${c.slug}` : retreatHref(c.slug))}
+                  accessibilityRole="link"
+                >
+                  <View style={styles.rowText}>
+                    <Text variant="bodyStrong">{c.name}</Text>
+                    <Text variant="small" tone="muted">
+                      {[formatCheckInDates(c), c.location].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  {when !== 'past' ? (
+                    <Badge label={when === 'now' ? strings.checkIns.now : strings.checkIns.upcoming} tone="accent" />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </Section>
 
       <Section title={strings.profile.reviews}>
