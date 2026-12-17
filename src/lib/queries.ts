@@ -753,6 +753,83 @@ export async function getProfilePhotos(userId: string): Promise<ProfilePhotoRow[
   return (data ?? []) as ProfilePhotoRow[];
 }
 
+// ---------------------------------------------------------------------------
+// Community feed (/feed): one post per member, place (or retreat) and day
+// ---------------------------------------------------------------------------
+
+export interface FeedPhoto {
+  id: string;
+  preview_path: string;
+  full_path: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface FeedReview {
+  id: string;
+  rating: number;
+  body: string | null;
+  has_body: boolean;
+  is_first: boolean;
+}
+
+export interface FeedSpeedTest {
+  id: string;
+  download_mbps: number | null;
+  upload_mbps: number | null;
+  ping_ms: number | null;
+  kind: 'wifi' | 'mobile' | null;
+  on_site: boolean;
+}
+
+export interface FeedPost {
+  /** `${author}:${place or retreat}:${day}`; also the list key for usePaged. */
+  id: string;
+  posted_at: string;
+  /** Signed-out viewers get anonymous posts without review texts or speed tests. */
+  is_locked: boolean;
+  author_id: string | null;
+  author_name: string | null;
+  author_avatar_path: string | null;
+  author_points: number | null;
+  author_points_pending: number | null;
+  author_is_guide: boolean;
+  place_slug: string | null;
+  place_name: string | null;
+  place_category: string | null;
+  city_name: string | null;
+  country_name: string | null;
+  retreat_slug: string | null;
+  retreat_name: string | null;
+  retreat_location: string | null;
+  photos: FeedPhoto[];
+  review: FeedReview | null;
+  speed_tests: FeedSpeedTest[];
+}
+
+type FeedRow = Omit<FeedPost, 'id'> & { post_key: string; total_count: number | string };
+
+export async function getFeed(offset: number, limit: number): Promise<Page<FeedPost>> {
+  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit });
+  throwIf(error);
+  const rows = (data ?? []) as FeedRow[];
+  return {
+    total: rows[0] ? Number(rows[0].total_count) : offset,
+    items: rows.map(({ post_key, total_count: _total, ...row }) => ({
+      ...row,
+      id: post_key,
+      author_points: row.author_points === null ? null : Number(row.author_points),
+      author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
+      photos: row.photos ?? [],
+      speed_tests: (row.speed_tests ?? []).map((t) => ({
+        ...t,
+        download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
+        upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
+      })),
+    })),
+  };
+}
+
 export async function getPendingContributions(): Promise<PendingContribution[]> {
   const { data, error } = await requireSupabase().rpc('get_pending_contributions');
   throwIf(error);

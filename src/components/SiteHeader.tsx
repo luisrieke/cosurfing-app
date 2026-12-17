@@ -74,6 +74,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
             <View style={styles.nav}>
               <NavLink label={strings.nav.map} active={pathname === '/'} onPress={() => router.push('/')} />
               <NavLink label={strings.nav.cities} active={pathname === '/cities' || pathname.startsWith('/rankings')} onPress={() => router.push('/cities')} />
+              <NavLink label={strings.nav.feed} active={pathname === '/feed'} onPress={() => router.push('/feed')} />
               <NavLink label={strings.nav.suggest} active={pathname === '/suggest'} onPress={() => router.push('/suggest')} />
             </View>
           ) : null}
@@ -85,6 +86,14 @@ export function SiteHeader({ back }: { back?: boolean }) {
                 icon="list"
                 accessibilityLabel={strings.nav.cities}
                 onPress={() => router.push('/cities')}
+                size={40}
+                background="transparent"
+                style={styles.noBorder}
+              />
+              <IconButton
+                icon="image"
+                accessibilityLabel={strings.nav.feed}
+                onPress={() => router.push('/feed')}
                 size={40}
                 background="transparent"
                 style={styles.noBorder}
