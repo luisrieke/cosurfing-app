@@ -33,7 +33,10 @@ app/                     Expo Router routes
                          + "Who’s been here" check-ins (dates at a place or a pop-up: here now, going, been here)
   feed.tsx               Community feed: new photos, reviews, retreat reviews and speed tests from members, newest
                          first; one post per member, place (or retreat) and day (get_feed). Signed-out visitors see
-                         anonymous posts without texts or speed tests, like on place pages
+                         anonymous posts without texts or speed tests, like on place pages. Signed-in members land
+                         on "Following": their own timeline with the places the people they follow discover plus
+                         their own posts (get_feed p_scope 'following'), and "People to follow" suggestions
+                         (public.follows, set_follow, get_follow_suggestions; profiles show followers/following)
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up

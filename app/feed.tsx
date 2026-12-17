@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
-import { usePathname, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,13 +13,15 @@ import {
   View,
 } from 'react-native';
 
+import { FollowButton } from '@/components/follow/FollowButton';
+import { FollowSuggestions } from '@/components/follow/FollowSuggestions';
 import { ImageViewer } from '@/components/ImageViewer';
 import { Stars } from '@/components/Reviews';
 import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { LevelMark, ProfileLink, UserAvatar } from '@/components/UserBadge';
-import { Badge, Button, Card, CategoryBadge, EmptyState, ErrorState, Icon, Notice, Skeleton, Text } from '@/components/ui';
+import { Badge, Button, Card, CategoryBadge, Chip, EmptyState, ErrorState, Icon, Notice, Skeleton, Text } from '@/components/ui';
 import { usePaged } from '@/hooks/usePaged';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
@@ -27,7 +29,7 @@ import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { formatMbps, formatTimeAgo } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
-import { type FeedPhoto, type FeedPost, getFeed } from '@/lib/queries';
+import { type FeedPhoto, type FeedPost, type FeedScope, getFeed } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -37,9 +39,26 @@ const PAGE_SIZE = 12;
 
 export default function FeedScreen() {
   const { user, ready } = useAuth();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const slow = useSlowConnection();
+  // Signed-in members land on their own timeline: the places the people they follow discover,
+  // plus their own posts. "Everyone" is the whole community; signed-out visitors only see that.
+  const scope: FeedScope = user && params.tab !== 'everyone' ? 'following' : 'all';
+  const setScope = (next: FeedScope) => router.setParams({ tab: next === 'all' ? 'everyone' : undefined });
   // The feed differs for signed-in members (names, texts, speed tests), so the list reloads on sign-in.
-  const feed = usePaged<FeedPost>(`feed:${user?.id ?? ''}`, getFeed, PAGE_SIZE, isSupabaseConfigured && ready);
+  const feed = usePaged<FeedPost>(
+    `feed:${scope}:${user?.id ?? ''}`,
+    (offset, limit) => getFeed(offset, limit, scope),
+    PAGE_SIZE,
+    isSupabaseConfigured && ready,
+  );
+  // Follow taps on one card update every card of the same member.
+  const [follows, setFollows] = useState<Record<string, boolean>>({});
+  const onFollowChange = (authorId: string, following: boolean, confirmed: boolean) => {
+    setFollows((f) => ({ ...f, [authorId]: following }));
+    if (confirmed && scope === 'following') void feed.refresh();
+  };
 
   // Full photos live in a private bucket: sign every photo of the loaded posts at once (signatures are cached).
   const paths = feed.items.flatMap((p) => p.photos.map((ph) => ph.full_path));
@@ -63,8 +82,19 @@ export default function FeedScreen() {
         <View style={styles.page}>
           <View style={styles.hero}>
             <Text variant="title">{strings.feed.title}</Text>
-            <Text tone="muted">{strings.feed.subtitle}</Text>
+            <Text tone="muted">{scope === 'following' ? strings.feed.followingSubtitle : strings.feed.subtitle}</Text>
           </View>
+
+          {user ? (
+            <View style={styles.tabs} accessibilityRole="tablist">
+              <Chip label={strings.feed.tabFollowing} icon="users" selected={scope === 'following'} onPress={() => setScope('following')} />
+              <Chip label={strings.feed.tabEveryone} icon="globe" selected={scope === 'all'} onPress={() => setScope('all')} />
+            </View>
+          ) : null}
+
+          {user && scope === 'following' ? (
+            <FollowSuggestions onFollow={() => void feed.refresh()} />
+          ) : null}
 
           {!isSupabaseConfigured ? (
             <Notice tone="warning" body={strings.common.backendNotConfigured} />
@@ -76,9 +106,18 @@ export default function FeedScreen() {
               <Skeleton height={460} />
             </>
           ) : feed.items.length === 0 ? (
-            <FeedEmpty />
+            scope === 'following' ? <FollowingEmpty onBrowse={() => setScope('all')} /> : <FeedEmpty />
           ) : (
-            feed.items.map((post) => <FeedCard key={post.id} post={post} fullUrls={full.data ?? null} />)
+            feed.items.map((post) => (
+              <FeedCard
+                key={post.id}
+                post={post}
+                fullUrls={full.data ?? null}
+                followed={post.author_id ? follows[post.author_id] : undefined}
+                onFollowChange={onFollowChange}
+                ownId={user?.id ?? null}
+              />
+            ))
           )}
 
           {feed.loadingMore ? <ActivityIndicator color={colors.accent} style={styles.more} /> : null}
@@ -105,7 +144,32 @@ function FeedEmpty() {
   );
 }
 
-function FeedCard({ post, fullUrls }: { post: FeedPost; fullUrls: Map<string, string> | null }) {
+function FollowingEmpty({ onBrowse }: { onBrowse: () => void }) {
+  return (
+    <EmptyState
+      icon="users"
+      title={strings.feed.followingEmpty}
+      body={strings.feed.followingEmptyHint}
+      actionLabel={strings.feed.followingEmptyAction}
+      onAction={onBrowse}
+    />
+  );
+}
+
+function FeedCard({
+  post,
+  fullUrls,
+  followed,
+  onFollowChange,
+  ownId,
+}: {
+  post: FeedPost;
+  fullUrls: Map<string, string> | null;
+  /** Set once the viewer tapped follow on this member during the visit. */
+  followed: boolean | undefined;
+  onFollowChange: (authorId: string, following: boolean, confirmed: boolean) => void;
+  ownId: string | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const target = post.place_slug ? `/place/${post.place_slug}` : post.retreat_slug ? `/retreat/${post.retreat_slug}` : null;
@@ -132,6 +196,13 @@ function FeedCard({ post, fullUrls }: { post: FeedPost; fullUrls: Map<string, st
             ) : null}
           </View>
         </ProfileLink>
+        {post.author_id && post.author_id !== ownId && (followed !== undefined || !post.author_followed) ? (
+          <FollowButton
+            userId={post.author_id}
+            following={followed ?? post.author_followed}
+            onChange={(next, count) => onFollowChange(post.author_id as string, next, count !== null)}
+          />
+        ) : null}
         <Text variant="caption" tone="faint">
           {formatTimeAgo(post.posted_at)}
         </Text>
@@ -282,6 +353,10 @@ const styles = StyleSheet.create({
   hero: {
     gap: spacing.xs,
     paddingTop: spacing.md,
+  },
+  tabs: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   card: {
     overflow: 'hidden',
