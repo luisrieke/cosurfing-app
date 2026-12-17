@@ -7,6 +7,22 @@ export function formatDate(value: string | null | undefined): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** "3 h ago" for the last week, then a plain date. */
+export function formatTimeAgo(value: string | null | undefined, now = Date.now()): string {
+  if (!value) return '';
+  const t = new Date(value).getTime();
+  if (Number.isNaN(t)) return '';
+  const minutes = Math.floor((now - t) / 60000);
+  const ago = strings.feed.timeAgo;
+  if (minutes < 1) return ago.now;
+  if (minutes < 60) return ago.minutes(minutes);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return ago.hours(hours);
+  const days = Math.floor(hours / 24);
+  if (days < 7) return ago.days(days);
+  return formatDate(value);
+}
+
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '';
   const d = new Date(value);

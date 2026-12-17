@@ -49,6 +49,7 @@ export const strings = {
     logIn: 'Log in',
     account: 'Account',
     admin: 'Admin',
+    feed: 'Feed',
     saved: 'Saved',
   },
   saved: {
@@ -1568,6 +1569,30 @@ export const strings = {
     tooMany: 'You have reached 100 collections. Delete one to start another.',
     full: 'This collection already has 500 places.',
     rateLimited: 'You created many collections in a short time. Try again in an hour.',
+  },
+  feed: {
+    title: 'Community feed',
+    metaTitle: 'Community feed · Cosurfing',
+    metaDescription: 'New photos, reviews and Wi‑Fi speed tests from remote workers on Cosurfing, newest first.',
+    subtitle: 'New photos, reviews and speed tests from cosurfers, newest first.',
+    anonymous: 'A cosurfer',
+    empty: 'Nothing posted yet. Be the first: rate a place you work from.',
+    emptyAction: 'Find a place to work',
+    loadMore: 'Show more',
+    retreat: 'Retreat',
+    openPlace: 'Open place',
+    photoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
+    signInToRead: 'Sign up free to read this review and see who posted it.',
+    signUp: 'Sign up free',
+    speedTest: (kind: string | null) => (kind === 'mobile' ? 'Mobile speed test' : 'Wi‑Fi speed test'),
+    speedValues: (down: string, up: string, ping: number | null) =>
+      `↓ ${down} · ↑ ${up}${ping !== null ? ` · ${ping} ms` : ''}`,
+    timeAgo: {
+      now: 'just now',
+      minutes: (n: number) => `${n} min ago`,
+      hours: (n: number) => `${n} h ago`,
+      days: (n: number) => (n === 1 ? 'yesterday' : `${n} days ago`),
+    },
   },
   profile: {
     title: 'Profile',
