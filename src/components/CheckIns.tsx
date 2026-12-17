@@ -2,6 +2,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { DateRangeCalendar } from '@/components/DateRangeCalendar';
 import { SignupGate } from '@/components/SignupGate';
 import { Button, Chip, Icon, Input, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { ProfileLink, UserAvatar } from '@/components/UserBadge';
@@ -10,6 +11,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import {
   addDays,
+  CHECK_IN_MAX_AHEAD_DAYS,
   checkInInputError,
   countPeople,
   formatCheckInDates,
@@ -158,28 +160,13 @@ export function CheckIns({
             <Chip label={s.thisWeek} onPress={() => setRange(today, addDays(today, 6))} />
             <Chip label={s.twoWeeks} onPress={() => setRange(today, addDays(today, 13))} />
           </View>
-          <View style={styles.dates}>
-            <View style={styles.dateField}>
-              <Input
-                label={s.startsOn}
-                placeholder={s.datePlaceholder}
-                value={editing.input.starts_on}
-                onChangeText={(v) => setField('starts_on', v)}
-                autoCapitalize="none"
-                inputMode="numeric"
-              />
-            </View>
-            <View style={styles.dateField}>
-              <Input
-                label={s.endsOn}
-                placeholder={s.datePlaceholder}
-                value={editing.input.ends_on}
-                onChangeText={(v) => setField('ends_on', v)}
-                autoCapitalize="none"
-                inputMode="numeric"
-              />
-            </View>
-          </View>
+          <DateRangeCalendar
+            startsOn={editing.input.starts_on}
+            endsOn={editing.input.ends_on}
+            today={today}
+            maxDate={addDays(today, CHECK_IN_MAX_AHEAD_DAYS)}
+            onChange={(r) => setRange(r.starts_on, r.ends_on)}
+          />
           <Input
             label={s.note}
             optional
@@ -275,8 +262,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  dates: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  dateField: { flexGrow: 1, flexBasis: 140 },
   formActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   groups: { gap: spacing.md },
   group: { gap: spacing.sm },

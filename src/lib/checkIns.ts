@@ -94,3 +94,34 @@ export function formatCheckInDates(c: Pick<CheckIn, 'starts_on' | 'ends_on'>): s
 export function countPeople(items: Pick<CheckIn, 'user_id' | 'id'>[]): number {
   return new Set(items.map((c) => c.user_id ?? c.id)).size;
 }
+
+/** Days of one month for a calendar grid, weeks starting on Monday; null pads the first and last week. */
+export function monthGrid(year: number, month: number): (string | null)[] {
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lead = (first.getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = Array.from({ length: lead }, () => null);
+  const mm = String(month).padStart(2, '0');
+  for (let d = 1; d <= days; d++) cells.push(`${year}-${mm}-${String(d).padStart(2, '0')}`);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+/** Moves a (year, month) pair by `delta` months. */
+export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
+  const index = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/**
+ * Range picking by taps: the first tap sets a one-day stay and waits for the last day; the second tap
+ * ends the range, or starts over when it lands before the first day.
+ */
+export function pickRangeDay(
+  range: { starts_on: string; ends_on: string },
+  picking: 'start' | 'end',
+  day: string,
+): { starts_on: string; ends_on: string; picking: 'start' | 'end' } {
+  if (picking === 'start' || day < range.starts_on) return { starts_on: day, ends_on: day, picking: 'end' };
+  return { starts_on: range.starts_on, ends_on: day, picking: 'start' };
+}

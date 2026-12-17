@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { addDays, checkInInputError, checkInWhen, countPeople, groupCheckIns } from './checkIns.ts';
+import { addDays, checkInInputError, checkInWhen, countPeople, groupCheckIns, monthGrid, pickRangeDay, shiftMonth } from './checkIns.ts';
 
 const today = '2027-03-10';
 
@@ -64,5 +64,31 @@ describe('helpers', () => {
       ]),
       2,
     );
+  });
+});
+
+describe('calendar', () => {
+  it('pads a month to whole Monday-first weeks', () => {
+    const g = monthGrid(2027, 3); // 1 March 2027 is a Monday
+    assert.equal(g[0], '2027-03-01');
+    assert.equal(g.length % 7, 0);
+    assert.equal(g.filter(Boolean).length, 31);
+    const feb = monthGrid(2026, 2); // 1 Feb 2026 is a Sunday
+    assert.deepEqual(feb.slice(0, 7), [null, null, null, null, null, null, '2026-02-01']);
+  });
+  it('shifts months across years', () => {
+    assert.deepEqual(shiftMonth(2026, 12, 1), { year: 2027, month: 1 });
+    assert.deepEqual(shiftMonth(2027, 1, -1), { year: 2026, month: 12 });
+  });
+  it('picks a range in two taps and restarts before the start', () => {
+    let r = pickRangeDay({ starts_on: '2027-03-01', ends_on: '2027-03-01' }, 'start', '2027-03-10');
+    assert.deepEqual(r, { starts_on: '2027-03-10', ends_on: '2027-03-10', picking: 'end' });
+    r = pickRangeDay(r, r.picking, '2027-03-14');
+    assert.deepEqual(r, { starts_on: '2027-03-10', ends_on: '2027-03-14', picking: 'start' });
+    assert.deepEqual(pickRangeDay({ starts_on: '2027-03-10', ends_on: '2027-03-10' }, 'end', '2027-03-05'), {
+      starts_on: '2027-03-05',
+      ends_on: '2027-03-05',
+      picking: 'end',
+    });
   });
 });
