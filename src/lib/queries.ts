@@ -854,12 +854,17 @@ export interface FeedPost {
   photos: FeedPhoto[];
   review: FeedReview | null;
   speed_tests: FeedSpeedTest[];
+  /** The viewer follows the author. */
+  author_followed: boolean;
 }
+
+/** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
+export type FeedScope = 'all' | 'following';
 
 type FeedRow = Omit<FeedPost, 'id'> & { post_key: string; total_count: number | string };
 
-export async function getFeed(offset: number, limit: number): Promise<Page<FeedPost>> {
-  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit });
+export async function getFeed(offset: number, limit: number, scope: FeedScope = 'all'): Promise<Page<FeedPost>> {
+  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit, p_scope: scope });
   throwIf(error);
   const rows = (data ?? []) as FeedRow[];
   return {
@@ -870,6 +875,7 @@ export async function getFeed(offset: number, limit: number): Promise<Page<FeedP
       author_points: row.author_points === null ? null : Number(row.author_points),
       author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
       photos: row.photos ?? [],
+      author_followed: Boolean(row.author_followed),
       speed_tests: (row.speed_tests ?? []).map((t) => ({
         ...t,
         download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
@@ -877,6 +883,75 @@ export async function getFeed(offset: number, limit: number): Promise<Page<FeedP
       })),
     })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Following friends
+// ---------------------------------------------------------------------------
+
+export interface FollowInfo {
+  follower_count: number;
+  following_count: number;
+  is_following: boolean;
+  follows_you: boolean;
+}
+
+export interface FollowMember {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  points: number;
+  points_pending: number;
+  is_guide: boolean;
+  is_following: boolean;
+}
+
+export interface FollowSuggestion extends Omit<FollowMember, 'is_following'> {
+  reason: 'follows_you' | 'friends' | 'active';
+  /** For 'friends': how many people the viewer follows follow this member. */
+  mutual_count: number;
+}
+
+export async function getFollowInfo(userId: string): Promise<FollowInfo> {
+  const { data, error } = await requireSupabase().rpc('get_follow_info', { p_user: userId });
+  throwIf(error);
+  const row = ((data ?? []) as FollowInfo[])[0];
+  return {
+    follower_count: Number(row?.follower_count ?? 0),
+    following_count: Number(row?.following_count ?? 0),
+    is_following: Boolean(row?.is_following),
+    follows_you: Boolean(row?.follows_you),
+  };
+}
+
+/** Follows or unfollows a member; returns the new state and their follower count. */
+export async function setFollow(userId: string, follow: boolean): Promise<{ following: boolean; follower_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_follow', { p_user: userId, p_follow: follow });
+  throwIf(error);
+  const row = ((data ?? []) as { following: boolean; follower_count: number }[])[0];
+  return { following: Boolean(row?.following), follower_count: Number(row?.follower_count ?? 0) };
+}
+
+/** A profile's followers or the members it follows; signed-in visitors only. */
+export async function getFollows(userId: string, kind: 'followers' | 'following'): Promise<FollowMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_follows', { p_user: userId, p_kind: kind });
+  throwIf(error);
+  return ((data ?? []) as FollowMember[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+  }));
+}
+
+export async function getFollowSuggestions(limit = 12): Promise<FollowSuggestion[]> {
+  const { data, error } = await requireSupabase().rpc('get_follow_suggestions', { p_limit: limit });
+  throwIf(error);
+  return ((data ?? []) as FollowSuggestion[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+    mutual_count: Number(m.mutual_count ?? 0),
+  }));
 }
 
 export async function getPendingContributions(): Promise<PendingContribution[]> {

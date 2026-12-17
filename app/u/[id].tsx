@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { FollowButton } from '@/components/follow/FollowButton';
+import { FollowListModal } from '@/components/follow/FollowListModal';
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
 import { PhotoGrid } from '@/components/profile/PhotoGrid';
@@ -31,6 +33,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
 import {
+  getFollowInfo,
   getProfilePhotos,
   getProfilePlaces,
   getProfileReviews,
@@ -102,6 +105,8 @@ function ProfileScreen({ userId }: { userId: string }) {
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
+  const follow = useQuery(`profile-follow:${userId}:${viewer}`, () => getFollowInfo(userId), Boolean(userId));
+  const [followList, setFollowList] = useState<'followers' | 'following' | null>(null);
   const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
   const slow = useSlowConnection();
   // Public previews are 24px placeholders. Full files live in a private bucket, so the grid
@@ -223,6 +228,8 @@ function ProfileScreen({ userId }: { userId: string }) {
     setTimeout(() => setShareNote(null), 2000);
   };
 
+  const followInfo = follow.data ?? { follower_count: 0, following_count: 0, is_following: false, follows_you: false };
+
   const totalLikes =
     person.like_count +
     Object.entries(likes).reduce((sum, [id, s]) => {
@@ -251,9 +258,9 @@ function ProfileScreen({ userId }: { userId: string }) {
           </Pressable>
           <View style={styles.stats}>
             <Stat value={person.photo_count} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
-            <Stat value={Math.max(0, totalLikes)} label={strings.profile.statLikes} />
+            <Stat value={followInfo.follower_count} label={strings.follow.followers} onPress={() => setFollowList('followers')} />
+            <Stat value={followInfo.following_count} label={strings.follow.followingStat} onPress={() => setFollowList('following')} />
             <Stat value={person.country_count} label={strings.profile.statCountries} onPress={() => setTab('travels')} />
-            <Stat value={person.collection_count} label={strings.profile.statCollections} onPress={() => setTab('collections')} />
           </View>
         </View>
 
@@ -261,6 +268,7 @@ function ProfileScreen({ userId }: { userId: string }) {
           <Text variant="heading">{person.display_name}</Text>
           <View style={styles.inline}>
             <LevelMark points={person.points} pending={person.points_pending} guide={person.is_guide} />
+            {followInfo.follows_you && !own ? <Badge label={strings.follow.followsYou} tone="neutral" icon="user-check" /> : null}
             {person.first_review_count > 0 ? (
               <Badge label={strings.profile.firstReviews(person.first_review_count)} tone="warning" icon="flag" />
             ) : null}
@@ -280,6 +288,14 @@ function ProfileScreen({ userId }: { userId: string }) {
                 <Icon name="heart" size={14} color={colors.textMuted} />
                 <Text variant="small" tone="muted">
                   {strings.relationship[person.relationship_status]}
+                </Text>
+              </View>
+            ) : null}
+            {totalLikes > 0 ? (
+              <View style={styles.meta}>
+                <Icon name="thumbs-up" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted">
+                  {strings.profile.likes(totalLikes)}
                 </Text>
               </View>
             ) : null}
@@ -313,6 +329,21 @@ function ProfileScreen({ userId }: { userId: string }) {
         </View>
 
         <View style={styles.actions}>
+          {!own ? (
+            <FollowButton
+              userId={person.id}
+              following={followInfo.is_following}
+              followsYou={followInfo.follows_you}
+              onChange={(following, count) =>
+                follow.setData((prev) => {
+                  const base = prev ?? followInfo;
+                  const delta = following === base.is_following ? 0 : following ? 1 : -1;
+                  return { ...base, is_following: following, follower_count: count ?? Math.max(0, base.follower_count + delta) };
+                })
+              }
+              style={styles.action}
+            />
+          ) : null}
           {own ? (
             <Button title={strings.profile.editProfile} variant="secondary" size="sm" onPress={() => router.push('/account/profile')} style={styles.action} />
           ) : null}
@@ -339,6 +370,8 @@ function ProfileScreen({ userId }: { userId: string }) {
 
         <CollectionHighlights collections={collectionRows} />
       </View>
+
+      <FollowListModal userId={person.id} kind={followList} onClose={() => setFollowList(null)} onChange={() => void follow.refetch()} />
 
       <ImageViewer uri={avatarOpen && person.avatar_path ? avatarUrl(person.avatar_path) : null} onClose={() => setAvatarOpen(false)} />
 
