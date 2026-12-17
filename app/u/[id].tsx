@@ -26,6 +26,7 @@ import {
   Text,
   TopBar,
 } from '@/components/ui';
+import { useCollectionsVersion } from '@/hooks/useCollectionsVersion';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
@@ -105,7 +106,12 @@ function ProfileScreen({ userId }: { userId: string }) {
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
-  const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
+  const collectionsVersion = useCollectionsVersion();
+  const collections = useQuery(
+    `profile-collections:${userId}:${viewer}:${collectionsVersion}`,
+    () => getUserCollections(userId),
+    Boolean(userId),
+  );
   const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
   const slow = useSlowConnection();
   // Public previews are 24px placeholders. Full files live in a private bucket, so the grid

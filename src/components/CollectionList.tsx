@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, Button, Icon, Input, Notice, Skeleton, Text } from '@/components/ui';
+import { useCollectionsVersion } from '@/hooks/useCollectionsVersion';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { collectionHref, createCollection, getUserCollections } from '@/lib/queries';
@@ -15,7 +16,8 @@ import { colors, radius, spacing } from '@/lib/theme';
 export function CollectionList({ userId, own }: { userId: string; own: boolean }) {
   const router = useRouter();
   const { user } = useAuth();
-  const query = useQuery(`user-collections:${userId}:${user?.id ?? ''}`, () => getUserCollections(userId), Boolean(userId));
+  const version = useCollectionsVersion();
+  const query = useQuery(`user-collections:${userId}:${user?.id ?? ''}:${version}`, () => getUserCollections(userId), Boolean(userId));
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -32,7 +34,6 @@ export function CollectionList({ userId, own }: { userId: string; own: boolean }
       setCreating(false);
       setTitle('');
       setDescription('');
-      void query.refetch(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {

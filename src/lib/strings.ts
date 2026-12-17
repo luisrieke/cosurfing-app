@@ -64,7 +64,8 @@ export const strings = {
     emptyBody: 'Tap the bookmark on a place, on the map or on its page, to keep it here.',
     exploreMap: 'Explore the map',
     save: (name: string) => `Save ${name}`,
-    unsave: (name: string) => `Remove ${name} from saved places`,
+    /** The bookmark on a saved place opens the save sheet, where it can be unsaved or put in collections. */
+    manage: (name: string) => `${name} is saved. Change saved places and collections`,
     filter: 'Saved',
   },
   home: {
