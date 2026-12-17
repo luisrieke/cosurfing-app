@@ -47,6 +47,7 @@ import {
   type Retreat,
   type RetreatOrganizer,
 } from '@/lib/retreats';
+import { env } from '@/lib/env';
 import { coverUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
@@ -227,8 +228,9 @@ function OrganizerScreen({ slug }: { slug: string }) {
   return (
     <Screen>
       <Head>
-        <title>{`${org.name} · Cosurfing`}</title>
+        <title>{`${org.name} · ${retreats.length > 0 ? 'Pop-ups, dates & reviews' : places.length > 0 ? 'Places & reviews' : 'Pop-ups & reviews'} · Cosurfing`}</title>
         {org.description ? <meta name="description" content={org.description} /> : null}
+        <link rel="canonical" href={`${env.siteUrl}/organizers/${org.slug}`} />
       </Head>
       <TopBar title={org.name} onBack={back} />
 

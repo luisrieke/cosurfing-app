@@ -27,7 +27,7 @@ import {
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'collections']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'organizers', 'collections']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -133,6 +133,7 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'organizers') return (api, origin) => organizerMeta(api, origin, second!);
   if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
   if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
   if (first === 'country' && segments.length === 3) {
@@ -462,6 +463,111 @@ async function retreatMeta(api: Api, origin: string, slug: string): Promise<Meta
   };
 }
 
+interface OrganizerRow {
+  slug: string;
+  name: string;
+  description: string | null;
+  website: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  linkedin: string | null;
+  logo_url: string | null;
+  places: { place: { slug: string; name: string; category: string; status: string; city: { name: string } | null } | null }[];
+  retreats: { slug: string; name: string; location_name: string; starts_on: string; ends_on: string }[];
+}
+
+const CATEGORY_NOUN: Record<string, string> = {
+  cafe: 'café',
+  coworking: 'coworking',
+  coliving: 'coliving',
+  active: 'active space',
+  hotel: 'hotel lobby',
+};
+
+async function organizerMeta(api: Api, origin: string, slug: string): Promise<Meta | null> {
+  const [org] = await api.rest<OrganizerRow>(
+    'retreat_organizers?select=slug,name,description,website,instagram,facebook,linkedin,logo_url,' +
+      'places:retreat_organizer_places(place:places(slug,name,category,status,city:cities(name))),' +
+      'retreats(slug,name,location_name,starts_on,ends_on)' +
+      `&slug=eq.${encodeURIComponent(slug)}&retreats.published=eq.true&retreats.order=starts_on.desc&limit=1`,
+  );
+  if (!org) return notFound();
+  const today = new Date().toISOString().slice(0, 10);
+  const places = org.places
+    .map((p) => p.place)
+    .filter((p): p is NonNullable<typeof p> => p !== null && p.status === 'published')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const upcoming = org.retreats.filter((r) => r.ends_on >= today).reverse();
+  const past = org.retreats.filter((r) => r.ends_on < today);
+  const cities = [...new Set(places.map((p) => p.city?.name).filter((c): c is string => Boolean(c)))];
+  const kinds = [...new Set(places.map((p) => CATEGORY_NOUN[p.category] ?? p.category))];
+
+  const what = [kinds.length > 0 ? `${kinds.join(' and ')} spaces` : null, org.retreats.length > 0 ? 'pop-ups for remote workers' : null]
+    .filter(Boolean)
+    .join(' and ');
+  const where = cities.length > 0 ? ` in ${cities.slice(0, 3).join(', ')}` : '';
+  const description =
+    org.description ??
+    `${org.name} runs ${what || 'places for remote workers'}${where}. Upcoming dates, places and reviews from remote workers on Cosurfing.`;
+  const titleSuffix = upcoming.length > 0 ? 'Pop-ups, dates & reviews' : places.length > 0 ? 'Places & reviews' : 'Pop-ups & reviews';
+  const dates = (r: { starts_on: string; ends_on: string }) => (r.starts_on === r.ends_on ? r.starts_on : `${r.starts_on} – ${r.ends_on}`);
+  const retreatList = (list: typeof upcoming) =>
+    `<ul>${list
+      .map((r) => `<li><a href="/retreat/${attr(r.slug)}">${esc(r.name)}</a> · ${esc(`${dates(r)} · ${r.location_name}`)}</li>`)
+      .join('')}</ul>`;
+  const sections = [
+    places.length > 0
+      ? `<h2>Places</h2><ul>${places
+          .map((p) => `<li><a href="/place/${attr(p.slug)}">${esc(p.name)}</a>${p.city ? ` · ${esc(p.city.name)}` : ''}</li>`)
+          .join('')}</ul>`
+      : '',
+    upcoming.length > 0 ? `<h2>Upcoming pop-ups</h2>${retreatList(upcoming)}` : '',
+    past.length > 0 ? `<h2>Past pop-ups</h2>${retreatList(past)}` : '',
+    org.website ? `<p><a href="${attr(org.website)}" rel="nofollow noopener">${esc(org.website)}</a></p>` : '',
+  ];
+  const sameAs = [
+    org.website,
+    org.instagram ? `https://www.instagram.com/${org.instagram}/` : null,
+    org.facebook ? `https://www.facebook.com/${org.facebook}` : null,
+    org.linkedin ? `https://www.linkedin.com/company/${org.linkedin}/` : null,
+  ].filter((x): x is string => Boolean(x));
+  const logo = org.logo_url ? (org.logo_url.startsWith('/') ? `${origin}${org.logo_url}` : org.logo_url) : null;
+
+  return {
+    title: `${org.name} · ${titleSuffix} · Cosurfing`,
+    description,
+    // Logos are square; the 1200x630 link-preview crop would cut them, so previews keep the default image.
+    image: null,
+    imageAlt: org.name,
+    body: page(org.name, description, sections),
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: org.name,
+        description,
+        url: `${origin}/organizers/${org.slug}`,
+        ...(logo ? { logo } : {}),
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+        ...(upcoming.length > 0
+          ? {
+              event: upcoming.map((r) => ({
+                '@type': 'Event',
+                name: r.name,
+                startDate: r.starts_on,
+                endDate: r.ends_on,
+                url: `${origin}/retreat/${r.slug}`,
+                eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+                location: { '@type': 'Place', name: r.location_name, address: r.location_name },
+              })),
+            }
+          : {}),
+      },
+      breadcrumbs(origin, [[org.name, `/organizers/${org.slug}`]]),
+    ],
+  };
+}
+
 interface CollectionRow {
   slug: string;
   title: string;
@@ -670,7 +776,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/collections/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',
