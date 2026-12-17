@@ -14,7 +14,6 @@ import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import { PlaceQrModal } from '@/components/place/PlaceQrModal';
-import { SaveToCollectionSheet } from '@/components/SaveToCollectionSheet';
 import { PlaceOrganizer } from '@/components/place/PlaceOrganizer';
 import { PlaceRetreatReviews, PlaceRetreats } from '@/components/place/PlaceRetreats';
 import {
@@ -42,6 +41,7 @@ import { SignupGate } from '@/components/SignupGate';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { SignupInterstitial } from '@/components/SignupInterstitial';
 import { SiteFooter } from '@/components/SiteFooter';
+import { SaveButton } from '@/components/SaveButton';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
 import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
@@ -142,7 +142,7 @@ export default function PlaceScreen() {
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
   const now = useNow();
-  const { user, isAdmin, favoriteIds, toggleFavorite, ready } = useAuth();
+  const { user, isAdmin, ready } = useAuth();
   const [flash, setFlash] = useState<string | null>(null);
   const [interstitial, setInterstitial] = useState(false);
   const [unlocking, setUnlocking] = useState<string | null>(null);
@@ -152,7 +152,6 @@ export default function PlaceScreen() {
   const [testError, setTestError] = useState<string | null>(null);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
 
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug!), Boolean(slug) && isSupabaseConfigured);
   const place = placeQuery.data ?? null;
@@ -311,7 +310,6 @@ export default function PlaceScreen() {
     );
   }
 
-  const isFav = favoriteIds.has(place.id);
   const reviews = reviewsQuery.data ?? [];
   const ownReview = reviews.find((r) => r.is_own);
   const lockedTexts = reviews.filter((r) => r.is_locked && r.has_body).length;
@@ -567,17 +565,7 @@ export default function PlaceScreen() {
             <View style={styles.crumbActions}>
               <IconButton icon="qr-code" accessibilityLabel={strings.place.qrCode} onPress={() => setQrOpen(true)} />
               <IconButton icon="share" accessibilityLabel={strings.common.share} onPress={share} />
-              <IconButton
-                icon="heart"
-                accessibilityLabel={isFav ? strings.place.favorited : strings.place.favorite}
-                color={isFav ? colors.danger : colors.text}
-                onPress={() => {
-                  if (!requireUser(selfHref)) return;
-                  // Saving always asks which collections the place should go in as well.
-                  if (!isFav) void toggleFavorite(place.id);
-                  setSaveOpen(true);
-                }}
-              />
+              <SaveButton placeId={place.id} placeName={place.name} label />
             </View>
           </View>
 
@@ -1097,9 +1085,6 @@ export default function PlaceScreen() {
       <SignupBanner />
       <ScoreInfoModal place={place} visible={scoreInfo} onClose={() => setScoreInfo(false)} />
       <PlaceQrModal name={place.name} url={pageUrl} visible={qrOpen} onClose={() => setQrOpen(false)} />
-      {user ? (
-        <SaveToCollectionSheet visible={saveOpen} placeId={place.id} placeName={place.name} onClose={() => setSaveOpen(false)} />
-      ) : null}
       <SignupInterstitial
         visible={interstitial}
         onClose={() => {

@@ -42,6 +42,7 @@ import type {
   GlobalRankedPlace,
   MapCity,
   MapPlace,
+  PlaceCard,
   MyPlaceContribution,
   NetworkType,
   NoWorkReason,
@@ -828,6 +829,47 @@ export async function getFavoritePlaces(userId: string): Promise<Place[]> {
   return (data ?? [])
     .map((r) => r.place as unknown as Place | null)
     .filter((p): p is Place => Boolean(p) && p!.status === 'published');
+}
+
+/** Saved place ids, most recently saved first. */
+export async function getFavoriteIdsOrdered(userId: string): Promise<string[]> {
+  const { data, error } = await requireSupabase()
+    .from('favorites')
+    .select('place_id')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  throwIf(error);
+  return (data ?? []).map((r) => r.place_id as string);
+}
+
+type PlaceCardRow = Omit<PlaceCard, 'city' | 'cover_preview_url' | 'cover_full_url'> & {
+  city_slug: string | null;
+  city_name: string | null;
+  cover_preview_path: string | null;
+  cover_full_path: string | null;
+};
+
+/** List cards for these places, in the same order; unpublished places are left out. */
+export async function getPlaceCards(ids: string[]): Promise<PlaceCard[]> {
+  if (ids.length === 0) return [];
+  const sb = requireSupabase();
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const results = await Promise.all(chunks.map((chunk) => sb.rpc('get_place_cards', { p_place_ids: chunk })));
+  const rows: PlaceCardRow[] = [];
+  for (const { data, error } of results) {
+    throwIf(error);
+    rows.push(...((data ?? []) as PlaceCardRow[]));
+  }
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  return rows.map(({ city_slug, city_name, cover_preview_path, cover_full_path, ...r }) => ({
+    ...r,
+    work_score: Number(r.work_score),
+    download_median_mbps: r.download_median_mbps === null ? null : Number(r.download_median_mbps),
+    city: city_slug && city_name ? { slug: city_slug, name: city_name } : null,
+    cover_preview_url: cover_preview_path ? previewUrl(cover_preview_path) : null,
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+  }));
 }
 
 export async function setFavorite(userId: string, placeId: string, on: boolean): Promise<void> {

@@ -818,6 +818,34 @@ export interface MapPlace {
   no_work_reason?: NoWorkReason | null;
 }
 
+/** Row of `get_place_cards`: a place in a list (map sidebar, saved places). */
+export interface PlaceCard {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  address: string | null;
+  lat: number;
+  lng: number;
+  work_score: number;
+  review_count: number;
+  rating_avg: number | null;
+  wifi: WifiValue;
+  internet_fee: InternetFeeValue;
+  power_outlets: PowerValue;
+  calls: CallsValue;
+  outdoor_seating: YesNoUnknown;
+  download_median_mbps: number | null;
+  city: { slug: string; name: string } | null;
+  timezone: string | null;
+  hours: WeeklyHours | null;
+  laptop_hours: LaptopHours | null;
+  laptop_source: LaptopSource | null;
+  no_work_reason: NoWorkReason | null;
+  cover_preview_url: string | null;
+  cover_full_url: string | null;
+}
+
 /** Row of `search_places`. */
 export interface PlaceSearchResult {
   id: string;

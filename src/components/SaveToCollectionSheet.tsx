@@ -123,8 +123,8 @@ export function SaveToCollectionSheet({
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
               <Row
-                icon="heart"
-                iconColor={saved ? colors.danger : colors.textMuted}
+                icon="bookmark"
+                iconColor={saved ? colors.accent : colors.textMuted}
                 title={strings.collections.savedList}
                 subtitle={strings.collections.savedListHint}
                 checked={saved}
@@ -226,7 +226,7 @@ function Row({
   onPress,
   onOpen,
 }: {
-  icon: 'heart' | 'folder';
+  icon: 'bookmark' | 'folder';
   iconColor: string;
   title: string;
   subtitle: string;
