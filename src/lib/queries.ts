@@ -618,8 +618,8 @@ export async function getPlaceContacts(placeId: string): Promise<PlaceContacts |
 export async function getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
   const { data, error } = await requireSupabase().rpc('get_place_photos', { p_place_id: placeId });
   throwIf(error);
-  const rows = (data ?? []) as { id: string; sort_order: number; preview_path: string; full_path: string; stars: number | null }[];
-  const signed = await signedPhotoUrls(rows.map((r) => r.full_path));
+  const rows = (data ?? []) as { id: string; sort_order: number; preview_path: string; full_path: string; stars: number | null; video_path?: string | null }[];
+  const signed = await signedPhotoUrls(rows.flatMap((r) => (r.video_path ? [r.full_path, r.video_path] : [r.full_path])));
   return rows.map((r) => ({
     id: r.id,
     place_id: placeId,
@@ -629,6 +629,8 @@ export async function getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
     full_path: r.full_path,
     full_url: signed.get(r.full_path) ?? null,
     stars: r.stars ?? null,
+    video_path: r.video_path ?? null,
+    video_url: r.video_path ? (signed.get(r.video_path) ?? null) : null,
   }));
 }
 
@@ -1716,6 +1718,8 @@ export interface OwnerPhoto {
   preview_path: string;
   full_path: string;
   own: boolean;
+  /** Set for videos; full_path / preview_path are then the poster frame. */
+  video_path: string | null;
 }
 
 export async function getMyOwnedPlaces(): Promise<OwnedPlace[]> {
