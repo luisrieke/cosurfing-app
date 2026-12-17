@@ -16,10 +16,13 @@ import {
   type RetreatReview,
   type RetreatReviewInput,
 } from './retreats';
+import { strings } from './strings';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type {
   Area,
+  Collection,
+  CollectionChoice,
   AreaLink,
   City,
   CityContributor,
@@ -1003,6 +1006,83 @@ export async function setFavorite(userId: string, placeId: string, on: boolean):
     const { error } = await sb.from('favorites').delete().eq('user_id', userId).eq('place_id', placeId);
     throwIf(error);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Collections: public lists of places (/collections/<slug>)
+// ---------------------------------------------------------------------------
+
+export function collectionHref(slug: string) {
+  return `/collections/${slug}` as const;
+}
+
+/** Turns the database's collection errors into copy members can act on. */
+function collectionError(error: { message: string } | null): void {
+  if (!error) return;
+  if (error.message.includes('too_many_collections')) throw new Error(strings.collections.tooMany);
+  if (error.message.includes('collection_full')) throw new Error(strings.collections.full);
+  if (error.message.includes('rate_limited')) throw new Error(strings.collections.rateLimited);
+  throwIf(error);
+}
+
+export async function getCollection(slug: string): Promise<Collection | null> {
+  const { data, error } = await requireSupabase().rpc('get_collection', { p_slug: slug });
+  throwIf(error);
+  return (data as Collection | null) ?? null;
+}
+
+export async function getMyCollectionsForPlace(placeId: string): Promise<CollectionChoice[]> {
+  const { data, error } = await requireSupabase().rpc('get_my_collections_for_place', { p_place: placeId });
+  throwIf(error);
+  return (data ?? []) as CollectionChoice[];
+}
+
+export async function createCollection(
+  userId: string,
+  input: { title: string; description?: string | null },
+): Promise<{ id: string; slug: string }> {
+  const { data, error } = await requireSupabase()
+    .from('collections')
+    .insert({ user_id: userId, title: input.title.trim(), description: input.description?.trim() || null })
+    .select('id, slug')
+    .single();
+  collectionError(error);
+  return data as { id: string; slug: string };
+}
+
+export async function updateCollection(id: string, input: { title: string; description: string | null }): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('collections')
+    .update({ title: input.title.trim(), description: input.description?.trim() || null })
+    .eq('id', id);
+  collectionError(error);
+}
+
+export async function deleteCollection(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('collections').delete().eq('id', id);
+  throwIf(error);
+}
+
+export async function setCollectionPlace(collectionId: string, placeId: string, on: boolean): Promise<void> {
+  const sb = requireSupabase();
+  if (on) {
+    const { error } = await sb
+      .from('collection_places')
+      .upsert({ collection_id: collectionId, place_id: placeId }, { onConflict: 'collection_id,place_id', ignoreDuplicates: true });
+    collectionError(error);
+  } else {
+    const { error } = await sb.from('collection_places').delete().eq('collection_id', collectionId).eq('place_id', placeId);
+    throwIf(error);
+  }
+}
+
+export async function setCollectionPlaceNote(collectionId: string, placeId: string, note: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('collection_places')
+    .update({ note: note.trim() || null })
+    .eq('collection_id', collectionId)
+    .eq('place_id', placeId);
+  throwIf(error);
 }
 
 /** `source` only sticks on the first save; the database keeps the original on later edits. */
