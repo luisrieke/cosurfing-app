@@ -152,6 +152,16 @@ function AccountScreen() {
             style={styles.selfStart}
           />
         ) : null}
+        {user ? (
+          <Button
+            title={strings.profile.editProfile}
+            icon="edit-2"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/account/profile')}
+            style={styles.selfStart}
+          />
+        ) : null}
       </Card>
 
 
