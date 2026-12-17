@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
+import { CheckInsList } from '@/components/profile/CheckInsList';
 import { PhotoGrid } from '@/components/profile/PhotoGrid';
 import { PhotoPostViewer } from '@/components/profile/PhotoPostViewer';
 import { TravelsTab } from '@/components/profile/TravelsTab';
@@ -28,9 +29,11 @@ import {
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
+import { localIsoDate } from '@/lib/retreats';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
 import {
+  getProfileCheckIns,
   getProfilePhotos,
   getProfilePlaces,
   getProfileReviews,
@@ -100,6 +103,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const places = useQuery(`profile-places:${userId}:${viewer}`, () => getProfilePlaces(userId), Boolean(userId));
   const reviews = useQuery(`profile-reviews:${userId}:${viewer}`, () => getProfileReviews(userId), Boolean(userId));
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
+  const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
   const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
@@ -389,6 +393,7 @@ function ProfileScreen({ userId }: { userId: string }) {
           />
         )
       ) : null}
+      {tab === 'travels' && user ? <CheckInsList items={checkIns.data ?? []} today={localIsoDate(new Date())} /> : null}
 
       {tab === 'collections' ? (
         collections.loading && !collections.data ? (

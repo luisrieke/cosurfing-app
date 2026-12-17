@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { CheckIns } from '@/components/CheckIns';
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
 import { LaptopHoursCard, OpeningHoursCard } from '@/components/hours';
 import { InquiryButton } from '@/components/Inquiry';
@@ -924,6 +925,8 @@ export default function PlaceScreen() {
                   <Section title={strings.place.scoreTitle}>
                     <ScoreBreakdownCard place={place} />
                   </Section>
+
+                  <CheckIns target={{ placeId: place.id }} disabled={!canReview} />
 
                   <PlaceRetreatReviews reviews={popUpReviews} signedIn={Boolean(user)} />
 
