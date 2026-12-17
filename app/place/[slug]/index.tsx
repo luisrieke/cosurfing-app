@@ -42,6 +42,7 @@ import { SignupGate } from '@/components/SignupGate';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { SignupInterstitial } from '@/components/SignupInterstitial';
 import { SiteFooter } from '@/components/SiteFooter';
+import { SaveButton } from '@/components/SaveButton';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
 import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
@@ -142,7 +143,7 @@ export default function PlaceScreen() {
   const { width } = useBreakpoint();
   const sticky = useStickySidebar();
   const now = useNow();
-  const { user, isAdmin, favoriteIds, toggleFavorite, ready } = useAuth();
+  const { user, isAdmin, ready } = useAuth();
   const [flash, setFlash] = useState<string | null>(null);
   const [interstitial, setInterstitial] = useState(false);
   const [unlocking, setUnlocking] = useState<string | null>(null);
@@ -310,7 +311,6 @@ export default function PlaceScreen() {
     );
   }
 
-  const isFav = favoriteIds.has(place.id);
   const reviews = reviewsQuery.data ?? [];
   const ownReview = reviews.find((r) => r.is_own);
   const lockedTexts = reviews.filter((r) => r.is_locked && r.has_body).length;
@@ -566,14 +566,7 @@ export default function PlaceScreen() {
             <View style={styles.crumbActions}>
               <IconButton icon="qr-code" accessibilityLabel={strings.place.qrCode} onPress={() => setQrOpen(true)} />
               <IconButton icon="share" accessibilityLabel={strings.common.share} onPress={share} />
-              <IconButton
-                icon="heart"
-                accessibilityLabel={isFav ? strings.place.favorited : strings.place.favorite}
-                color={isFav ? colors.danger : colors.text}
-                onPress={() => {
-                  if (requireUser(selfHref)) void toggleFavorite(place.id);
-                }}
-              />
+              <SaveButton placeId={place.id} placeName={place.name} label />
             </View>
           </View>
 

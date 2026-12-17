@@ -39,6 +39,7 @@ import type {
   GlobalRankedPlace,
   MapCity,
   MapPlace,
+  PlaceCard,
   MyPlaceContribution,
   NetworkType,
   NoWorkReason,
@@ -64,7 +65,12 @@ import type {
   ProfilePhotoRow,
   ProfilePlace,
   ProfileReviewRow,
+  ProfileLinks,
+  ProfileTrip,
   PublicProfile,
+  RelationshipStatus,
+  TripInput,
+  UserCollection,
   PendingContribution,
   RankedPlace,
   RankingFilters,
@@ -733,7 +739,46 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
     is_guide: Boolean(row.is_guide),
     guide_revoked: Boolean(row.guide_revoked),
     first_review_count: Number(row.first_review_count ?? 0),
+    links: row.links && typeof row.links === 'object' ? row.links : {},
+    like_count: Number(row.like_count ?? 0),
+    trip_count: Number(row.trip_count ?? 0),
+    country_count: Number(row.country_count ?? 0),
+    collection_count: Number(row.collection_count ?? 0),
   };
+}
+
+/** A member's travels; empty for visitors without an account. */
+export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
+  const { data, error } = await requireSupabase().rpc('get_profile_trips', { p_user: userId });
+  throwIf(error);
+  return (data ?? []) as ProfileTrip[];
+}
+
+export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = tripId
+    ? await sb.from('trips').update(input).eq('id', tripId)
+    : await sb.from('trips').insert({ ...input, user_id: userId });
+  throwIf(error);
+}
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  const { error } = await requireSupabase().from('trips').delete().eq('id', tripId);
+  throwIf(error);
+}
+
+export async function setPhotoLike(photoId: string, liked: boolean): Promise<{ liked: boolean; like_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_photo_like', { p_photo: photoId, p_liked: liked });
+  throwIf(error);
+  const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+  return { liked: Boolean(row?.liked), like_count: Number(row?.like_count ?? 0) };
+}
+
+/** Public collections of a member (plus hidden ones for the owner), newest first. */
+export async function getUserCollections(userId: string): Promise<UserCollection[]> {
+  const { data, error } = await requireSupabase().rpc('get_user_collections', { p_user: userId });
+  throwIf(error);
+  return ((data ?? []) as UserCollection[]).map((c) => ({ ...c, place_count: Number(c.place_count) }));
 }
 
 export async function getProfilePlaces(userId: string): Promise<ProfilePlace[]> {
@@ -751,7 +796,88 @@ export async function getProfileReviews(userId: string): Promise<ProfileReviewRo
 export async function getProfilePhotos(userId: string): Promise<ProfilePhotoRow[]> {
   const { data, error } = await requireSupabase().rpc('get_profile_photos', { p_user: userId });
   throwIf(error);
-  return (data ?? []) as ProfilePhotoRow[];
+  return ((data ?? []) as ProfilePhotoRow[]).map((p) => ({
+    ...p,
+    like_count: Number(p.like_count ?? 0),
+    liked: Boolean(p.liked),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Community feed (/feed): one post per member, place (or retreat) and day
+// ---------------------------------------------------------------------------
+
+export interface FeedPhoto {
+  id: string;
+  preview_path: string;
+  full_path: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface FeedReview {
+  id: string;
+  rating: number;
+  body: string | null;
+  has_body: boolean;
+  is_first: boolean;
+}
+
+export interface FeedSpeedTest {
+  id: string;
+  download_mbps: number | null;
+  upload_mbps: number | null;
+  ping_ms: number | null;
+  kind: 'wifi' | 'mobile' | null;
+  on_site: boolean;
+}
+
+export interface FeedPost {
+  /** `${author}:${place or retreat}:${day}`; also the list key for usePaged. */
+  id: string;
+  posted_at: string;
+  /** Signed-out viewers get anonymous posts without review texts or speed tests. */
+  is_locked: boolean;
+  author_id: string | null;
+  author_name: string | null;
+  author_avatar_path: string | null;
+  author_points: number | null;
+  author_points_pending: number | null;
+  author_is_guide: boolean;
+  place_slug: string | null;
+  place_name: string | null;
+  place_category: string | null;
+  city_name: string | null;
+  country_name: string | null;
+  retreat_slug: string | null;
+  retreat_name: string | null;
+  retreat_location: string | null;
+  photos: FeedPhoto[];
+  review: FeedReview | null;
+  speed_tests: FeedSpeedTest[];
+}
+
+type FeedRow = Omit<FeedPost, 'id'> & { post_key: string; total_count: number | string };
+
+export async function getFeed(offset: number, limit: number): Promise<Page<FeedPost>> {
+  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit });
+  throwIf(error);
+  const rows = (data ?? []) as FeedRow[];
+  return {
+    total: rows[0] ? Number(rows[0].total_count) : offset,
+    items: rows.map(({ post_key, total_count: _total, ...row }) => ({
+      ...row,
+      id: post_key,
+      author_points: row.author_points === null ? null : Number(row.author_points),
+      author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
+      photos: row.photos ?? [],
+      speed_tests: (row.speed_tests ?? []).map((t) => ({
+        ...t,
+        download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
+        upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
+      })),
+    })),
+  };
 }
 
 export async function getPendingContributions(): Promise<PendingContribution[]> {
@@ -825,6 +951,47 @@ export async function getFavoritePlaces(userId: string): Promise<Place[]> {
   return (data ?? [])
     .map((r) => r.place as unknown as Place | null)
     .filter((p): p is Place => Boolean(p) && p!.status === 'published');
+}
+
+/** Saved place ids, most recently saved first. */
+export async function getFavoriteIdsOrdered(userId: string): Promise<string[]> {
+  const { data, error } = await requireSupabase()
+    .from('favorites')
+    .select('place_id')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  throwIf(error);
+  return (data ?? []).map((r) => r.place_id as string);
+}
+
+type PlaceCardRow = Omit<PlaceCard, 'city' | 'cover_preview_url' | 'cover_full_url'> & {
+  city_slug: string | null;
+  city_name: string | null;
+  cover_preview_path: string | null;
+  cover_full_path: string | null;
+};
+
+/** List cards for these places, in the same order; unpublished places are left out. */
+export async function getPlaceCards(ids: string[]): Promise<PlaceCard[]> {
+  if (ids.length === 0) return [];
+  const sb = requireSupabase();
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const results = await Promise.all(chunks.map((chunk) => sb.rpc('get_place_cards', { p_place_ids: chunk })));
+  const rows: PlaceCardRow[] = [];
+  for (const { data, error } of results) {
+    throwIf(error);
+    rows.push(...((data ?? []) as PlaceCardRow[]));
+  }
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  return rows.map(({ city_slug, city_name, cover_preview_path, cover_full_path, ...r }) => ({
+    ...r,
+    work_score: Number(r.work_score),
+    download_median_mbps: r.download_median_mbps === null ? null : Number(r.download_median_mbps),
+    city: city_slug && city_name ? { slug: city_slug, name: city_name } : null,
+    cover_preview_url: cover_preview_path ? previewUrl(cover_preview_path) : null,
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+  }));
 }
 
 export async function setFavorite(userId: string, placeId: string, on: boolean): Promise<void> {
@@ -948,6 +1115,9 @@ export async function updateProfile(
     avatar_path?: string | null;
     onboarded_at?: string | null;
     email_nudges?: boolean;
+    bio?: string | null;
+    relationship_status?: RelationshipStatus | null;
+    links?: ProfileLinks;
   },
 ): Promise<void> {
   const { error } = await requireSupabase().from('profiles').update(patch).eq('id', userId);
