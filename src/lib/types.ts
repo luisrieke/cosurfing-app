@@ -581,7 +581,17 @@ export interface Profile {
   onboarded_at: string | null;
   /** Opted in to "How was X?" and the monthly impact email. */
   email_nudges: boolean;
+  bio: string | null;
+  relationship_status: RelationshipStatus | null;
+  links: ProfileLinks;
 }
+
+export type RelationshipStatus = 'single' | 'relationship' | 'engaged' | 'married' | 'open' | 'complicated';
+
+export type ProfileLinkKey = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x' | 'website';
+
+/** Handles or URLs as the member typed them; see src/lib/social.ts for turning them into links. */
+export type ProfileLinks = Partial<Record<ProfileLinkKey, string>>;
 
 export interface PublicProfile {
   id: string;
@@ -595,6 +605,58 @@ export interface PublicProfile {
   /** Only true for admins, and only when auto-publish was turned off. */
   guide_revoked: boolean;
   first_review_count: number;
+  bio: string | null;
+  relationship_status: RelationshipStatus | null;
+  links: ProfileLinks;
+  home_city_name: string | null;
+  home_city_slug: string | null;
+  joined_at: string | null;
+  /** Likes on all of the member's approved photos. */
+  like_count: number;
+  trip_count: number;
+  /** Countries of trips that already started. */
+  country_count: number;
+  collection_count: number;
+}
+
+/** A travel a member made or plans; only returned to signed-in visitors. */
+export interface ProfileTrip {
+  id: string;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  lat: number | null;
+  lng: number | null;
+  /** The nearest Cosurfing city, when there is one within ~40 km. */
+  city_slug: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+}
+
+export interface TripInput {
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  lat: number | null;
+  lng: number | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+}
+
+/** A collection as listed on its owner's profile. */
+export interface UserCollection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  place_count: number;
+  hidden: boolean;
+  updated_at: string;
+  cover_preview_path: string | null;
 }
 
 export interface ProfilePlace {
@@ -630,10 +692,14 @@ export interface ProfilePhotoRow {
   place_id: string;
   place_slug: string;
   place_name: string;
+  city_name: string | null;
   preview_path: string;
   full_path: string;
   status: string;
   created_at: string;
+  like_count: number;
+  /** The signed-in visitor liked this photo. */
+  liked: boolean;
 }
 
 export interface PendingContribution {
