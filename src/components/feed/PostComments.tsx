@@ -148,7 +148,7 @@ export function PostComments({
 function CommentRow({ comment: c, ownId, onDelete }: { comment: PostComment; ownId: string; onDelete: () => void }) {
   return (
     <View style={styles.row}>
-      <ProfileLink userId={c.user_id}>
+      <ProfileLink userId={c.user_id} style={styles.avatarLink}>
         <UserAvatar name={c.display_name} path={c.avatar_path} size={32} />
       </ProfileLink>
       <View style={styles.flex}>
@@ -184,6 +184,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
+  avatarLink: {
+    flex: 0,
+    flexShrink: 0,
+  },
   flex: {
     flex: 1,
     minWidth: 0,
@@ -192,8 +196,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: spacing.md,
-    marginTop: 2,
+    columnGap: spacing.md,
+    rowGap: spacing.xs,
+    marginTop: spacing.xs,
   },
   composer: {
     gap: spacing.sm,
