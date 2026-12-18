@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +17,9 @@ import {
 
 import { FollowButton } from '@/components/follow/FollowButton';
 import { FollowSuggestions } from '@/components/follow/FollowSuggestions';
+import { LikersModal } from '@/components/follow/PeopleListModal';
 import { ImageViewer } from '@/components/ImageViewer';
+import { Heart } from '@/components/profile/PhotoPostViewer';
 import { Stars } from '@/components/Reviews';
 import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -29,13 +33,15 @@ import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { formatMbps, formatTimeAgo } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
-import { type FeedPhoto, type FeedPost, type FeedScope, getFeed } from '@/lib/queries';
+import { type FeedPhoto, type FeedPost, type FeedScope, getFeed, setPostLike } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceCategory } from '@/lib/types';
 
 const PAGE_SIZE = 12;
+const DOUBLE_TAP_MS = 280;
+const clock = () => Date.now();
 
 export default function FeedScreen() {
   const { user, ready } = useAuth();
@@ -182,6 +188,29 @@ function FeedCard({
   };
   const name = post.author_name ?? strings.feed.anonymous;
 
+  const [like, setLike] = useState<{ liked: boolean; count: number } | null>(null);
+  const [likersOpen, setLikersOpen] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const likeState = like ?? { liked: post.liked, count: post.like_count };
+  const setLiked = async (next: boolean) => {
+    if (!ownId) {
+      router.push(signUpHref(pathname));
+      return;
+    }
+    if (likeBusy || next === likeState.liked) return;
+    const before = likeState;
+    setLike({ liked: next, count: Math.max(0, before.count + (next ? 1 : -1)) });
+    setLikeBusy(true);
+    try {
+      const result = await setPostLike(post.id, next);
+      setLike({ liked: result.liked, count: result.like_count });
+    } catch {
+      setLike(before);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
+
   return (
     <Card padded={false} style={styles.card}>
       <View style={styles.cardHead}>
@@ -208,7 +237,28 @@ function FeedCard({
         </Text>
       </View>
 
-      {post.photos.length > 0 ? <PhotoCarousel photos={post.photos} fullUrls={fullUrls} /> : null}
+      {post.photos.length > 0 ? (
+        <PhotoCarousel photos={post.photos} fullUrls={fullUrls} onDoubleTap={() => void setLiked(true)} />
+      ) : null}
+
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => void setLiked(!likeState.liked)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: likeState.liked }}
+          accessibilityLabel={likeState.liked ? strings.feed.unlike : strings.feed.like}
+          hitSlop={8}
+          style={({ pressed }) => [styles.likeButton, pressed && { transform: [{ scale: 0.9 }] }]}
+        >
+          <Heart filled={likeState.liked} size={26} color={colors.text} />
+        </Pressable>
+        {likeState.count > 0 ? (
+          <Pressable onPress={() => setLikersOpen(true)} accessibilityRole="button" hitSlop={6}>
+            <Text variant="smallStrong">{strings.feed.likes(likeState.count)}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <LikersModal postKey={likersOpen ? post.id : null} onClose={() => setLikersOpen(false)} />
 
       <View style={styles.body}>
         <Pressable onPress={open} accessibilityRole="link" style={({ pressed }) => [styles.placeRow, pressed && { opacity: 0.75 }]}>
@@ -270,10 +320,46 @@ function FeedCard({
 }
 
 /** Swipeable photos with dots, like an Instagram carousel. Blurred public previews show until the full photo is signed. */
-function PhotoCarousel({ photos, fullUrls }: { photos: FeedPhoto[]; fullUrls: Map<string, string> | null }) {
+function PhotoCarousel({
+  photos,
+  fullUrls,
+  onDoubleTap,
+}: {
+  photos: FeedPhoto[];
+  fullUrls: Map<string, string> | null;
+  /** Double-tapping a photo likes the post, like on Instagram. */
+  onDoubleTap: () => void;
+}) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
+  const lastTap = useRef(0);
+  const singleTap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [burst] = useState(() => new Animated.Value(0));
+  useEffect(() => () => {
+    if (singleTap.current) clearTimeout(singleTap.current);
+  }, []);
+  const tap = (fullUrl: string | null) => {
+    const now = clock();
+    if (now - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0;
+      if (singleTap.current) clearTimeout(singleTap.current);
+      singleTap.current = null;
+      onDoubleTap();
+      burst.setValue(0);
+      Animated.sequence([
+        Animated.spring(burst, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 4 }),
+        Animated.timing(burst, { toValue: 0, duration: 250, delay: 350, useNativeDriver: Platform.OS !== 'web' }),
+      ]).start();
+      return;
+    }
+    lastTap.current = now;
+    if (singleTap.current) clearTimeout(singleTap.current);
+    singleTap.current = setTimeout(() => {
+      singleTap.current = null;
+      if (fullUrl) setViewer(fullUrl);
+    }, DOUBLE_TAP_MS);
+  };
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (width > 0) setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
@@ -297,7 +383,7 @@ function PhotoCarousel({ photos, fullUrls }: { photos: FeedPhoto[]; fullUrls: Ma
             return (
               <Pressable
                 key={p.id}
-                onPress={() => fullUrl && setViewer(fullUrl)}
+                onPress={() => tap(fullUrl)}
                 accessibilityRole="imagebutton"
                 style={{ width, height }}
               >
@@ -316,6 +402,12 @@ function PhotoCarousel({ photos, fullUrls }: { photos: FeedPhoto[]; fullUrls: Ma
           })}
         </ScrollView>
       ) : null}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.burst, { opacity: burst, transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}
+      >
+        <Heart filled size={96} />
+      </Animated.View>
       {many ? (
         <>
           <View style={styles.counter} pointerEvents="none">
@@ -406,6 +498,21 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     backgroundColor: '#fff',
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
+  likeButton: {
+    padding: 2,
+  },
+  burst: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     padding: spacing.md,

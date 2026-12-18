@@ -12,9 +12,20 @@ import type { ProfilePhotoRow } from '@/lib/types';
 
 const HEART = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 
-export function Heart({ filled, size = 26, color = '#fff' }: { filled: boolean; size?: number; color?: string }) {
+export function Heart({
+  filled,
+  size = 26,
+  color = '#fff',
+  fillColor = colors.danger,
+}: {
+  filled: boolean;
+  size?: number;
+  /** Outline when not filled. */
+  color?: string;
+  fillColor?: string;
+}) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? colors.danger : 'none'} stroke={filled ? colors.danger : color} strokeWidth={2} strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? fillColor : 'none'} stroke={filled ? fillColor : color} strokeWidth={2} strokeLinejoin="round">
       <Path d={HEART} />
     </Svg>
   );

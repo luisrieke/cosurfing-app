@@ -5,7 +5,7 @@ import { LevelMark, UserAvatar } from '@/components/UserBadge';
 import { EmptyState, Icon, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
-import { getFollows } from '@/lib/queries';
+import { type FollowMember, getFollows, getPostLikers } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -23,9 +23,62 @@ export function FollowListModal({
   onClose: () => void;
   onChange?: () => void;
 }) {
+  return (
+    <PeopleListModal
+      visible={kind !== null}
+      title={kind === 'following' ? strings.follow.followingTitle : strings.follow.followersTitle}
+      queryKey={`follows:${userId}:${kind ?? ''}`}
+      load={() => getFollows(userId, kind ?? 'followers')}
+      emptyIcon="users"
+      emptyText={kind === 'following' ? strings.follow.emptyFollowing : strings.follow.emptyFollowers}
+      signedOutText={strings.follow.signInToSeeList}
+      onClose={onClose}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Members who liked a feed post. */
+export function LikersModal({ postKey, onClose }: { postKey: string | null; onClose: () => void }) {
+  return (
+    <PeopleListModal
+      visible={postKey !== null}
+      title={strings.feed.likedBy}
+      queryKey={`post-likers:${postKey ?? ''}`}
+      load={() => getPostLikers(postKey ?? '')}
+      emptyIcon="heart"
+      emptyText={strings.feed.noLikes}
+      signedOutText={strings.feed.signInToSeeLikes}
+      onClose={onClose}
+    />
+  );
+}
+
+/** A list of members, each with a follow button, in a centered sheet. */
+export function PeopleListModal({
+  visible,
+  title,
+  queryKey,
+  load,
+  emptyIcon,
+  emptyText,
+  signedOutText,
+  onClose,
+  onChange,
+}: {
+  visible: boolean;
+  title: string;
+  queryKey: string;
+  load: () => Promise<FollowMember[]>;
+  emptyIcon: 'users' | 'heart';
+  emptyText: string;
+  signedOutText: string;
+  onClose: () => void;
+  onChange?: () => void;
+}) {
   const router = useRouter();
   const { user } = useAuth();
-  const list = useQuery(`follows:${userId}:${kind ?? ''}:${user?.id ?? ''}`, () => getFollows(userId, kind ?? 'followers'), Boolean(kind && user));
+  const list = useQuery(`${queryKey}:${user?.id ?? ''}`, load, Boolean(visible && user));
   const rows = list.data ?? [];
 
   const open = (id: string) => {
@@ -34,23 +87,23 @@ export function FollowListModal({
   };
 
   return (
-    <Modal visible={kind !== null} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={strings.common.close}>
         <Pressable style={styles.sheet} onPress={() => undefined}>
           <View style={styles.head}>
             <Text variant="heading" style={styles.title}>
-              {kind === 'following' ? strings.follow.followingTitle : strings.follow.followersTitle}
+              {title}
             </Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={strings.common.close}>
               <Icon name="x" size={20} color={colors.textMuted} />
             </Pressable>
           </View>
           {!user ? (
-            <Text tone="muted">{strings.follow.signInToSeeList}</Text>
+            <Text tone="muted">{signedOutText}</Text>
           ) : list.loading && !list.data ? (
             <Skeleton height={160} />
           ) : rows.length === 0 ? (
-            <EmptyState icon="users" title={kind === 'following' ? strings.follow.emptyFollowing : strings.follow.emptyFollowers} />
+            <EmptyState icon={emptyIcon} title={emptyText} />
           ) : (
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
               {rows.map((m) => (

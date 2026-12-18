@@ -1,3 +1,4 @@
+import type { ActivityCounts, ActivityEvent } from './activity';
 import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
@@ -860,6 +861,8 @@ export interface FeedPost {
   speed_tests: FeedSpeedTest[];
   /** The viewer follows the author. */
   author_followed: boolean;
+  like_count: number;
+  liked: boolean;
 }
 
 /** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
@@ -880,6 +883,8 @@ export async function getFeed(offset: number, limit: number, scope: FeedScope = 
       author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
       photos: row.photos ?? [],
       author_followed: Boolean(row.author_followed),
+      like_count: Number(row.like_count ?? 0),
+      liked: Boolean(row.liked),
       speed_tests: (row.speed_tests ?? []).map((t) => ({
         ...t,
         download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
@@ -887,6 +892,48 @@ export async function getFeed(offset: number, limit: number, scope: FeedScope = 
       })),
     })),
   };
+}
+
+/** Likes or unlikes a feed post (by its key); returns the new state. */
+export async function setPostLike(postKey: string, liked: boolean): Promise<{ liked: boolean; like_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_post_like', { p_post: postKey, p_liked: liked });
+  throwIf(error);
+  const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+  return { liked: Boolean(row?.liked), like_count: Number(row?.like_count ?? 0) };
+}
+
+/** Who liked a feed post, newest first; signed-in visitors only. */
+export async function getPostLikers(postKey: string): Promise<FollowMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_likers', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as FollowMember[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Activity: likes on your posts and photos, new followers
+// ---------------------------------------------------------------------------
+
+export async function getActivity(limit = 150): Promise<ActivityEvent[]> {
+  const { data, error } = await requireSupabase().rpc('get_activity', { p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as ActivityEvent[];
+}
+
+/** Likes and new followers since the activity was last opened. */
+export async function getActivityCounts(): Promise<ActivityCounts> {
+  const { data, error } = await requireSupabase().rpc('get_activity_counts');
+  throwIf(error);
+  const row = ((data ?? []) as ActivityCounts[])[0];
+  return { likes: Number(row?.likes ?? 0), follows: Number(row?.follows ?? 0) };
+}
+
+export async function markActivitySeen(): Promise<void> {
+  const { error } = await requireSupabase().rpc('mark_activity_seen');
+  throwIf(error);
 }
 
 // ---------------------------------------------------------------------------
