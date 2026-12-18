@@ -10,7 +10,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { deleteTripPhotoFiles } from '@/lib/photoUpload';
 import { deleteTrip, getProfileTrips } from '@/lib/queries';
-import { flagEmoji, formatTripDates, splitTrips, todayIso, tripPlace } from '@/lib/social';
+import { flagEmoji, formatTripDates, tripPlace } from '@/lib/social';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { ProfileTrip } from '@/lib/types';
@@ -67,8 +67,9 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     }
   };
 
-  const { now, upcoming, past } = splitTrips(trips.data ?? [], todayIso());
-  const ordered = [...now, ...upcoming, ...past];
+  const ordered = [...(trips.data ?? [])].sort(
+    (a, b) => a.starts_on.localeCompare(b.starts_on) || (a.ends_on ?? '9999').localeCompare(b.ends_on ?? '9999'),
+  );
 
   return (
     <>
