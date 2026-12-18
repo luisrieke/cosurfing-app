@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { DestinationSearch } from '@/components/profile/DestinationSearch';
+import { TripLinksPicker } from '@/components/profile/TripLinksPicker';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Button, Card, DateInput, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
@@ -18,12 +19,12 @@ import {
   TripPhotoLimitError,
   uploadTripPhoto,
 } from '@/lib/photoUpload';
-import { deleteTrip, getProfileTrips, saveTrip } from '@/lib/queries';
+import { deleteTrip, getProfileTrips, saveTrip, setTripLinks } from '@/lib/queries';
 import { flagEmoji, formatTripDates, parseTripDate, todayIso, tripPlace } from '@/lib/social';
 import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CitySearchResult, ProfileTrip, TripPhoto } from '@/lib/types';
+import type { CitySearchResult, ProfileTrip, TripOrganizer, TripPhoto, TripPlace } from '@/lib/types';
 
 export default function EditTripsRoute() {
   return (
@@ -61,9 +62,11 @@ interface TripDraft {
   removed: TripPhoto[];
   /** Picked local images, uploaded once the trip is saved. */
   added: string[];
+  places: TripPlace[];
+  organizers: TripOrganizer[];
 }
 
-const emptyDraft: TripDraft = { destination: null, from: '', to: '', note: '', photos: [], removed: [], added: [] };
+const emptyDraft: TripDraft = { destination: null, from: '', to: '', note: '', photos: [], removed: [], added: [], places: [], organizers: [] };
 
 const datePlaceholder = Platform.OS === 'web' ? strings.editProfile.pickDate : strings.editProfile.datePlaceholder;
 
@@ -91,6 +94,8 @@ function draftFromTrip(t: ProfileTrip): TripDraft {
     photos: t.photos ?? [],
     removed: [],
     added: [],
+    places: t.places ?? [],
+    organizers: t.organizers ?? [],
   };
 }
 
@@ -179,7 +184,22 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
       return;
     }
 
-    // The trip itself is saved; photo problems no longer keep the form open.
+    // The trip itself is saved; link and photo problems no longer keep the form open.
+    let linksFailed = false;
+    const initial = trips.data?.find((t) => t.id === draft.id);
+    const linkIds = (xs: { id: string }[]) => xs.map((x) => x.id).join(',');
+    const linksChanged = initial
+      ? linkIds(initial.places ?? []) !== linkIds(draft.places) || linkIds(initial.organizers ?? []) !== linkIds(draft.organizers)
+      : draft.places.length + draft.organizers.length > 0;
+    if (linksChanged) {
+      await setTripLinks(
+        tripId,
+        draft.places.map((p) => p.id),
+        draft.organizers.map((o) => o.id),
+      ).catch(() => {
+        linksFailed = true;
+      });
+    }
     let failed = false;
     for (const photo of draft.removed) {
       await deleteTripPhoto(photo).catch(() => {
@@ -199,7 +219,8 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     setProgress(null);
     setDraft(null);
     setBusy(false);
-    if (failed) setNotice(e.tripPhotosFailed);
+    if (linksFailed) setNotice(e.tripLinksFailed);
+    else if (failed) setNotice(e.tripPhotosFailed);
     await trips.refetch();
   };
 
@@ -255,6 +276,13 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
             onChangeText={(t) => setDraft({ ...draft, note: t })}
             placeholder={e.notePlaceholder}
             maxLength={280}
+          />
+          <TripLinksPicker
+            places={draft.places}
+            organizers={draft.organizers}
+            city={draft.destination?.name ?? null}
+            onChange={(links) => setDraft({ ...draft, ...links })}
+            disabled={busy}
           />
           <View style={styles.field}>
             <Text variant="smallStrong">{e.tripPhotos}</Text>
@@ -354,6 +382,11 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
                   {formatTripDates(t.starts_on, t.ends_on)}
                   {t.photos?.length ? ` · ${e.tripPhotoCount(t.photos.length)}` : ''}
                 </Text>
+                {t.places?.length || t.organizers?.length ? (
+                  <Text variant="small" tone="muted" numberOfLines={1}>
+                    {[...(t.places ?? []), ...(t.organizers ?? [])].map((x) => x.name).join(' · ')}
+                  </Text>
+                ) : null}
               </View>
               <Pressable
                 onPress={() => {

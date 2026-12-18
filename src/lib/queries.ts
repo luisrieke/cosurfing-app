@@ -77,6 +77,7 @@ import type {
   PublicProfile,
   RelationshipStatus,
   TripInput,
+  TripOrganizer,
   UserCollection,
   PendingContribution,
   RankedPlace,
@@ -772,6 +773,26 @@ export async function saveTrip(userId: string, input: TripInput, tripId?: string
   const { data, error } = await sb.from('trips').insert({ ...input, user_id: userId }).select('id').single();
   throwIf(error);
   return (data as { id: string }).id;
+}
+
+/** Replaces the places and organizers of one of your trips (up to 10 each, in this order). */
+export async function setTripLinks(tripId: string, placeIds: string[], organizerIds: string[]): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_trip_links', { p_trip: tripId, p_places: placeIds, p_organizers: organizerIds });
+  throwIf(error);
+}
+
+/** Organizers whose name contains the query, for tagging a trip. */
+export async function searchOrganizers(q: string, limit = 5): Promise<TripOrganizer[]> {
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizers')
+    .select('id, slug, name, logo_url')
+    .ilike('name', `%${term.replace(/[\\%_]/g, '\\$&')}%`)
+    .order('name')
+    .limit(limit);
+  throwIf(error);
+  return (data ?? []) as TripOrganizer[];
 }
 
 export async function deleteTrip(tripId: string): Promise<void> {
