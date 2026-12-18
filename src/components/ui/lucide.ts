@@ -48,6 +48,17 @@ export const LUCIDE_ICONS = {
     { type: 'path', d: 'M21 12v.01' },
     { type: 'path', d: 'M12 21v-1' },
   ],
+  wine: [
+    { type: 'path', d: 'M8 22h8' },
+    { type: 'path', d: 'M7 10h10' },
+    { type: 'path', d: 'M12 15v7' },
+    { type: 'path', d: 'M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z' },
+  ],
+  utensils: [
+    { type: 'path', d: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2' },
+    { type: 'path', d: 'M7 2v20' },
+    { type: 'path', d: 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7' },
+  ],
 } satisfies Record<string, LucideShape[]>;
 
 export type LucideName = keyof typeof LUCIDE_ICONS;
