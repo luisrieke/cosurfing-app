@@ -9,7 +9,16 @@ import { ImageManipulator, type ImageManipulatorContext, SaveFormat } from 'expo
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
-import { AVATAR_BUCKET, CITY_COVER_BUCKET, MENU_BUCKET, PHOTO_BUCKET, PREVIEW_BUCKET, UPLOAD_CACHE_CONTROL, WIFI_BUCKET } from './storage';
+import {
+  AVATAR_BUCKET,
+  CITY_COVER_BUCKET,
+  MENU_BUCKET,
+  PHOTO_BUCKET,
+  PREVIEW_BUCKET,
+  TRIP_PHOTO_BUCKET,
+  UPLOAD_CACHE_CONTROL,
+  WIFI_BUCKET,
+} from './storage';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
 import type { MenuKind } from './types';
@@ -32,6 +41,9 @@ export const CITY_COVER_WIDTH = 2000;
 export const CITY_COVER_THUMB_WIDTH = 500;
 /** Narrower photos lose too much when cropped into the wide city hero. */
 export const CITY_COVER_MIN_WIDTH = 1200;
+/** Matches the per-trip cap in trip_photos_before_insert(). */
+export const MAX_TRIP_PHOTOS = 30;
+export const TRIP_THUMB_WIDTH = 400;
 
 /**
  * `onSelected` fires as soon as the user has picked files, before they are read and converted
@@ -485,6 +497,62 @@ export async function uploadCityCover(cityId: string, userId: string, sourceUri:
     throw new Error(error.message);
   }
   return data as CityCoverSubmission;
+}
+
+export class TripPhotoLimitError extends Error {
+  constructor() {
+    super('trip_photo_limit_reached');
+    this.name = 'TripPhotoLimitError';
+  }
+}
+
+/** Uploads to trip-photos/{user}/{trip}/… (full size plus a thumbnail) and inserts the trip_photos row; live right away. */
+export async function uploadTripPhoto(tripId: string, userId: string, sourceUri: string): Promise<void> {
+  const sb = requireSupabase();
+  const [fullBytes, thumbBytes] = await Promise.all([
+    resizeToJpeg(sourceUri, FULL_WIDTH, 0.82),
+    resizeToJpeg(sourceUri, TRIP_THUMB_WIDTH, 0.75),
+  ]);
+  const base = `${userId}/${tripId}/${randomId()}`;
+  const path = `${base}.jpg`;
+  const thumbPath = `${base}-thumb.jpg`;
+  const bucket = sb.storage.from(TRIP_PHOTO_BUCKET);
+
+  const full = await bucket.upload(path, fullBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (full.error) throw new Error(full.error.message);
+  const thumb = await bucket.upload(thumbPath, thumbBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (thumb.error) {
+    await bucket.remove([path]);
+    throw new Error(thumb.error.message);
+  }
+  const { error } = await sb.from('trip_photos').insert({
+    trip_id: tripId,
+    user_id: userId,
+    path,
+    thumb_path: thumbPath,
+    rights_accepted_at: new Date().toISOString(),
+    terms_version: TERMS_VERSION,
+  });
+  if (error) {
+    await bucket.remove([path, thumbPath]);
+    if (error.message.includes('trip_photo_limit_reached')) throw new TripPhotoLimitError();
+    throw new Error(error.message);
+  }
+}
+
+export async function deleteTripPhoto(photo: { id: string; path: string; thumb_path: string }): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb.from('trip_photos').delete().eq('id', photo.id);
+  if (error) throw new Error(error.message);
+  await sb.storage.from(TRIP_PHOTO_BUCKET).remove([photo.path, photo.thumb_path]);
+}
+
+/** Deleting a trip cascades to its trip_photos rows but not to the storage files. */
+export async function deleteTripPhotoFiles(photos: { path: string; thumb_path: string }[]): Promise<void> {
+  if (photos.length === 0) return;
+  await requireSupabase()
+    .storage.from(TRIP_PHOTO_BUCKET)
+    .remove(photos.flatMap((p) => [p.path, p.thumb_path]));
 }
 
 export async function deleteAvatar(path: string): Promise<void> {
