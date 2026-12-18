@@ -919,6 +919,74 @@ export async function getFeedPost(postKey: string): Promise<FeedPost | null> {
   return row ? feedPost(row) : null;
 }
 
+export interface PostComment {
+  id: string;
+  user_id: string;
+  display_name: string;
+  avatar_path: string | null;
+  points: number;
+  points_pending: number;
+  is_guide: boolean;
+  body: string;
+  /** 'pending' only for the viewer's own comments while the filter or a person checks them. */
+  status: 'visible' | 'pending';
+  created_at: string;
+  /** The viewer wrote the comment or the post. */
+  can_delete: boolean;
+}
+
+/** Comments under a post, oldest first; empty for visitors without an account. */
+export async function getPostComments(postKey: string): Promise<PostComment[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_comments', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as PostComment[]).map((c) => ({ ...c, points: Number(c.points ?? 0), points_pending: Number(c.points_pending ?? 0) }));
+}
+
+/** Returns the new comment's id. It stays pending until the filter (or a person) has checked it. */
+export async function addPostComment(postKey: string, body: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('add_post_comment', { p_post: postKey, p_body: body });
+  throwIf(error);
+  return data as string;
+}
+
+export async function deletePostComment(commentId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('delete_post_comment', { p_comment: commentId });
+  throwIf(error);
+}
+
+/** Visible comment counts by post key; posts without comments are missing. */
+export async function getPostCommentCounts(postKeys: string[]): Promise<Map<string, number>> {
+  if (postKeys.length === 0) return new Map();
+  const { data, error } = await requireSupabase().rpc('get_post_comment_counts', { p_posts: postKeys });
+  throwIf(error);
+  return new Map(((data ?? []) as { post_key: string; comment_count: number }[]).map((r) => [r.post_key, Number(r.comment_count)]));
+}
+
+export interface PendingComment {
+  id: string;
+  post_key: string;
+  user_id: string;
+  display_name: string;
+  body: string;
+  ai_label: string | null;
+  ai_reason: string | null;
+  ai_checked_at: string | null;
+  created_at: string;
+  place_name: string | null;
+  retreat_name: string | null;
+}
+
+export async function adminGetPendingComments(): Promise<PendingComment[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_pending_comments');
+  throwIf(error);
+  return (data ?? []) as PendingComment[];
+}
+
+export async function adminDecideComment(commentId: string, decision: 'approve' | 'reject', reason: ModerationReason = 'rules'): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_decide_comment', { p_comment: commentId, p_decision: decision, p_reason: reason });
+  throwIf(error);
+}
+
 export async function setPostRepost(postKey: string, reposted: boolean): Promise<{ reposted: boolean; repost_count: number }> {
   const { data, error } = await requireSupabase().rpc('set_post_repost', { p_post: postKey, p_reposted: reposted });
   throwIf(error);

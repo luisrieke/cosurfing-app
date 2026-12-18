@@ -23,6 +23,7 @@ import { LevelMark, ProfileLink, UserAvatar } from '@/components/UserBadge';
 import { Badge, Button, Card, CategoryBadge, Icon, Text } from '@/components/ui';
 import { formatMbps, formatTimeAgo } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
+import { postPath } from '@/lib/posts';
 import { type FeedPhoto, type FeedPost, setPostLike } from '@/lib/queries';
 import { previewUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -39,6 +40,8 @@ export function FeedCard({
   followed,
   onFollowChange,
   ownId,
+  commentCount = 0,
+  onComment,
 }: {
   post: FeedPost;
   fullUrls: Map<string, string> | null;
@@ -46,6 +49,9 @@ export function FeedCard({
   followed: boolean | undefined;
   onFollowChange: (authorId: string, following: boolean, confirmed: boolean) => void;
   ownId: string | null;
+  commentCount?: number;
+  /** Defaults to opening the post's page with the comment box focused. */
+  onComment?: () => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -58,6 +64,7 @@ export function FeedCard({
     if (target) router.push(target as never);
   };
   const name = post.author_name ?? strings.feed.anonymous;
+  const openComments = onComment ?? (() => router.push(`${postPath(post.id)}?comment=1` as never));
 
   const [like, setLike] = useState<{ liked: boolean; count: number } | null>(null);
   const [likersOpen, setLikersOpen] = useState(false);
@@ -130,6 +137,8 @@ export function FeedCard({
           likeCount={likeState.count}
           onLike={() => void setLiked(!likeState.liked)}
           onShowLikers={() => setLikersOpen(true)}
+          commentCount={commentCount}
+          onComment={openComments}
         />
         <LikersModal postKey={likersOpen ? post.id : null} onClose={() => setLikersOpen(false)} />
 
@@ -176,6 +185,14 @@ export function FeedCard({
             </Text>
           </View>
         ))}
+
+        {commentCount > 0 && !onComment ? (
+          <Pressable onPress={openComments} accessibilityRole="link">
+            <Text variant="small" tone="muted">
+              {strings.feed.viewComments(commentCount)}
+            </Text>
+          </Pressable>
+        ) : null}
 
         {post.is_locked && post.review?.has_body ? (
           <View style={styles.locked}>

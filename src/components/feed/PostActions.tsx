@@ -14,7 +14,7 @@ import { strings } from '@/lib/strings';
 import { colors, spacing } from '@/lib/theme';
 
 /**
- * The action row under a feed post, like Instagram: like it, repost it into your followers' timelines and send
+ * The action row under a feed post, like Instagram: like it, comment, repost it into your followers' timelines and send
  * the post's link through the system share sheet (WhatsApp, Messages, ...). There are no in-app
  * messages: sending always leaves the app, so there is nothing private to moderate.
  */
@@ -25,6 +25,8 @@ export function PostActions({
   likeCount,
   onLike,
   onShowLikers,
+  commentCount,
+  onComment,
 }: {
   post: FeedPost;
   ownId: string | null;
@@ -32,6 +34,8 @@ export function PostActions({
   likeCount: number;
   onLike: () => void;
   onShowLikers: () => void;
+  commentCount: number;
+  onComment: () => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -86,6 +90,7 @@ export function PostActions({
         >
           <Heart filled={liked} size={24} color={colors.text} />
         </Pressable>
+        <Action icon="message-circle" label={strings.feed.comment} count={commentCount} onPress={onComment} />
         {own ? null : (
           <Action
             icon="repeat"
