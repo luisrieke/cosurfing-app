@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { FounderFollowPrompt } from '@/components/follow/FounderFollow';
 import { TermsUpdateBanner } from '@/components/TermsUpdateBanner';
 import { ErrorState } from '@/components/ui';
 import { WebSafeAreaInsets } from '@/components/WebSafeAreaInsets';
@@ -71,6 +72,7 @@ export default function RootLayout() {
           }}
         />
         <TermsUpdateBanner />
+        <FounderFollowPrompt />
       </ThemeProvider>
     </AuthProvider>
   );
