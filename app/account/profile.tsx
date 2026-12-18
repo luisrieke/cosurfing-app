@@ -19,7 +19,6 @@ import {
   PROFILE_LINK_KEYS,
   profileLinkUrl,
   RELATIONSHIP_STATUSES,
-  splitTrips,
   todayIso,
   tripPlace,
 } from '@/lib/social';
@@ -281,8 +280,9 @@ function TripsEditor({ userId }: { userId: string }) {
     }
   };
 
-  const { now, upcoming, past } = splitTrips(trips.data ?? [], todayIso());
-  const ordered = [...now, ...upcoming, ...past];
+  const ordered = [...(trips.data ?? [])].sort(
+    (a, b) => a.starts_on.localeCompare(b.starts_on) || (a.ends_on ?? '9999').localeCompare(b.ends_on ?? '9999'),
+  );
 
   return (
     <Section title={e.trips}>
