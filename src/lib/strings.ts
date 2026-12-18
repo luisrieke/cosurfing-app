@@ -466,6 +466,13 @@ export const strings = {
       category: 'Coworking 10, library, coliving and active space 8, other places 5.',
     },
     hardFacts: 'Hard facts',
+    hardFactsHint: 'The highlighted answer is what most people picked. Tap what you saw, tap again to undo.',
+    hardFactsSaving: 'Saving…',
+    hardFactsSaved: 'Saved',
+    hardFactsPending: 'Thanks! Others see your answers once they are checked.',
+    hardFactsError: 'Could not save your answer. Please try again.',
+    voteA11y: (fact: string, answer: string, n: number, mine: boolean) =>
+      `${fact}: ${answer}, ${n} ${n === 1 ? 'vote' : 'votes'}${mine ? ', your answer, tap to undo' : ''}`,
     wifiSpeed: 'Wi‑Fi speed',
     wifiMeasured: (down: number, up: number | null, n: number) =>
       `${Math.round(down)} Mbps down${up !== null ? ` · ${Math.round(up)} up` : ''} · median of ${n} ${n === 1 ? 'test' : 'tests'}`,
@@ -484,6 +491,13 @@ export const strings = {
     access_on_request: 'On request',
     access_application: 'Application only',
     access_members: 'Members only',
+    accessShort: {
+      open: 'Open to all',
+      registration: 'Registration',
+      on_request: 'On request',
+      application: 'Application',
+      members: 'Members only',
+    },
     applicationOnlyTitle: 'Application only',
     applicationOnlyBody:
       'You cannot book or drop in here. You have to apply and be accepted first.',
@@ -1798,9 +1812,8 @@ export const strings = {
     firstReviews: (n: number) => (n === 1 ? 'First to review 1 place' : `First to review ${n} places`),
     notFound: 'This profile is not available.',
     signInToRead: 'Create a free account to read this review.',
-    stopAutoPublish: 'Stop auto-publish',
+    removeGuide: 'Remove Local Guide',
     openAvatar: 'Open profile photo',
-    allowAutoPublish: 'Allow auto-publish',
     // Instagram-style header and tabs
     statPhotos: 'Photos',
     statLikes: 'Likes',
@@ -1834,6 +1847,7 @@ export const strings = {
     addTrip: 'Add a trip',
     editTrips: 'Edit travels',
     openCity: (city: string) => `Places to work in ${city}`,
+    tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
     emptyCollectionsOwn: 'Save places into collections, like "Best cafés in New York", and share them with one link.',
@@ -1907,6 +1921,14 @@ export const strings = {
     endBeforeStart: 'The end date is before the start date.',
     tooFarAhead: 'Trips can start at most three years ahead.',
     noTrips: 'No travels yet.',
+    tripPhotos: 'Photos',
+    tripPhotosHint: (max: number) => `Optional, up to ${max}. Only people with an account see them.`,
+    addTripPhotos: 'Add photos',
+    removeTripPhoto: 'Remove photo',
+    tripPhotoLimit: (max: number) => `A trip can have up to ${max} photos.`,
+    uploadingTripPhotos: (done: number, total: number) => `Uploading photos ${done}/${total}…`,
+    tripPhotosFailed: 'The trip is saved, but some photos could not be uploaded. Please try adding them again.',
+    tripPhotoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
   },
   waitlist: {
     title: (city: string) => `Cosurfing hasn't landed in ${city} yet.`,
@@ -2065,9 +2087,10 @@ export const strings = {
       removeGuide: 'Remove',
       removeConfirm: (name: string) => `Remove ${name} as Local Guide? Their new contributions will wait for review again. Nothing already live is removed.`,
       messageLabel: 'Message to them',
-      messageHint: 'Sent by email together with a short explanation of what Local Guides can do. Edit it to make it personal.',
-      defaultMessage: (name: string | null) =>
-        `${name ? `Thanks so much, ${name}. ` : 'Thanks so much. '}Your reviews and photos really help other remote workers find good places to work, so I made you a Local Guide on Cosurfing. I would love for you to keep sharing the places you work from.`,
+      messageHint:
+        'Opens the thank-you email. Below it the email explains that Local Guide is invite-only and that their contributions now go live without review. Edit it to make it personal.',
+      defaultMessage: () =>
+        `I wanted to write to you personally to say a big thank you. Every review you write helps someone find a place where they can actually get good work done, and yours are exactly the kind that make Cosurfing worth using: honest, careful and genuinely useful.\n\nSo I made you a Local Guide. It means a lot to me to have you on board.`,
       confirm: 'Make Local Guide and send',
       cancel: 'Cancel',
       needMessage: 'Write a short message (at least 3 characters).',
@@ -2971,6 +2994,35 @@ export const strings = {
       reviewLaptopHint: 'When are laptops welcome? Only answer the days you know; the rest stay “Unknown”.',
       reviewLaptopAdd: 'Add laptop hours',
       laptopEmpty: 'Set at least one day, or remove your answer.',
+    },
+
+    grid: {
+      cell: {
+        good: 'Open, good for laptops',
+        busy: 'Open and busy, laptops OK',
+        too_busy: 'Open, too busy for laptops',
+        open: 'Open, laptops unknown',
+        closed: 'Closed',
+      },
+      legend: { good: 'Laptop friendly', busy: 'Busy, still OK', too_busy: 'Too busy', open: 'Laptops unknown', closed: 'Closed' },
+      brush: { good: 'Good for laptops', busy: 'Busy, still OK', too_busy: 'Too busy', open: 'Open, not sure', closed: 'Closed' },
+      openOnly: 'Open',
+      tapHint: 'Tap a dot for details.',
+      hour: (day: string, from: string, to: string) => `${day} ${from}–${to}`,
+      dayHours: (t: string) => `Opening hours: ${t}`,
+      dayLaptop: (t: string) => `Laptops: ${t}`,
+      busyNow: 'busy right now',
+      rowLabel: (day: string, summary: string) => `${day}: ${summary}`,
+      editTitle: 'Opening & laptop hours',
+      editHint: 'Pick a colour, then tap the dots or swipe along a day. Tapping a dot in the same colour marks it closed.',
+      copyHint: 'Tap a weekday to copy it to other days.',
+      wholeHours: 'Days you change are saved in whole hours.',
+      showNight: 'Show night hours',
+      hideNight: 'Hide night hours',
+      clearAll: 'Clear all',
+      gridLabel: 'Hours of the week, one dot per hour',
+      nothingChanged: 'Nothing changed yet. Tap the dots to change the hours.',
+      mixedUnknown: 'some open hours say how laptop friendly it is and some do not. Fill in every open hour, or mark the whole day “Open, not sure”.',
     },
 
     admin: {

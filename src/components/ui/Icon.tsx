@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 

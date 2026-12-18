@@ -121,7 +121,7 @@ async function compose(sb: SupabaseClient, row: Row, rows: Row[]): Promise<Email
   if (row.kind === 'guide_welcome') {
     const message = (row.payload.message ?? '').trim();
     if (!message) return null;
-    return guideWelcomeEmail({ site: SITE_URL, name: row.display_name, message, city });
+    return guideWelcomeEmail({ site: SITE_URL, name: row.display_name, message, city, profileUrl: `${SITE_URL}/u/${row.user_id}` });
   }
   if (row.kind === 'visit_prompt') {
     if (!place) return null;

@@ -165,6 +165,7 @@ function EditProfileScreen() {
           {user ? <Button title={e.viewProfile} variant="ghost" onPress={() => router.push(`/u/${user.id}`)} /> : null}
         </View>
       </Card>
+
     </Screen>
   );
 }

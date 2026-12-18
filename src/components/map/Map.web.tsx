@@ -1,5 +1,4 @@
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import type * as MapLibre from 'maplibre-gl';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,14 +11,15 @@ import type { MapCluster, MapHandle, MapProps, MarkerKind } from './types';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const CSS_ID = 'cosurfing-map-css';
 
-// MapLibre resolves its worker relative to `import.meta.url`, which Metro does not provide.
-// The worker bundle is copied into `public/` by scripts/copy-maplibre-worker.mjs (postinstall)
-// and served from the site root on every platform that hosts the web build.
-let workerConfigured = false;
-function ensureWorker() {
-  if (workerConfigured || typeof window === 'undefined') return;
-  workerConfigured = true;
-  maplibregl.setWorkerUrl(`/maplibre-gl-worker.mjs?v=${encodeURIComponent(maplibregl.getVersion())}`);
+// MapLibre is about a megabyte of script. It loads in its own chunk once a map mounts, so the first
+// paint of every page does not wait for it.
+let maplibrePromise: Promise<typeof MapLibre> | null = null;
+function loadMapLibre(): Promise<typeof MapLibre> {
+  maplibrePromise ??= import('./maplibre').then((m) => m.ready);
+  maplibrePromise.catch(() => {
+    maplibrePromise = null;
+  });
+  return maplibrePromise;
 }
 
 // MapLibre positions a marker by setting `transform` on the element it is given, every frame.
@@ -60,8 +60,8 @@ const MAP_TINT = {
   building: '#F2ECDD',
 } as const;
 
-function brightenBaseMap(map: maplibregl.Map) {
-  const set = (id: string, prop: Parameters<maplibregl.Map['setPaintProperty']>[1], value: string) => {
+function brightenBaseMap(map: MapLibre.Map) {
+  const set = (id: string, prop: Parameters<MapLibre.Map['setPaintProperty']>[1], value: string) => {
     try {
       map.setPaintProperty(id, prop, value);
     } catch {
@@ -127,12 +127,16 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markerRefs = useRef<Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; button: HTMLButtonElement; category: MarkerKind }>>(
+  const libRef = useRef<typeof MapLibre | null>(null);
+  const mapRef = useRef<MapLibre.Map | null>(null);
+  // Bumped when a map has been created, so the sync effects below run against it.
+  const [mapReady, setMapReady] = useState(0);
+  const pendingMoveRef = useRef<((map: MapLibre.Map, maplibregl: typeof MapLibre) => void) | null>(null);
+  const markerRefs = useRef<Map<string, { marker: MapLibre.Marker; el: HTMLDivElement; button: HTMLButtonElement; category: MarkerKind }>>(
     new Map(),
   );
-  const clusterRefs = useRef<Map<string, maplibregl.Marker>>(new Map());
-  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const clusterRefs = useRef<Map<string, MapLibre.Marker>>(new Map());
+  const userMarkerRef = useRef<MapLibre.Marker | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onClusterPressRef = useRef(onClusterPress);
@@ -155,38 +159,53 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   const cameraRef = useRef({ center: initialView.center, zoom: initialView.zoom });
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    ensureCss();
-    ensureWorker();
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: STYLE_URL,
-      center: cameraRef.current.center,
-      zoom: cameraRef.current.zoom,
-      attributionControl: { compact: true },
-      cooperativeGestures: false,
-      interactive: initialView.interactive,
-    });
-    if (initialView.showControls && initialView.interactive) {
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    }
-    map.on('style.load', () => brightenBaseMap(map));
-    map.on('click', () => onSelectRef.current(null));
-    const emitViewport = () => {
-      const b = map.getBounds();
-      const c = map.getCenter();
-      onMoveEndRef.current?.({
-        center: { lat: c.lat, lng: c.lng },
-        zoom: map.getZoom(),
-        bounds: { north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() },
-      });
-    };
-    map.on('load', emitViewport);
-    map.on('moveend', emitViewport);
-    mapRef.current = map;
+    let cancelled = false;
+    let map: MapLibre.Map | null = null;
     const markerStore = markerRefs.current;
     const clusterStore = clusterRefs.current;
+    ensureCss();
+    loadMapLibre()
+      .then((maplibregl) => {
+        if (cancelled || !containerRef.current || mapRef.current) return;
+        libRef.current = maplibregl;
+        map = new maplibregl.Map({
+          container: containerRef.current,
+          style: STYLE_URL,
+          center: cameraRef.current.center,
+          zoom: cameraRef.current.zoom,
+          attributionControl: { compact: true },
+          cooperativeGestures: false,
+          interactive: initialView.interactive,
+        });
+        const created = map;
+        if (initialView.showControls && initialView.interactive) {
+          created.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+        }
+        created.on('style.load', () => brightenBaseMap(created));
+        created.on('click', () => onSelectRef.current(null));
+        const emitViewport = () => {
+          const b = created.getBounds();
+          const c = created.getCenter();
+          onMoveEndRef.current?.({
+            center: { lat: c.lat, lng: c.lng },
+            zoom: created.getZoom(),
+            bounds: { north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() },
+          });
+        };
+        created.on('load', emitViewport);
+        created.on('moveend', emitViewport);
+        mapRef.current = created;
+        const pending = pendingMoveRef.current;
+        pendingMoveRef.current = null;
+        pending?.(created, maplibregl);
+        setMapReady((n) => n + 1);
+      })
+      .catch(() => {
+        // Offline or a stale deploy: the muted map background stays, the rest of the screen works.
+      });
     return () => {
+      cancelled = true;
+      if (!map) return;
       cameraRef.current = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       map.remove();
       mapRef.current = null;
@@ -199,7 +218,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   // Sync markers
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const maplibregl = libRef.current;
+    if (!map || !maplibregl) return;
     const existing = markerRefs.current;
     // A place that hosts retreats is drawn as a retreat pin or as its own category, under one id.
     const nextKinds = new Map(markers.map((m) => [m.id, m.category]));
@@ -228,12 +248,13 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
         .addTo(map);
       existing.set(m.id, { marker, el: root, button, category: m.category });
     }
-  }, [markers]);
+  }, [markers, mapReady]);
 
   // Sync city clusters (zoomed-out overview).
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const maplibregl = libRef.current;
+    if (!map || !maplibregl) return;
     const existing = clusterRefs.current;
     const next = clusters ?? [];
     const nextIds = new Set(next.map((c) => c.id));
@@ -255,7 +276,7 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
         .addTo(map);
       existing.set(c.id, marker);
     }
-  }, [clusters]);
+  }, [clusters, mapReady]);
 
   // Selected and own-review state. Runs after the marker sync above, so pins created in the
   // same commit get the classes too; iterating `markers` makes that dependency explicit.
@@ -273,12 +294,13 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
       const count = entry.button.querySelector('.cs-pin__count');
       if (count) count.textContent = pinCountLabel(m.count) ?? '';
     }
-  }, [selectedId, markers]);
+  }, [selectedId, markers, mapReady]);
 
   // User location
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const maplibregl = libRef.current;
+    if (!map || !maplibregl) return;
     if (!userLocation) {
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
@@ -292,7 +314,7 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     } else {
       userMarkerRef.current.setLngLat([userLocation.lng, userLocation.lat]);
     }
-  }, [userLocation]);
+  }, [userLocation, mapReady]);
 
   // Resize when the container changes size (sidebar layouts).
   useEffect(() => {
@@ -302,45 +324,50 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
     const ro = new ResizeObserver(() => map.resize());
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [mapReady]);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      flyTo: (target, nextZoom, offsetY = 0) => {
-        const map = mapRef.current;
-        if (!map) return;
-        map.easeTo({
-          center: [target.lng, target.lat],
-          zoom: nextZoom ?? Math.max(map.getZoom(), 14),
-          offset: [0, -offsetY],
-          duration: 600,
-        });
-      },
-      fitMarkers: (padding = { top: 80, right: 40, bottom: 160, left: 40 }) => {
-        const map = mapRef.current;
-        const ms = markersRef.current;
-        if (!map || ms.length === 0) return;
-        if (ms.length === 1) {
-          map.easeTo({ center: [ms[0]!.lng, ms[0]!.lat], zoom: 15, duration: 500 });
-          return;
-        }
-        const bounds = new maplibregl.LngLatBounds();
-        for (const m of ms) bounds.extend([m.lng, m.lat]);
-        map.fitBounds(bounds, { padding, maxZoom: 16, duration: 600 });
-      },
-      fitBounds: (b, padding = { top: 160, right: 40, bottom: 140, left: 40 }, maxZoom = 13) => {
-        mapRef.current?.fitBounds(
-          [
-            [b.west, b.south],
-            [b.east, b.north],
-          ],
-          { padding, maxZoom, duration: 800 },
-        );
-      },
-    }),
-    [],
-  );
+  useImperativeHandle(ref, () => {
+    // Camera moves asked for while MapLibre is still loading run once the map exists; the latest one wins.
+    const withMap = (move: (map: MapLibre.Map, maplibregl: typeof MapLibre) => void) => {
+      const map = mapRef.current;
+      const maplibregl = libRef.current;
+      if (map && maplibregl) move(map, maplibregl);
+      else pendingMoveRef.current = move;
+    };
+    return {
+      flyTo: (target, nextZoom, offsetY = 0) =>
+        withMap((map) =>
+          map.easeTo({
+            center: [target.lng, target.lat],
+            zoom: nextZoom ?? Math.max(map.getZoom(), 14),
+            offset: [0, -offsetY],
+            duration: 600,
+          }),
+        ),
+      fitMarkers: (padding = { top: 80, right: 40, bottom: 160, left: 40 }) =>
+        withMap((map, maplibregl) => {
+          const ms = markersRef.current;
+          if (ms.length === 0) return;
+          if (ms.length === 1) {
+            map.easeTo({ center: [ms[0]!.lng, ms[0]!.lat], zoom: 15, duration: 500 });
+            return;
+          }
+          const bounds = new maplibregl.LngLatBounds();
+          for (const m of ms) bounds.extend([m.lng, m.lat]);
+          map.fitBounds(bounds, { padding, maxZoom: 16, duration: 600 });
+        }),
+      fitBounds: (b, padding = { top: 160, right: 40, bottom: 140, left: 40 }, maxZoom = 13) =>
+        withMap((map) =>
+          map.fitBounds(
+            [
+              [b.west, b.south],
+              [b.east, b.north],
+            ],
+            { padding, maxZoom, duration: 800 },
+          ),
+        ),
+    };
+  }, []);
 
   return (
     <View style={[styles.wrap, style]}>
