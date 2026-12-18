@@ -2,6 +2,7 @@ export { Badge, CategoryBadge, categoryIcon, categoryLabel } from './Badge';
 export { Button, IconButton } from './Button';
 export { Card } from './Card';
 export { Chip } from './Chip';
+export { DateInput } from './DateInput';
 export { Glass, glassSurface, type GlassVariant } from './Glass';
 export { ExternalLink } from './ExternalLink';
 export { Icon, type IconName } from './Icon';
