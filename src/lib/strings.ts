@@ -1663,6 +1663,22 @@ export const strings = {
     speedTest: (kind: string | null) => (kind === 'mobile' ? 'Mobile speed test' : 'Wi‑Fi speed test'),
     speedValues: (down: string, up: string, ping: number | null) =>
       `↓ ${down} · ↑ ${up}${ping !== null ? ` · ${ping} ms` : ''}`,
+    repost: 'Repost',
+    undoRepost: 'Reposted – tap to undo',
+    repostedBy: (name: string) => `${name} reposted`,
+    youReposted: 'You reposted',
+    repostFailed: 'Could not repost. Try again.',
+    send: 'Send',
+    sendLabel: 'Send this post via WhatsApp, Messages or a link',
+    shareTitle: (place: string) => `${place} on Cosurfing`,
+    shareText: (name: string | null, place: string) =>
+      name ? `${name} on ${place} – a place to work from on Cosurfing` : `${place} – a place to work from on Cosurfing`,
+    linkCopied: 'Link copied',
+    shareFailed: 'Could not share the link.',
+    postTitle: 'Post',
+    postNotFound: 'This post is no longer available.',
+    postNotFoundAction: 'Open the community feed',
+    morePosts: 'More from the community',
     timeAgo: {
       now: 'just now',
       minutes: (n: number) => `${n} min ago`,
