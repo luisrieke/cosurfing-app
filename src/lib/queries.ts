@@ -40,6 +40,7 @@ import type {
   DiscoveryStatus,
   FactInput,
   GlobalRankedPlace,
+  LatLng,
   MapCity,
   MapPlace,
   PlaceCard,
@@ -1424,10 +1425,18 @@ export async function createReport(
   body: string,
   kind: PlaceReport['kind'] = 'other',
   reason: PlaceReport['reason'] = null,
+  position: LatLng | null = null,
 ): Promise<void> {
   const { error } = await requireSupabase()
     .from('place_reports')
-    .insert({ user_id: userId, place_id: placeId, body: body.trim(), kind, ...(kind === 'no_work' ? { reason } : {}) });
+    .insert({
+      user_id: userId,
+      place_id: placeId,
+      body: body.trim(),
+      kind,
+      ...(kind === 'no_work' ? { reason } : {}),
+      ...(kind === 'location' && position ? { lat: position.lat, lng: position.lng } : {}),
+    });
   if (error?.code === '23505') return;
   throwIf(error);
 }
@@ -1606,6 +1615,15 @@ export async function adminGetReports(): Promise<(PlaceReport & { place: Place |
     .order('created_at', { ascending: false });
   throwIf(error);
   return (data ?? []) as (PlaceReport & { place: Place | null })[];
+}
+
+/** Moves the place's pin to where a "pin on the map" correction put it and resolves the correction. */
+export async function adminApplyReportPin(report: Pick<PlaceReport, 'id' | 'place_id'> & LatLng): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb.from('places').update({ lat: report.lat, lng: report.lng }).eq('id', report.place_id);
+  throwIf(error);
+  const { error: statusError } = await sb.from('place_reports').update({ status: 'resolved' }).eq('id', report.id);
+  throwIf(statusError);
 }
 
 export interface PendingPhoto {
