@@ -15,7 +15,7 @@ export type WifiCommunityValue = 'yes' | 'unreliable' | 'no';
 export type PowerValue = 'plenty' | 'some' | 'none' | 'unknown';
 export type FocusValue = 'great' | 'okay' | 'poor' | 'unknown';
 export type CallsValue = 'yes' | 'limited' | 'no' | 'unknown';
-export type InternetFeeValue = 'no' | 'yes' | 'customers' | 'unknown';
+export type InternetFeeValue = 'no' | 'signup' | 'customers' | 'yes' | 'unknown';
 export type YesNoUnknown = 'yes' | 'no' | 'unknown';
 /** How easy it is to get in: for everyone, after registering, or members only. */
 export type PlaceAccess = 'open' | 'registration' | 'on_request' | 'application' | 'members' | 'unknown';
@@ -801,11 +801,14 @@ export interface PlaceReport {
   kind: PlaceReportKind;
   /** Set for kind 'no_work' only. */
   reason?: NoWorkReason | null;
+  /** Where the reporter moved the pin to; kind 'location' only. */
+  lat?: number | null;
+  lng?: number | null;
   status: 'open' | 'resolved';
   created_at: string;
 }
 
-export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review' | 'collection';
+export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review' | 'collection' | 'comment';
 export type ContentReportReason = 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'other';
 export type ModerationReason = 'rules' | 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'duplicate';
 

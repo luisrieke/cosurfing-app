@@ -14,7 +14,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
 import { env, isSupabaseConfigured } from '@/lib/env';
-import { type FeedPost, type FeedScope, getFeed } from '@/lib/queries';
+import { type FeedPost, type FeedScope, getFeed, getPostCommentCounts } from '@/lib/queries';
 import { signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, spacing } from '@/lib/theme';
@@ -47,6 +47,8 @@ export default function FeedScreen() {
   // Full photos live in a private bucket: sign every photo of the loaded posts at once (signatures are cached).
   const paths = feed.items.flatMap((p) => p.photos.map((ph) => ph.full_path));
   const full = useQuery(`feed-photos:${paths.join(',')}`, () => signedPhotoUrls(paths), paths.length > 0 && !slow);
+  const keys = feed.items.map((p) => p.id);
+  const commentCounts = useQuery(`feed-comments:${keys.join(',')}`, () => getPostCommentCounts(keys), keys.length > 0);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
@@ -100,6 +102,7 @@ export default function FeedScreen() {
                 followed={post.author_id ? follows[post.author_id] : undefined}
                 onFollowChange={onFollowChange}
                 ownId={user?.id ?? null}
+                commentCount={commentCounts.data?.get(post.id) ?? 0}
               />
             ))
           )}

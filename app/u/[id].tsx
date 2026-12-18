@@ -3,9 +3,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { ActivityHeart } from '@/components/activity/ActivityHeart';
 import { MakeGuideForm } from '@/components/admin/MakeGuideForm';
 import { FollowButton } from '@/components/follow/FollowButton';
-import { FollowListModal } from '@/components/follow/FollowListModal';
+import { FollowListModal } from '@/components/follow/PeopleListModal';
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
 import { CheckInsList } from '@/components/profile/CheckInsList';
@@ -264,7 +265,7 @@ function ProfileScreen({ userId }: { userId: string }) {
         <title>{`${person.display_name} · Cosurfing`}</title>
         {person.bio ? <meta name="description" content={person.bio} /> : null}
       </Head>
-      <TopBar title={person.display_name} onBack={back} />
+      <TopBar title={person.display_name} onBack={back} right={own ? <ActivityHeart /> : undefined} />
 
       <View style={styles.header}>
         <View style={styles.identity}>
