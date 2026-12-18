@@ -791,7 +791,7 @@ export interface SuggestionResearch {
 export type PlaceReportKind = 'other' | 'closed' | 'no_work' | 'name' | 'address' | 'location' | 'hours' | 'contact';
 
 /** Why you cannot work at a place. 'unsuitable' is any other reason. See NO_WORK_REASONS. */
-export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'unsuitable';
+export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'bar' | 'restaurant' | 'unsuitable';
 
 export interface PlaceReport {
   id: string;
