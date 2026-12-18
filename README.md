@@ -37,6 +37,7 @@ app/                     Expo Router routes
                          on "Following": their own timeline with the places the people they follow discover plus
                          their own posts (get_feed p_scope 'following'), and "People to follow" suggestions
                          (public.follows, set_follow, get_follow_suggestions; profiles show followers/following).
+                         Posts can be liked (heart or double tap; public.post_likes, set_post_like, get_post_likers).
                          Posts can be reposted into your followers' timelines (public.post_reposts,
                          set_post_repost; "<name> reposted" above the post) and sent as a link through the system
                          share sheet (WhatsApp, Messages, ...); there are no in-app direct messages
@@ -48,6 +49,9 @@ app/                     Expo Router routes
                          Gateway, src/lib/commentFilter.ts precheck) publishes only clear 'ok' verdicts; the
                          rest waits in /admin/comments. The model never removes anything. Comments can be
                          reported (content_reports target 'comment') and deleted by their writer or the post author
+  activity.tsx           Activity, Instagram style: likes on your posts and photos and new followers, grouped
+                         by post (get_activity). The heart in the header shows a red dot and a "♥ 4 👤 1" bubble
+                         for what is new since you last opened it (get_activity_counts, mark_activity_seen)
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
@@ -62,7 +66,8 @@ app/                     Expo Router routes
   owner/                 Venue owners: accept an invite link, edit their own listing and photos
                          (owner_update_place only allows venue fields; every change is logged)
 src/
-  components/            UI primitives, city ranking, place sections, speed test, sign-up gates, map
+  components/            UI primitives, city ranking, place sections, speed test, sign-up gates, map,
+                         mobile tab bar (BottomNav: Map, Cities, Feed, Saved, Profile)
   lib/                   theme, strings (all copy), supabase client, queries, auth, funnel, speedtest
   hooks/                 useQuery, usePaged, useBreakpoint, useUserLocation
 scripts/

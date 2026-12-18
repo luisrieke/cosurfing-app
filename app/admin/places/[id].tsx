@@ -430,7 +430,7 @@ function Editor({ placeId }: { placeId: string | null }) {
         <EnumField label={f.access} value={form.access} options={['open', 'registration', 'on_request', 'application', 'members', 'unknown'] as PlaceAccess[]} onChange={(v) => update('access', v)} />
         <Input label={f.accessNote} optional value={form.access_note ?? ''} onChangeText={(v) => update('access_note', v)} />
         <EnumField label={f.wifi} value={form.wifi} options={['yes', 'no', 'unknown'] as WifiValue[]} onChange={(v) => update('wifi', v)} />
-        <EnumField label={f.internetFee} value={form.internet_fee} options={['no', 'customers', 'yes', 'unknown'] as InternetFeeValue[]} onChange={(v) => update('internet_fee', v)} />
+        <EnumField label={f.internetFee} value={form.internet_fee} options={['no', 'signup', 'customers', 'yes', 'unknown'] as InternetFeeValue[]} onChange={(v) => update('internet_fee', v)} />
         <EnumField label={f.power} value={form.power_outlets} options={['plenty', 'some', 'none', 'unknown'] as PowerValue[]} onChange={(v) => update('power_outlets', v)} />
         <EnumField label={f.focus} value={form.focus} options={['great', 'okay', 'poor', 'unknown'] as FocusValue[]} onChange={(v) => update('focus', v)} />
         <EnumField label={f.calls} value={form.calls} options={['yes', 'limited', 'no', 'unknown'] as CallsValue[]} onChange={(v) => update('calls', v)} />

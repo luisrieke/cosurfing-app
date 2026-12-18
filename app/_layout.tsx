@@ -5,10 +5,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { BottomNavFrame } from '@/components/BottomNav';
 import { FounderFollowPrompt } from '@/components/follow/FounderFollow';
 import { TermsUpdateBanner } from '@/components/TermsUpdateBanner';
 import { ErrorState } from '@/components/ui';
 import { WebSafeAreaInsets } from '@/components/WebSafeAreaInsets';
+import { ActivityProvider } from '@/lib/activityContext';
 import { AuthProvider } from '@/lib/auth';
 import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
@@ -59,9 +61,11 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 export default function RootLayout() {
   const app = (
     <AuthProvider>
+      <ActivityProvider>
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="dark" />
         <AmbientBackground />
+        <BottomNavFrame>
         <Stack
           activityEnabled={webActivityThreshold}
           screenOptions={{
@@ -73,7 +77,9 @@ export default function RootLayout() {
         />
         <TermsUpdateBanner />
         <FounderFollowPrompt />
+        </BottomNavFrame>
       </ThemeProvider>
+      </ActivityProvider>
     </AuthProvider>
   );
 
