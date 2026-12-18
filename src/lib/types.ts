@@ -633,6 +633,14 @@ export interface ProfileTrip {
   starts_on: string;
   ends_on: string | null;
   note: string | null;
+  photos: TripPhoto[];
+}
+
+/** Paths in the private trip-photos bucket. */
+export interface TripPhoto {
+  id: string;
+  path: string;
+  thumb_path: string;
 }
 
 export interface TripInput {

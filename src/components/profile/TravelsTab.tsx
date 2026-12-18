@@ -1,11 +1,44 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ImageViewer } from '@/components/ImageViewer';
 import { Button, Icon, Text } from '@/components/ui';
+import { useQuery } from '@/hooks/useQuery';
 import { flagEmoji, formatTripDates, splitTrips, todayIso, tripPlace } from '@/lib/social';
+import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { ProfileTrip } from '@/lib/types';
+import type { ProfileTrip, TripPhoto } from '@/lib/types';
+
+function TripPhotos({
+  trip,
+  thumbs,
+  onOpen,
+}: {
+  trip: ProfileTrip;
+  thumbs: Map<string, string> | undefined;
+  onOpen: (photo: TripPhoto) => void;
+}) {
+  const photos = trip.photos ?? [];
+  if (photos.length === 0) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
+      {photos.map((p, i) => (
+        <Pressable
+          key={p.id}
+          onPress={() => onOpen(p)}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={strings.profile.tripPhoto(trip.name, i + 1)}
+          style={({ pressed }) => [styles.photo, pressed && styles.photoPressed]}
+        >
+          <Image source={thumbs?.get(p.thumb_path)} style={styles.photoImage} contentFit="cover" transition={150} />
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
 
 function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }) {
   const router = useRouter();
@@ -44,7 +77,19 @@ function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }
   );
 }
 
-function Group({ title, trips, highlight }: { title: string; trips: ProfileTrip[]; highlight?: boolean }) {
+function Group({
+  title,
+  trips,
+  highlight,
+  thumbs,
+  onOpen,
+}: {
+  title: string;
+  trips: ProfileTrip[];
+  highlight?: boolean;
+  thumbs: Map<string, string> | undefined;
+  onOpen: (photo: TripPhoto) => void;
+}) {
   if (trips.length === 0) return null;
   return (
     <View style={styles.group}>
@@ -52,7 +97,10 @@ function Group({ title, trips, highlight }: { title: string; trips: ProfileTrip[
         {title.toUpperCase()}
       </Text>
       {trips.map((t) => (
-        <TripRow key={t.id} trip={t} highlight={highlight} />
+        <View key={t.id}>
+          <TripRow trip={t} highlight={highlight} />
+          <TripPhotos trip={t} thumbs={thumbs} onOpen={onOpen} />
+        </View>
       ))}
     </View>
   );
@@ -71,6 +119,19 @@ export function TravelsTab({
   onAdd: () => void;
   onSignUp: () => void;
 }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const thumbPaths = trips.flatMap((t) => (t.photos ?? []).map((p) => p.thumb_path));
+  const thumbs = useQuery(`trip-thumbs:${thumbPaths.join(',')}`, () => signedTripPhotoUrls(thumbPaths), signedIn && thumbPaths.length > 0);
+
+  const openPhoto = (photo: TripPhoto) => {
+    // Show the thumbnail right away and swap in the full size once it is signed.
+    setOpen(thumbs.data?.get(photo.thumb_path) ?? null);
+    void signedTripPhotoUrls([photo.path]).then((urls) => {
+      const url = urls.get(photo.path);
+      if (url) setOpen((current) => (current === null ? current : url));
+    });
+  };
+
   if (!signedIn) {
     return (
       <View style={styles.empty}>
@@ -94,9 +155,10 @@ export function TravelsTab({
           </Text>
         </View>
       ) : null}
-      <Group title={strings.profile.travelsNow} trips={now} highlight />
-      <Group title={strings.profile.travelsUpcoming} trips={upcoming} />
-      <Group title={strings.profile.travelsPast} trips={past} />
+      <Group title={strings.profile.travelsNow} trips={now} highlight thumbs={thumbs.data} onOpen={openPhoto} />
+      <Group title={strings.profile.travelsUpcoming} trips={upcoming} thumbs={thumbs.data} onOpen={openPhoto} />
+      <Group title={strings.profile.travelsPast} trips={past} thumbs={thumbs.data} onOpen={openPhoto} />
+      <ImageViewer uri={open} onClose={() => setOpen(null)} />
     </View>
   );
 }
@@ -147,6 +209,25 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 1,
+  },
+  photos: {
+    gap: spacing.sm,
+    paddingLeft: 44 + spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  photo: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.bgMuted,
+  },
+  photoPressed: {
+    opacity: 0.8,
+  },
+  photoImage: {
+    width: '100%',
+    height: '100%',
   },
   empty: {
     alignItems: 'center',
