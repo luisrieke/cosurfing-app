@@ -1,11 +1,5 @@
-import { useEffect } from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors, radius } from '@/lib/theme';
 
@@ -16,20 +10,20 @@ interface SkeletonProps {
   style?: ViewStyle;
 }
 
+const useNativeDriver = Platform.OS !== 'web';
+
 export function Skeleton({ width = '100%', height = 16, round, style }: SkeletonProps) {
-  const opacity = useSharedValue(0.6);
+  const [opacity] = useState(() => new Animated.Value(0.6));
   useEffect(() => {
-    opacity.value = withRepeat(withTiming(1, { duration: 800 }), -1, true);
+    const fade = (toValue: number) =>
+      Animated.timing(opacity, { toValue, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver });
+    const pulse = Animated.loop(Animated.sequence([fade(1), fade(0.6)]));
+    pulse.start();
+    return () => pulse.stop();
   }, [opacity]);
-  const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <Animated.View
-      style={[
-        styles.base,
-        { width, height, borderRadius: round ? height / 2 : radius.sm },
-        animated,
-        style,
-      ]}
+      style={[styles.base, { width, height, borderRadius: round ? height / 2 : radius.sm, opacity }, style]}
     />
   );
 }

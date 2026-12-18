@@ -236,7 +236,7 @@ Protection is server‑side: `get_place_reviews()` returns review bodies only to
 
 Web uses MapLibre with the OpenFreeMap `positron` style (no key). iOS uses Apple Maps. Android needs `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android) at build time.
 
-MapLibre loads its worker from a separate file that Metro cannot resolve, so `scripts/copy-maplibre-worker.mjs` copies it to `public/maplibre-gl-worker.mjs` (runs on `postinstall` and before `build:web`; the copy is gitignored).
+MapLibre loads its worker from a separate file that Metro cannot resolve, so `scripts/copy-maplibre-assets.mjs` copies it to `public/maplibre-gl-worker.mjs`, together with `public/maplibre-gl.css` (runs on `postinstall` and before `build:web`; the copies are gitignored). The map library and its stylesheet load only when a map mounts (`src/components/map/maplibre.ts`), so they stay out of the first paint.
 
 ## Deploying
 
