@@ -467,6 +467,7 @@ export const strings = {
     internetFee_no: 'Free',
     internetFee_yes: 'Paid',
     internetFee_customers: 'Free for customers',
+    internetFee_signup: 'Free with sign-up form',
     outdoorSeating: 'Outdoor seating',
     wheelchair: 'Wheelchair access',
     wheelchair_limited: 'Limited',

@@ -54,7 +54,7 @@ const o = strings.owner.options;
 const p = strings.place;
 const ACCESS_OPTIONS = (['open', 'registration', 'on_request', 'application', 'members'] as const).map((a) => [a, strings.owner.accessOptions[a]!] as const);
 const WIFI_OPTIONS = [['yes', p.wifi_yes], ['no', p.wifi_no]] as const;
-const INTERNET_FEE_OPTIONS = [['no', p.internetFee_no], ['customers', p.internetFee_customers], ['yes', p.internetFee_yes]] as const;
+const INTERNET_FEE_OPTIONS = [['no', p.internetFee_no], ['signup', p.internetFee_signup], ['customers', p.internetFee_customers], ['yes', p.internetFee_yes]] as const;
 const POWER_OPTIONS = [['plenty', p.power_plenty], ['some', p.power_some], ['none', p.power_none]] as const;
 const FOCUS_OPTIONS = [['great', p.focus_great], ['okay', p.focus_okay], ['poor', p.focus_poor]] as const;
 const CALLS_OPTIONS = [['yes', p.calls_yes], ['limited', p.calls_limited], ['no', p.calls_no]] as const;
