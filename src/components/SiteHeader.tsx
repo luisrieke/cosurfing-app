@@ -6,11 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookmarkIcon } from '@/components/SaveButton';
 import { Button, Glass, Icon, type IconName, IconButton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
-import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { signUpHref } from '@/lib/funnel';
 import { confirmedPoints, levelFor } from '@/lib/levels';
-import { adminGetCounts } from '@/lib/queries';
 import { avatarUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
@@ -41,12 +39,10 @@ export function SiteHeader({ back }: { back?: boolean }) {
   const pathname = usePathname();
   const top = useTopInset();
   const { isDesktop, width } = useBreakpoint();
-  const { user, profile, isAdmin } = useAuth();
-  const counts = useQuery(`header-admin-counts:${user?.id}`, adminGetCounts, isAdmin);
+  const { user, profile } = useAuth();
   const narrow = width < (user ? 480 : 420);
   const points = profile?.points ?? 0;
   const pending = profile?.points_pending ?? 0;
-  const openAdmin = (counts.data?.reports ?? 0) + (counts.data?.toVerify ?? 0) + (counts.data?.contributions ?? 0);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -117,32 +113,6 @@ export function SiteHeader({ back }: { back?: boolean }) {
                 style={styles.noBorder}
               />
             </>
-          ) : null}
-          {user && isAdmin ? (
-            <Pressable
-              onPress={() => router.push('/admin')}
-              accessibilityRole="button"
-              accessibilityLabel={strings.nav.admin}
-              style={({ pressed }) => [
-                styles.adminPill,
-                !isDesktop && styles.adminPillCompact,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Icon name="shield" size={isDesktop ? 14 : 16} color={colors.onAccent} />
-              {isDesktop ? (
-                <Text variant="smallStrong" tone="inverse">
-                  {strings.nav.admin}
-                </Text>
-              ) : null}
-              {openAdmin > 0 ? (
-                <View style={[styles.adminCount, !isDesktop && styles.adminCountBadge]}>
-                  <Text variant="caption" style={{ color: colors.accent }}>
-                    {openAdmin > 99 ? '99+' : openAdmin}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
           ) : null}
           {user ? (
             <Pressable
@@ -265,38 +235,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  adminPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent,
-  },
-  adminCount: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: radius.pill,
-    backgroundColor: colors.onAccent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  adminPillCompact: {
-    width: 36,
-    paddingLeft: 0,
-    paddingRight: 0,
-    justifyContent: 'center',
-  },
-  adminCountBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -6,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
   },
   accountPill: {
     flexDirection: 'row',
