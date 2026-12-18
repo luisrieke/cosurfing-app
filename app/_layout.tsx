@@ -1,5 +1,6 @@
 import { DefaultTheme, type ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -58,7 +59,21 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Fades out the HTML skeleton from public/index.html once the app has painted its own frame. */
+function hideBootScreen() {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  requestAnimationFrame(() => {
+    boot.classList.add('boot--done');
+    setTimeout(() => boot.remove(), 250);
+  });
+}
+
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === 'web') hideBootScreen();
+  }, []);
+
   const app = (
     <AuthProvider>
       <ActivityProvider>
