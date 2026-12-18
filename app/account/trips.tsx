@@ -49,9 +49,9 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
   const [deleting, setDeleting] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const saved = async (_tripId: string, photosFailed: boolean) => {
+  const saved = async (_tripId: string, savedNotice: string | null) => {
     setEditing(null);
-    if (photosFailed) setNotice(e.tripPhotosFailed);
+    setNotice(savedNotice);
     await trips.refetch();
   };
 
@@ -75,7 +75,7 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     <>
       <Text tone="muted">{e.tripsHint}</Text>
       {editing ? (
-        <TripForm key={editing.trip?.id ?? 'new'} userId={userId} trip={editing.trip} onSaved={(id, failed) => void saved(id, failed)} onCancel={() => setEditing(null)} />
+        <TripForm key={editing.trip?.id ?? 'new'} userId={userId} trip={editing.trip} onSaved={(id, savedNotice) => void saved(id, savedNotice)} onCancel={() => setEditing(null)} />
       ) : (
         <Button
           title={e.addTrip}
@@ -113,6 +113,11 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
                     {formatTripDates(t.starts_on, t.ends_on)}
                     {t.photos?.length ? ` · ${e.tripPhotoCount(t.photos.length)}` : ''}
                   </Text>
+                  {t.places?.length || t.organizers?.length ? (
+                    <Text variant="small" tone="muted" numberOfLines={1}>
+                      {[...(t.places ?? []), ...(t.organizers ?? [])].map((x) => x.name).join(' · ')}
+                    </Text>
+                  ) : null}
                 </View>
               </Pressable>
               <Pressable

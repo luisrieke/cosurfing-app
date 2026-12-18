@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
+import { TripLinks } from '@/components/profile/TravelsTab';
 import { TripForm } from '@/components/profile/TripForm';
 import { RequireAuth } from '@/components/RequireAuth';
 import { UserAvatar } from '@/components/UserBadge';
@@ -164,9 +165,9 @@ function TripContent({
       <TripForm
         userId={trip.user_id}
         trip={trip}
-        onSaved={(_id, photosFailed) => {
+        onSaved={(_id, notice) => {
           setEditing(false);
-          setError(photosFailed ? strings.editProfile.tripPhotosFailed : null);
+          setError(notice);
           onChanged();
         }}
         onCancel={() => setEditing(false)}
@@ -188,6 +189,7 @@ function TripContent({
       </View>
 
       {trip.note ? <Text>{trip.note}</Text> : null}
+      <TripLinks trip={trip} style={styles.links} />
 
       {own ? null : (
         <Pressable
@@ -314,6 +316,10 @@ const styles = StyleSheet.create({
   flagText: {
     fontSize: 32,
     lineHeight: 40,
+  },
+  links: {
+    paddingLeft: 0,
+    paddingBottom: 0,
   },
   owner: {
     flexDirection: 'row',

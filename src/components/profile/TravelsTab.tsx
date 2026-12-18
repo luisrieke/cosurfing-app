@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
 import { Button, Icon, Text } from '@/components/ui';
@@ -37,6 +37,35 @@ function TripPhotos({
         </Pressable>
       ))}
     </ScrollView>
+  );
+}
+
+export function TripLinks({ trip, style }: { trip: ProfileTrip; style?: StyleProp<ViewStyle> }) {
+  const router = useRouter();
+  const places = trip.places ?? [];
+  const organizers = trip.organizers ?? [];
+  if (places.length + organizers.length === 0) return null;
+  const links = [
+    ...places.map((p) => ({ key: `p-${p.id}`, icon: 'map-pin' as const, name: p.name, href: `/place/${p.slug}` })),
+    ...organizers.map((o) => ({ key: `o-${o.id}`, icon: 'users' as const, name: o.name, href: `/organizers/${o.slug}` })),
+  ];
+  return (
+    <View style={[styles.links, style]}>
+      {links.map((l) => (
+        <Pressable
+          key={l.key}
+          onPress={() => router.push(l.href)}
+          accessibilityRole="link"
+          accessibilityLabel={l.name}
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+        >
+          <Icon name={l.icon} size={13} color={colors.textMuted} />
+          <Text variant="smallStrong" numberOfLines={1} style={styles.linkLabel}>
+            {l.name}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -98,6 +127,7 @@ function Group({
       {trips.map((t) => (
         <View key={t.id}>
           <TripRow trip={t} highlight={highlight} />
+          <TripLinks trip={t} />
           <TripPhotos trip={t} thumbs={thumbs} onOpen={onOpen} />
         </View>
       ))}
@@ -217,6 +247,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 1,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingLeft: 44 + spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  linkLabel: {
+    flexShrink: 1,
   },
   photos: {
     gap: spacing.sm,

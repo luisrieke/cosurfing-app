@@ -3,15 +3,16 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { DestinationSearch } from '@/components/profile/DestinationSearch';
+import { TripLinksPicker } from '@/components/profile/TripLinksPicker';
 import { Button, Card, DateInput, Icon, Input, Notice, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteTripPhoto, MAX_TRIP_PHOTOS, pickImages, releasePickedImage, TripPhotoLimitError, uploadTripPhoto } from '@/lib/photoUpload';
-import { saveTrip } from '@/lib/queries';
+import { saveTrip, setTripLinks } from '@/lib/queries';
 import { parseTripDate, todayIso } from '@/lib/social';
 import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CitySearchResult, ProfileTrip, TripPhoto } from '@/lib/types';
+import type { CitySearchResult, ProfileTrip, TripOrganizer, TripPhoto, TripPlace } from '@/lib/types';
 
 interface TripDraft {
   destination: CitySearchResult | null;
@@ -23,6 +24,8 @@ interface TripDraft {
   removed: TripPhoto[];
   /** Picked local images, uploaded once the trip is saved. */
   added: string[];
+  places: TripPlace[];
+  organizers: TripOrganizer[];
 }
 
 const datePlaceholder = Platform.OS === 'web' ? strings.editProfile.pickDate : strings.editProfile.datePlaceholder;
@@ -35,7 +38,7 @@ function latestTripStart(): string {
 }
 
 function draftFromTrip(t: ProfileTrip | undefined): TripDraft {
-  if (!t) return { destination: null, from: '', to: '', note: '', photos: [], removed: [], added: [] };
+  if (!t) return { destination: null, from: '', to: '', note: '', photos: [], removed: [], added: [], places: [], organizers: [] };
   return {
     destination: {
       name: t.name,
@@ -51,6 +54,8 @@ function draftFromTrip(t: ProfileTrip | undefined): TripDraft {
     photos: t.photos ?? [],
     removed: [],
     added: [],
+    places: t.places ?? [],
+    organizers: t.organizers ?? [],
   };
 }
 
@@ -66,8 +71,8 @@ export function TripForm({
 }: {
   userId: string;
   trip?: ProfileTrip;
-  /** `photosFailed`: the trip is saved, but some photo uploads or removals did not go through. */
-  onSaved: (tripId: string, photosFailed: boolean) => void;
+  /** `notice`: the trip is saved, but its links or some photos did not go through. */
+  onSaved: (tripId: string, notice: string | null) => void;
   onCancel: () => void;
 }) {
   const e = strings.editProfile;
@@ -142,7 +147,21 @@ export function TripForm({
       return;
     }
 
-    // The trip itself is saved; photo problems no longer keep the form open.
+    // The trip itself is saved; link and photo problems no longer keep the form open.
+    let linksFailed = false;
+    const linkIds = (xs: { id: string }[]) => xs.map((x) => x.id).join(',');
+    const linksChanged = trip
+      ? linkIds(trip.places ?? []) !== linkIds(draft.places) || linkIds(trip.organizers ?? []) !== linkIds(draft.organizers)
+      : draft.places.length + draft.organizers.length > 0;
+    if (linksChanged) {
+      await setTripLinks(
+        tripId,
+        draft.places.map((p) => p.id),
+        draft.organizers.map((o) => o.id),
+      ).catch(() => {
+        linksFailed = true;
+      });
+    }
     let failed = false;
     for (const photo of draft.removed) {
       await deleteTripPhoto(photo).catch(() => {
@@ -159,7 +178,7 @@ export function TripForm({
       }
     }
     for (const uri of draft.added) releasePickedImage(uri);
-    onSaved(tripId, failed);
+    onSaved(tripId, linksFailed ? e.tripLinksFailed : failed ? e.tripPhotosFailed : null);
   };
 
   return (
@@ -195,6 +214,13 @@ export function TripForm({
         onChangeText={(t) => setDraft({ ...draft, note: t })}
         placeholder={e.notePlaceholder}
         maxLength={280}
+      />
+      <TripLinksPicker
+        places={draft.places}
+        organizers={draft.organizers}
+        city={draft.destination?.name ?? null}
+        onChange={(links) => setDraft({ ...draft, ...links })}
+        disabled={busy}
       />
       <View style={styles.field}>
         <Text variant="smallStrong">{e.tripPhotos}</Text>
