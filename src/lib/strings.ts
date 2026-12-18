@@ -2986,6 +2986,35 @@ export const strings = {
       laptopEmpty: 'Set at least one day, or remove your answer.',
     },
 
+    grid: {
+      cell: {
+        good: 'Open, good for laptops',
+        busy: 'Open and busy, laptops OK',
+        too_busy: 'Open, too busy for laptops',
+        open: 'Open, laptops unknown',
+        closed: 'Closed',
+      },
+      legend: { good: 'Laptop friendly', busy: 'Busy, still OK', too_busy: 'Too busy', open: 'Laptops unknown', closed: 'Closed' },
+      brush: { good: 'Good for laptops', busy: 'Busy, still OK', too_busy: 'Too busy', open: 'Open, not sure', closed: 'Closed' },
+      openOnly: 'Open',
+      tapHint: 'Tap a dot for details.',
+      hour: (day: string, from: string, to: string) => `${day} ${from}–${to}`,
+      dayHours: (t: string) => `Opening hours: ${t}`,
+      dayLaptop: (t: string) => `Laptops: ${t}`,
+      busyNow: 'busy right now',
+      rowLabel: (day: string, summary: string) => `${day}: ${summary}`,
+      editTitle: 'Opening & laptop hours',
+      editHint: 'Pick a colour, then tap the dots or swipe along a day. Tapping a dot in the same colour marks it closed.',
+      copyHint: 'Tap a weekday to copy it to other days.',
+      wholeHours: 'Days you change are saved in whole hours.',
+      showNight: 'Show night hours',
+      hideNight: 'Hide night hours',
+      clearAll: 'Clear all',
+      gridLabel: 'Hours of the week, one dot per hour',
+      nothingChanged: 'Nothing changed yet. Tap the dots to change the hours.',
+      mixedUnknown: 'some open hours say how laptop friendly it is and some do not. Fill in every open hour, or mark the whole day “Open, not sure”.',
+    },
+
     admin: {
       listing: 'Listing text (fallback)',
       listingHint:

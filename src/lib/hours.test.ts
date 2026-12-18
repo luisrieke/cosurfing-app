@@ -6,10 +6,14 @@ import {
   compactLaptopWeek,
   copyDay,
   cloneIntervals,
+  daysToRebuild,
   dayError,
   emptyWeek,
   formatInterval,
   fullLaptopWeek,
+  gridHourSpan,
+  hourGrid,
+  isBusyAt,
   isLaptopHours,
   isWeeklyHours,
   laptopWeekRanges,
@@ -19,6 +23,7 @@ import {
   openStatus,
   parseTimeInput,
   presetHours,
+  scheduleFromGrid,
   toOsm,
   weekRanges,
   workForbidden,
@@ -238,5 +243,69 @@ describe('workForbidden', () => {
     assert.equal(workForbidden({ ...none, sa: { mode: 'all' } }, 'venue'), false);
     assert.equal(workForbidden({ mo: { mode: 'none' } }, 'venue'), false);
     assert.equal(workForbidden(null, 'venue'), false);
+  });
+});
+
+describe('hour grid', () => {
+  const cafe = week({ mo: [[H(8, 30), H(18)]], tu: [[H(8), H(18)]], fr: [[H(20), H(27)]] });
+
+  it('shows open, laptop and busy hours as dots', () => {
+    const laptop: LaptopHours = { mo: { mode: 'specific', ranges: [[H(8), H(14)]], busy: [[H(12), H(14)]] }, tu: { mode: 'none' } };
+    const g = hourGrid(cafe, laptop, 'cafe');
+    assert.equal(g.mo[7], 'closed');
+    assert.equal(g.mo[8], 'good');
+    assert.equal(g.mo[12], 'busy');
+    assert.equal(g.mo[14], 'too_busy');
+    assert.equal(g.tu[9], 'too_busy');
+    assert.equal(g.fr[21], 'open');
+    assert.equal(g.sa[2], 'open');
+    assert.equal(g.sa[3], 'closed');
+    assert.ok(isBusyAt(laptop, MON + H(13)));
+    assert.ok(!isBusyAt(laptop, MON + H(10)));
+  });
+
+  it('treats coworking spaces as laptop friendly by design and unknown elsewhere', () => {
+    assert.equal(hourGrid(cafe, null, 'coworking').tu[9], 'good');
+    assert.equal(hourGrid(cafe, null, 'cafe').tu[9], 'open');
+    assert.deepEqual(gridHourSpan(hourGrid(cafe, null, 'cafe')), [0, 24]);
+    assert.deepEqual(gridHourSpan(hourGrid(week({ mo: [[H(9), H(17)]] }), null, 'cafe')), [9, 17]);
+  });
+
+  it('rebuilds edited days from the dots and keeps the others exact', () => {
+    const laptop = fullLaptopWeek(null);
+    const g = hourGrid(cafe, null, 'cafe');
+    g.tu = g.tu.map((c, h) => (h >= 8 && h < 18 ? (h < 12 ? 'good' : h < 15 ? 'busy' : 'too_busy') : 'closed'));
+    const out = scheduleFromGrid(g, daysToRebuild(['tu'], cafe, laptop), cafe, laptop);
+    assert.equal(out.error, null);
+    assert.deepEqual(out.hours.mo, [[H(8, 30), H(18)]]);
+    assert.deepEqual(out.hours.tu, [[H(8), H(18)]]);
+    assert.deepEqual(out.laptop.tu, { mode: 'specific', ranges: [[H(8), H(15)]], busy: [[H(12), H(15)]] });
+    assert.ok(isLaptopHours(compactLaptopWeek(out.laptop)));
+    assert.equal(out.laptop.mo.mode, 'unknown');
+  });
+
+  it('rebuilds both days of an overnight interval', () => {
+    const laptop = fullLaptopWeek(null);
+    assert.deepEqual(daysToRebuild(['sa'], cafe, laptop), ['fr', 'sa']);
+    const g = hourGrid(cafe, null, 'cafe');
+    g.sa[2] = 'closed';
+    const out = scheduleFromGrid(g, daysToRebuild(['sa'], cafe, laptop), cafe, laptop);
+    assert.deepEqual(out.hours.fr, [[H(20), H(24)]]);
+    assert.deepEqual(out.hours.sa, [[0, H(2)]]);
+  });
+
+  it('asks for a whole day when laptop answers are missing for some open hours', () => {
+    const laptop = fullLaptopWeek(null);
+    const g = hourGrid(cafe, null, 'cafe');
+    g.tu[9] = 'good';
+    assert.deepEqual(scheduleFromGrid(g, ['tu'], cafe, laptop).error, { day: 'tu', error: 'mixed_unknown' });
+    g.tu = g.tu.map((c) => (c === 'closed' ? c : 'good'));
+    assert.deepEqual(scheduleFromGrid(g, ['tu'], cafe, laptop).laptop.tu, { mode: 'all' });
+  });
+
+  it('accepts busy hours only next to laptop ranges', () => {
+    assert.ok(isLaptopHours({ mo: { mode: 'specific', ranges: [[480, 720]], busy: [[600, 720]] } }));
+    assert.ok(!isLaptopHours({ mo: { mode: 'specific', ranges: [[480, 720]], busy: [] } }));
+    assert.ok(!isLaptopHours({ mo: { mode: 'all', busy: [[600, 720]] } }));
   });
 });

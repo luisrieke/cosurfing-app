@@ -44,6 +44,11 @@ export const colors = {
   successSoft: '#DDF2E3',
   warning: '#C98612',
   warningSoft: '#FFF1CF',
+  /** Hour dots: laptops welcome, busy but laptops OK, too busy for laptops, closed. */
+  hourGood: '#2F8551',
+  hourBusy: '#9FD6AE',
+  hourTooBusy: '#EC8A3A',
+  hourClosed: '#DDD8CE',
   /** Rows the member has not seen yet, like Instagram's new notifications. */
   unseenSoft: '#E6F0FA',
   /** Map pin rings for places the signed-in user reviewed (light) or reviewed with photos (dark). */

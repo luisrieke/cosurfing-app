@@ -5,7 +5,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Vie
 
 import { CheckIns } from '@/components/CheckIns';
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
-import { LaptopHoursCard, OpeningHoursCard } from '@/components/hours';
+import { HoursCard } from '@/components/hours';
 import { InquiryButton } from '@/components/Inquiry';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { AddPhotos } from '@/components/place/AddPhotos';
@@ -809,7 +809,7 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
-                      <OpeningHoursCard
+                      <HoursCard
                         hours={place.hours}
                         status={place.hours_status}
                         source={place.hours_source}
@@ -817,20 +817,12 @@ export default function PlaceScreen() {
                         text={listingHours}
                         timezone={place.city.timezone}
                         now={now}
-                        onAdd={canReview && hoursPhotos.length === 0 ? goHours : undefined}
+                        laptop={place.laptop_hours}
+                        laptopSource={place.laptop_source}
+                        category={place.category}
+                        rules={place.laptop_rules}
+                        onAdd={canReview ? goHours : undefined}
                       />
-                      {!coliving ? (
-                        <LaptopHoursCard
-                          laptop={place.laptop_hours}
-                          source={place.laptop_source}
-                          hours={place.hours}
-                          category={place.category}
-                          timezone={place.city.timezone}
-                          now={now}
-                          rules={place.laptop_rules}
-                          onAdd={canReview ? goHours : undefined}
-                        />
-                      ) : null}
                       {hoursPhotos.length > 0 ? (
                         <View style={styles.hoursPhotos}>
                           <Text variant="smallStrong">{strings.hours.photos}</Text>
