@@ -254,6 +254,12 @@ function AccountScreen() {
             </Text>
           </View>
         </Pressable>
+        <Pressable style={styles.settingsLink} onPress={() => router.push('/account/emails')} accessibilityRole="link">
+          <Text variant="small" tone="muted">
+            {strings.account.emailSettings}
+          </Text>
+          <Icon name="chevron-right" size={14} color={colors.textMuted} />
+        </Pressable>
       </Section>
 
       <Section title={strings.account.favorites}>
@@ -384,6 +390,12 @@ const styles = StyleSheet.create({
   checkText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  settingsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
   },
   wrap: {
     flexWrap: 'wrap',

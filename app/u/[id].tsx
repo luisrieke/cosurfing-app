@@ -96,7 +96,7 @@ function Stat({ value, label, onPress }: { value: number; label: string; onPress
 
 function ProfileScreen({ userId }: { userId: string }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; list?: string }>();
   const tab: Tab = isTab(params.tab) ? params.tab : 'photos';
   const setTab = (next: Tab) => router.setParams({ tab: next === 'photos' ? undefined : next });
 
@@ -110,7 +110,9 @@ function ProfileScreen({ userId }: { userId: string }) {
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
   const follow = useQuery(`profile-follow:${userId}:${viewer}`, () => getFollowInfo(userId), Boolean(userId));
-  const [followList, setFollowList] = useState<'followers' | 'following' | null>(null);
+  const [followList, setFollowList] = useState<'followers' | 'following' | null>(
+    params.list === 'followers' || params.list === 'following' ? params.list : null,
+  );
   const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
   const slow = useSlowConnection();
   // Public previews are 24px placeholders. Full files live in a private bucket, so the grid
