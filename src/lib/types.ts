@@ -636,6 +636,13 @@ export interface ProfileTrip {
   photos: TripPhoto[];
 }
 
+/** A single trip with its owner, for the trip page. */
+export interface TripDetail extends ProfileTrip {
+  user_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+}
+
 /** Paths in the private trip-photos bucket. */
 export interface TripPhoto {
   id: string;

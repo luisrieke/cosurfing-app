@@ -61,16 +61,15 @@ function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }
           </Text>
         ) : null}
       </View>
-      {trip.city_slug ? <Icon name="chevron-right" size={18} color={colors.textFaint} /> : null}
+      <Icon name="chevron-right" size={18} color={colors.textFaint} />
     </>
   );
-  if (!trip.city_slug) return <View style={styles.row}>{content}</View>;
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      onPress={() => router.push(`/${trip.city_slug}`)}
+      onPress={() => router.push(`/trip/${trip.id}`)}
       accessibilityRole="link"
-      accessibilityLabel={strings.profile.openCity(trip.name)}
+      accessibilityLabel={strings.profile.openTrip(tripPlace(trip))}
     >
       {content}
     </Pressable>

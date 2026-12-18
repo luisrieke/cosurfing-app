@@ -60,6 +60,8 @@ app/                     Expo Router routes
   u/[id].tsx             Public profile, Instagram style: stats, bio, links, collection highlights and tabs for
                          photos (likeable, set_photo_like), travels (public.trips, signed-in visitors only),
                          collections (shareable links), places and reviews
+  trip/[id].tsx          One trip (get_trip, signed-in visitors only): dates, note, photo grid; the owner adds
+                         photos, edits or deletes the trip right there
   suggest.tsx            Suggest a place (signed in)
   admin/                 Admin area (guarded by is_admin()): cities + crawl status, places, reviews,
                          speed tests, suggestions, reports, waiting lists, venue owners
