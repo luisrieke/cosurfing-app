@@ -1414,7 +1414,21 @@ export const strings = {
     backToGps: 'Back to GPS',
     gpsNoCity: 'There is no Cosurfing city near you yet. Pick the city below.',
     photos: 'Photos',
-    photosHint: 'The room, the seats, the outlets. Up to 5.',
+    photosMoreIsBetter: 'the more the better',
+    photosEmptyTitle: 'Photos make the place',
+    photosEmptyBody: (max: number) =>
+      `Photos are the first thing people look at. Snap as many as you can, up to ${max}: the entrance, the seats, the desks, the outlets, the Wi‑Fi sign, the view. Each photo earns you 5 points once it is live.`,
+    photosProgressTitle: (n: number, goal: number) => `${n} of ${goal} photos. ${n === 1 ? 'Nice start!' : 'Keep going!'}`,
+    photosProgressBody: (left: number) =>
+      `${left === 1 ? 'One more photo' : `${left} more photos`} and this place looks complete. Got a shot of the outlets, the toilets or the view from your seat? Every photo is +5 points.`,
+    photosGoalTitle: (n: number) => `${n} photos, this place will look great!`,
+    photosGoalBody: (left: number) => `Got more? There is room for ${left} more. Every photo is +5 points.`,
+    photosMaxTitle: (max: number) => `${max} photos, amazing!`,
+    photosMaxBody: 'That is the maximum for now. You can add more on the place page once it is live.',
+    photosSkipped: (max: number, skipped: number) =>
+      `A new place can have up to ${max} photos, so ${skipped === 1 ? '1 photo was' : `${skipped} photos were`} left out.`,
+    photosNudge: 'No photos yet? A place without photos is easy to scroll past. Even 3 quick shots of the seats and the outlets help a lot.',
+    photosNudgeFew: (n: number) => `Only ${n === 1 ? '1 photo' : `${n} photos`} so far. A few more shots help others decide, and earn you points.`,
     takePhoto: 'Take photo',
     choosePhotos: 'From library',
     addPhotos: 'Add photos',

@@ -17,6 +17,10 @@ import type { MenuKind } from './types';
 export const FULL_WIDTH = 1600;
 export const PREVIEW_WIDTH = 24;
 export const MAX_USER_PHOTOS_PER_UPLOAD = 5;
+/** Suggesting a new place; matches the caps in place_suggestions and add_suggestion_photo(). */
+export const MAX_SUGGESTION_PHOTOS = 25;
+/** How many photos the suggest form nudges people towards. */
+export const SUGGESTION_PHOTOS_GOAL = 10;
 /** "Add photos" on a place page; the pending-review cap in place_photos_pending_limit() matches it. */
 export const MAX_PLACE_PHOTOS_PER_UPLOAD = 25;
 export const AVATAR_SIZE = 512;
