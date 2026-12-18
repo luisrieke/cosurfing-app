@@ -634,6 +634,24 @@ export interface ProfileTrip {
   ends_on: string | null;
   note: string | null;
   photos: TripPhoto[];
+  /** Where they stay or work on the trip, e.g. a coliving. */
+  places: TripPlace[];
+  /** Who runs what they join there, e.g. a pop-up organizer. */
+  organizers: TripOrganizer[];
+}
+
+export interface TripPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+}
+
+export interface TripOrganizer {
+  id: string;
+  slug: string;
+  name: string;
+  logo_url: string | null;
 }
 
 /** Paths in the private trip-photos bucket. */

@@ -44,7 +44,7 @@ const CLAUSES: LegalClause[] = [
     title: '5. Your account',
     paragraphs: [
       'To create an account we need your email address. We send you a one-time code to sign in. We store the date and the version of the Terms of Use you accepted. Legal basis: Art. 6 (1) (b) GDPR (contract).',
-      'During onboarding you can add a display name, a profile picture and your home cities. Your display name, profile picture, level, points and your published places, reviews, photos and collections are shown on your public profile and next to your contributions. Collections are public lists of places: anyone with the link can see them with your display name, and search engines can list them. The places you save to your Saved list stay private. Travels you add to your profile (destination, dates, note and trip photos) are only shown to signed-in members, never to visitors without an account or to search engines. Your email address is never shown to other users.',
+      'During onboarding you can add a display name, a profile picture and your home cities. Your display name, profile picture, level, points and your published places, reviews, photos and collections are shown on your public profile and next to your contributions. Collections are public lists of places: anyone with the link can see them with your display name, and search engines can list them. The places you save to your Saved list stay private. Travels you add to your profile (destination, dates, note, places, organizers and trip photos) are only shown to signed-in members, never to visitors without an account or to search engines. Your email address is never shown to other users.',
       'Sign-in and account emails are sent through Supabase.',
     ],
   },
