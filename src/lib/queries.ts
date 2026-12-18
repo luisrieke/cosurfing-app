@@ -1279,6 +1279,22 @@ export async function updateProfile(
   throwIf(error);
 }
 
+/** Email types a member can turn off one by one; 'all' is off while every email is paused. */
+export type EmailPreferenceKind = 'all' | 'new_follower' | 'review_live' | 'visit_prompt' | 'impact_digest';
+
+export async function getEmailPreferences(): Promise<Record<EmailPreferenceKind, boolean>> {
+  const { data, error } = await requireSupabase().rpc('get_email_preferences');
+  throwIf(error);
+  const prefs: Record<EmailPreferenceKind, boolean> = { all: true, new_follower: true, review_live: true, visit_prompt: false, impact_digest: false };
+  for (const row of (data ?? []) as { kind: EmailPreferenceKind; enabled: boolean }[]) prefs[row.kind] = Boolean(row.enabled);
+  return prefs;
+}
+
+export async function setEmailPreference(kind: EmailPreferenceKind, enabled: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_email_preference', { p_kind: kind, p_enabled: enabled });
+  throwIf(error);
+}
+
 export async function deleteReview(userId: string, placeId: string): Promise<void> {
   const { error } = await requireSupabase().from('reviews').delete().eq('user_id', userId).eq('place_id', placeId);
   throwIf(error);
