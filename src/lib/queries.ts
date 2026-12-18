@@ -863,6 +863,13 @@ export interface FeedPost {
   author_followed: boolean;
   like_count: number;
   liked: boolean;
+  repost_count: number;
+  /** The viewer reposted the post. */
+  reposted: boolean;
+  /** In the "following" timeline: the member whose repost put the post there (latest one). */
+  reposted_by_id: string | null;
+  reposted_by_name: string | null;
+  reposted_at: string | null;
 }
 
 /** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
@@ -870,28 +877,52 @@ export type FeedScope = 'all' | 'following';
 
 type FeedRow = Omit<FeedPost, 'id'> & { post_key: string; total_count: number | string };
 
+function feedPost({ post_key, total_count: _total, ...row }: FeedRow): FeedPost {
+  return {
+    ...row,
+    id: post_key,
+    author_points: row.author_points === null ? null : Number(row.author_points),
+    author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
+    photos: row.photos ?? [],
+    author_followed: Boolean(row.author_followed),
+    like_count: Number(row.like_count ?? 0),
+    liked: Boolean(row.liked),
+    repost_count: Number(row.repost_count ?? 0),
+    reposted: Boolean(row.reposted),
+    reposted_by_id: row.reposted_by_id ?? null,
+    reposted_by_name: row.reposted_by_name ?? null,
+    reposted_at: row.reposted_at ?? null,
+    speed_tests: (row.speed_tests ?? []).map((t) => ({
+      ...t,
+      download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
+      upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
+    })),
+  };
+}
+
 export async function getFeed(offset: number, limit: number, scope: FeedScope = 'all'): Promise<Page<FeedPost>> {
   const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit, p_scope: scope });
   throwIf(error);
   const rows = (data ?? []) as FeedRow[];
   return {
     total: rows[0] ? Number(rows[0].total_count) : offset,
-    items: rows.map(({ post_key, total_count: _total, ...row }) => ({
-      ...row,
-      id: post_key,
-      author_points: row.author_points === null ? null : Number(row.author_points),
-      author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
-      photos: row.photos ?? [],
-      author_followed: Boolean(row.author_followed),
-      like_count: Number(row.like_count ?? 0),
-      liked: Boolean(row.liked),
-      speed_tests: (row.speed_tests ?? []).map((t) => ({
-        ...t,
-        download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
-        upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
-      })),
-    })),
+    items: rows.map(feedPost),
   };
+}
+
+/** One feed post by key, for its shareable page; null when it is gone or hidden. */
+export async function getFeedPost(postKey: string): Promise<FeedPost | null> {
+  const { data, error } = await requireSupabase().rpc('get_feed_post', { p_post: postKey });
+  throwIf(error);
+  const row = ((data ?? []) as FeedRow[])[0];
+  return row ? feedPost(row) : null;
+}
+
+export async function setPostRepost(postKey: string, reposted: boolean): Promise<{ reposted: boolean; repost_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_post_repost', { p_post: postKey, p_reposted: reposted });
+  throwIf(error);
+  const row = ((data ?? []) as { reposted: boolean; repost_count: number }[])[0];
+  return { reposted: Boolean(row?.reposted), repost_count: Number(row?.repost_count ?? 0) };
 }
 
 /** Likes or unlikes a feed post (by its key); returns the new state. */

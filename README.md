@@ -37,7 +37,12 @@ app/                     Expo Router routes
                          on "Following": their own timeline with the places the people they follow discover plus
                          their own posts (get_feed p_scope 'following'), and "People to follow" suggestions
                          (public.follows, set_follow, get_follow_suggestions; profiles show followers/following).
-                         Posts can be liked (heart or double tap; public.post_likes, set_post_like, get_post_likers)
+                         Posts can be liked (heart or double tap; public.post_likes, set_post_like, get_post_likers).
+                         Posts can be reposted into your followers' timelines (public.post_reposts,
+                         set_post_repost; "<name> reposted" above the post) and sent as a link through the system
+                         share sheet (WhatsApp, Messages, ...); there are no in-app direct messages
+  post/[key].tsx         One feed post on its own page, where shared links land (get_feed p_post; key
+                         "<author>_<place or retreat>_<YYYY-MM-DD>", src/lib/posts.ts); link preview in seo.ts
   activity.tsx           Activity, Instagram style: likes on your posts and photos and new followers, grouped
                          by post (get_activity). The heart in the header shows a red dot and a "♥ 4 👤 1" bubble
                          for what is new since you last opened it (get_activity_counts, mark_activity_seen)
