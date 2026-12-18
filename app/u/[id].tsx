@@ -424,7 +424,8 @@ function ProfileScreen({ userId }: { userId: string }) {
             trips={trips.data ?? []}
             own={own}
             signedIn={Boolean(user)}
-            onAdd={() => router.push('/account/profile')}
+            onAdd={() => router.push('/account/trips?new=1')}
+            onEdit={() => router.push('/account/trips')}
             onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
           />
         )

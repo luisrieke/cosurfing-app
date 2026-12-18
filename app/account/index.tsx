@@ -162,6 +162,16 @@ function AccountScreen() {
             style={styles.selfStart}
           />
         ) : null}
+        {user ? (
+          <Button
+            title={strings.profile.editTrips}
+            icon="globe"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/account/trips')}
+            style={styles.selfStart}
+          />
+        ) : null}
       </Card>
 
 
