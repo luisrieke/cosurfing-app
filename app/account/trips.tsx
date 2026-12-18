@@ -19,7 +19,7 @@ import {
   uploadTripPhoto,
 } from '@/lib/photoUpload';
 import { deleteTrip, getProfileTrips, saveTrip } from '@/lib/queries';
-import { flagEmoji, formatTripDates, parseTripDate, splitTrips, todayIso, tripPlace } from '@/lib/social';
+import { flagEmoji, formatTripDates, parseTripDate, todayIso, tripPlace } from '@/lib/social';
 import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -215,8 +215,9 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     }
   };
 
-  const { now, upcoming, past } = splitTrips(trips.data ?? [], todayIso());
-  const ordered = [...now, ...upcoming, ...past];
+  const ordered = [...(trips.data ?? [])].sort(
+    (a, b) => a.starts_on.localeCompare(b.starts_on) || (a.ends_on ?? '9999').localeCompare(b.ends_on ?? '9999'),
+  );
 
   return (
     <>
