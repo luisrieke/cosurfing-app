@@ -1860,6 +1860,7 @@ export const strings = {
     to: 'Until',
     toOptional: 'Until (optional)',
     datePlaceholder: 'YYYY-MM-DD or YYYY-MM',
+    pickDate: 'Pick a date',
     note: 'Note',
     notePlaceholder: 'Coworking with friends, surf trip…',
     addTrip: 'Add trip',

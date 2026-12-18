@@ -1,12 +1,12 @@
 import Head from 'expo-router/head';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { DestinationSearch } from '@/components/profile/DestinationSearch';
 import { RequireAuth } from '@/components/RequireAuth';
 import { UserAvatar } from '@/components/UserBadge';
-import { Button, Card, Chip, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import { Button, Card, Chip, DateInput, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { deleteAvatar, pickImage, uploadAvatar } from '@/lib/photoUpload';
@@ -198,6 +198,15 @@ interface TripDraft {
 
 const emptyDraft: TripDraft = { destination: null, from: '', to: '', note: '' };
 
+const datePlaceholder = Platform.OS === 'web' ? strings.editProfile.pickDate : strings.editProfile.datePlaceholder;
+
+/** The last start day the database accepts (three years ahead). */
+function latestTripStart(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1095);
+  return todayIso(d);
+}
+
 function draftFromTrip(t: ProfileTrip): TripDraft {
   return {
     id: t.id,
@@ -283,22 +292,23 @@ function TripsEditor({ userId }: { userId: string }) {
           <DestinationSearch value={draft.destination} onPick={(d) => setDraft({ ...draft, destination: d })} error={errors.destination} />
           <View style={styles.dates}>
             <View style={styles.flex}>
-              <Input
+              <DateInput
                 label={e.from}
                 value={draft.from}
-                onChangeText={(t) => setDraft({ ...draft, from: t })}
-                placeholder={e.datePlaceholder}
-                autoCapitalize="none"
+                onChange={(t) => setDraft({ ...draft, from: t })}
+                placeholder={datePlaceholder}
+                max={latestTripStart()}
                 error={errors.from}
               />
             </View>
             <View style={styles.flex}>
-              <Input
+              <DateInput
                 label={e.toOptional}
                 value={draft.to}
-                onChangeText={(t) => setDraft({ ...draft, to: t })}
-                placeholder={e.datePlaceholder}
-                autoCapitalize="none"
+                onChange={(t) => setDraft({ ...draft, to: t })}
+                placeholder={datePlaceholder}
+                min={parseTripDate(draft.from, 'start') ?? undefined}
+                clearable
                 error={errors.to}
               />
             </View>
