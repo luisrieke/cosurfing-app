@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LevelMark, UserAvatar } from '@/components/UserBadge';
@@ -78,7 +79,17 @@ export function PeopleListModal({
 }) {
   const router = useRouter();
   const { user } = useAuth();
-  const list = useQuery(`${queryKey}:${user?.id ?? ''}`, load, Boolean(visible && user));
+  // The list last opened stays on screen while the sheet fades out, instead of flashing the empty state.
+  const [shown, setShown] = useState<{ key: string; load: () => Promise<FollowMember[]>; title: string; emptyText: string } | null>(null);
+  const [opens, setOpens] = useState(0);
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setOpens((n) => n + 1);
+  }
+  if (visible && shown?.key !== queryKey) setShown({ key: queryKey, load, title, emptyText });
+  // Every opening loads the list again, so follows changed elsewhere show up.
+  const list = useQuery(`${shown?.key ?? ''}:${user?.id ?? ''}:${opens}`, () => shown!.load(), Boolean(shown && user));
   const rows = list.data ?? [];
 
   const open = (id: string) => {
@@ -92,7 +103,7 @@ export function PeopleListModal({
         <Pressable style={styles.sheet} onPress={() => undefined}>
           <View style={styles.head}>
             <Text variant="heading" style={styles.title}>
-              {title}
+              {shown?.title ?? title}
             </Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={strings.common.close}>
               <Icon name="x" size={20} color={colors.textMuted} />
@@ -103,7 +114,7 @@ export function PeopleListModal({
           ) : list.loading && !list.data ? (
             <Skeleton height={160} />
           ) : rows.length === 0 ? (
-            <EmptyState icon={emptyIcon} title={emptyText} />
+            <EmptyState icon={emptyIcon} title={shown?.emptyText ?? emptyText} />
           ) : (
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
               {rows.map((m) => (
