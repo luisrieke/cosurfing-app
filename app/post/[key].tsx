@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { FeedCard } from '@/components/feed/FeedCard';
+import { PostComments } from '@/components/feed/PostComments';
 import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -20,7 +21,7 @@ import { spacing } from '@/lib/theme';
 
 /** One community feed post on its own page: where links sent via WhatsApp & co. land. */
 export default function PostScreen() {
-  const params = useLocalSearchParams<{ key: string }>();
+  const params = useLocalSearchParams<{ key: string; comment?: string }>();
   const postKey = postKeyFromSegment(params.key);
   const router = useRouter();
   const { user, ready } = useAuth();
@@ -28,6 +29,8 @@ export default function PostScreen() {
   const query = useQuery(`post:${postKey}:${user?.id ?? ''}`, () => getFeedPost(postKey!), Boolean(postKey) && isSupabaseConfigured && ready);
   const post = query.data ?? null;
   const [followed, setFollowed] = useState<boolean | undefined>(undefined);
+  const [focusKey, setFocusKey] = useState(params.comment === '1' ? 1 : 0);
+  const [commentCount, setCommentCount] = useState(0);
 
   const paths = post?.photos.map((p) => p.full_path) ?? [];
   const full = useQuery(`post-photos:${paths.join(',')}`, () => signedPhotoUrls(paths), paths.length > 0 && !slow);
@@ -65,7 +68,10 @@ export default function PostScreen() {
                 followed={followed}
                 onFollowChange={(_id, following) => setFollowed(following)}
                 ownId={user?.id ?? null}
+                commentCount={commentCount}
+                onComment={() => setFocusKey((n) => n + 1)}
               />
+              <PostComments postKey={post.id} focusKey={focusKey} onCount={setCommentCount} />
               <Button title={strings.feed.morePosts} variant="secondary" icon="image" onPress={() => router.push('/feed')} style={styles.more} />
             </>
           )}

@@ -13,11 +13,21 @@ import { strings } from '@/lib/strings';
 import { colors, spacing } from '@/lib/theme';
 
 /**
- * The action row under a feed post, like Instagram: repost into your followers' timelines and send
+ * The action row under a feed post, like Instagram: comment, repost into your followers' timelines and send
  * the post's link through the system share sheet (WhatsApp, Messages, ...). There are no in-app
  * messages: sending always leaves the app, so there is nothing private to moderate.
  */
-export function PostActions({ post, ownId }: { post: FeedPost; ownId: string | null }) {
+export function PostActions({
+  post,
+  ownId,
+  commentCount,
+  onComment,
+}: {
+  post: FeedPost;
+  ownId: string | null;
+  commentCount: number;
+  onComment: () => void;
+}) {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -60,6 +70,7 @@ export function PostActions({ post, ownId }: { post: FeedPost; ownId: string | n
 
   return (
     <View style={styles.row}>
+      <Action icon="message-circle" label={strings.feed.comment} count={commentCount} onPress={onComment} />
       {own ? null : (
         <Action
           icon="repeat"

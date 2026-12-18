@@ -7,7 +7,7 @@ import { Badge, Card, Notice, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { env } from '@/lib/env';
-import { adminGetCounts, adminGetReviewMetrics, type ReviewMetrics } from '@/lib/queries';
+import { adminGetCounts, adminGetPendingComments, adminGetReviewMetrics, type ReviewMetrics } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
 
@@ -16,6 +16,8 @@ export default function AdminHome() {
   const { isAdmin, user } = useAuth();
   const counts = useQuery(`admin-counts:${user?.id}`, adminGetCounts, isAdmin);
   const metrics = useQuery(`admin-review-metrics:${user?.id}`, () => adminGetReviewMetrics(30), isAdmin);
+  const pendingComments = useQuery(`admin-pending-comments:${user?.id}`, adminGetPendingComments, isAdmin);
+  const commentCount = pendingComments.data?.length ?? 0;
 
   return (
     <AdminShell title={strings.admin.title} backTo="/account">
@@ -117,6 +119,13 @@ export default function AdminHome() {
           title="Coffee program"
           subtitle="Review proof, approve and record coffee reimbursements"
           onPress={() => router.push('/admin/coffee')}
+        />
+        <AdminRow
+          icon="message-circle"
+          title={strings.admin.comments.title}
+          subtitle={strings.admin.comments.row}
+          meta={commentCount > 0 ? <Badge label={`${commentCount} ${strings.admin.pending}`} tone="accent" /> : null}
+          onPress={() => router.push('/admin/comments' as never)}
         />
         <AdminRow icon="message-square" title={strings.admin.reviews} subtitle="Hide or restore reviews" onPress={() => router.push('/admin/reviews')} />
         <AdminRow icon="mail" title={strings.admin.waitlist} subtitle="Entries per city, CSV export, email retries" onPress={() => router.push('/admin/waitlist')} />

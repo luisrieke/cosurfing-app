@@ -40,8 +40,14 @@ app/                     Expo Router routes
                          Posts can be reposted into your followers' timelines (public.post_reposts,
                          set_post_repost; "<name> reposted" above the post) and sent as a link through the system
                          share sheet (WhatsApp, Messages, ...); there are no in-app direct messages
-  post/[key].tsx         One feed post on its own page, where shared links land (get_feed p_post; key
-                         "<author>_<place or retreat>_<YYYY-MM-DD>", src/lib/posts.ts); link preview in seo.ts
+  post/[key].tsx         One feed post on its own page, where shared links land (get_feed_post; key
+                         "<author>_<place or retreat>_<YYYY-MM-DD>", src/lib/posts.ts); link preview in seo.ts.
+                         Comments for signed-in members (public.post_comments, add_post_comment,
+                         get_post_comments): each starts pending, netlify/functions/moderate-comment.mts
+                         (pg_net + Vault secrets comment_moderator_url/_secret, Claude Haiku via the AI
+                         Gateway, src/lib/commentFilter.ts precheck) publishes only clear 'ok' verdicts; the
+                         rest waits in /admin/comments. The model never removes anything. Comments can be
+                         reported (content_reports target 'comment') and deleted by their writer or the post author
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
