@@ -36,7 +36,12 @@ app/                     Expo Router routes
                          anonymous posts without texts or speed tests, like on place pages. Signed-in members land
                          on "Following": their own timeline with the places the people they follow discover plus
                          their own posts (get_feed p_scope 'following'), and "People to follow" suggestions
-                         (public.follows, set_follow, get_follow_suggestions; profiles show followers/following)
+                         (public.follows, set_follow, get_follow_suggestions; profiles show followers/following).
+                         Posts can be reposted into your followers' timelines (public.post_reposts,
+                         set_post_repost; "<name> reposted" above the post) and sent as a link through the system
+                         share sheet (WhatsApp, Messages, ...); there are no in-app direct messages
+  post/[key].tsx         One feed post on its own page, where shared links land (get_feed p_post; key
+                         "<author>_<place or retreat>_<YYYY-MM-DD>", src/lib/posts.ts); link preview in seo.ts
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
