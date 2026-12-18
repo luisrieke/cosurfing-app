@@ -1845,6 +1845,7 @@ export const strings = {
     emptyTravelsOwn: 'Add the places you travelled to and where you are going next.',
     signInToSeeTravels: 'Create a free account to see where people travel and where they go next.',
     addTrip: 'Add a trip',
+    editTrips: 'Edit travels',
     openCity: (city: string) => `Places to work in ${city}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     // Collections

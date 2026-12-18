@@ -111,12 +111,14 @@ export function TravelsTab({
   own,
   signedIn,
   onAdd,
+  onEdit,
   onSignUp,
 }: {
   trips: ProfileTrip[];
   own: boolean;
   signedIn: boolean;
   onAdd: () => void;
+  onEdit: () => void;
   onSignUp: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -146,7 +148,12 @@ export function TravelsTab({
   const { now, upcoming, past } = splitTrips(trips, todayIso());
   return (
     <View style={styles.wrap}>
-      {own ? <Button title={strings.profile.addTrip} icon="plus" variant="secondary" size="sm" onPress={onAdd} style={styles.add} /> : null}
+      {own ? (
+        <View style={styles.actions}>
+          <Button title={strings.profile.addTrip} icon="plus" variant="secondary" size="sm" onPress={onAdd} />
+          {trips.length > 0 ? <Button title={strings.profile.editTrips} icon="edit-2" variant="ghost" size="sm" onPress={onEdit} /> : null}
+        </View>
+      ) : null}
       {trips.length === 0 ? (
         <View style={styles.empty}>
           <Icon name="globe" size={22} color={colors.textMuted} />
@@ -167,8 +174,10 @@ const styles = StyleSheet.create({
   wrap: {
     gap: spacing.lg,
   },
-  add: {
-    alignSelf: 'flex-start',
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   center: {
     alignSelf: 'center',
