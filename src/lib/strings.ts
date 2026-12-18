@@ -1846,6 +1846,7 @@ export const strings = {
     signInToSeeTravels: 'Create a free account to see where people travel and where they go next.',
     addTrip: 'Add a trip',
     openCity: (city: string) => `Places to work in ${city}`,
+    tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
     emptyCollectionsOwn: 'Save places into collections, like "Best cafés in New York", and share them with one link.',
@@ -1919,6 +1920,14 @@ export const strings = {
     endBeforeStart: 'The end date is before the start date.',
     tooFarAhead: 'Trips can start at most three years ahead.',
     noTrips: 'No travels yet.',
+    tripPhotos: 'Photos',
+    tripPhotosHint: (max: number) => `Optional, up to ${max}. Only people with an account see them.`,
+    addTripPhotos: 'Add photos',
+    removeTripPhoto: 'Remove photo',
+    tripPhotoLimit: (max: number) => `A trip can have up to ${max} photos.`,
+    uploadingTripPhotos: (done: number, total: number) => `Uploading photos ${done}/${total}…`,
+    tripPhotosFailed: 'The trip is saved, but some photos could not be uploaded. Please try adding them again.',
+    tripPhotoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
   },
   waitlist: {
     title: (city: string) => `Cosurfing hasn't landed in ${city} yet.`,

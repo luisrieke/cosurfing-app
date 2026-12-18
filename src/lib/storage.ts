@@ -9,6 +9,7 @@ export const AVATAR_BUCKET = 'avatars';
 export const MENU_BUCKET = 'place-menus';
 export const WIFI_BUCKET = 'place-wifi';
 export const CITY_COVER_BUCKET = 'city-covers';
+export const TRIP_PHOTO_BUCKET = 'trip-photos';
 
 export function previewUrl(path: string): string {
   return `${env.supabaseUrl}/storage/v1/object/public/${PREVIEW_BUCKET}/${path}`;
@@ -48,6 +49,11 @@ export async function signedPhotoUrls(paths: string[]): Promise<Map<string, stri
 /** Wi-Fi photos (QR codes, password signs) are only readable for signed-in members, so their URLs are never persisted. */
 export async function signedWifiUrls(paths: string[]): Promise<Map<string, string>> {
   return signedUrls(WIFI_BUCKET, paths, 3600, false);
+}
+
+/** Trip photos are only readable for signed-in members (they show where someone travels), so their URLs are never persisted. */
+export async function signedTripPhotoUrls(paths: string[]): Promise<Map<string, string>> {
+  return signedUrls(TRIP_PHOTO_BUCKET, paths, 3600, false);
 }
 
 interface SignedEntry {

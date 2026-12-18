@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -9,7 +10,18 @@ import { UserAvatar } from '@/components/UserBadge';
 import { Button, Card, Chip, DateInput, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
-import { deleteAvatar, pickImage, uploadAvatar } from '@/lib/photoUpload';
+import {
+  deleteAvatar,
+  deleteTripPhoto,
+  deleteTripPhotoFiles,
+  MAX_TRIP_PHOTOS,
+  pickImage,
+  pickImages,
+  releasePickedImage,
+  TripPhotoLimitError,
+  uploadAvatar,
+  uploadTripPhoto,
+} from '@/lib/photoUpload';
 import { deleteTrip, getProfileTrips, saveTrip, updateProfile } from '@/lib/queries';
 import {
   cleanProfileLinks,
@@ -23,9 +35,10 @@ import {
   todayIso,
   tripPlace,
 } from '@/lib/social';
+import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { CitySearchResult, ProfileLinks, ProfileTrip, RelationshipStatus } from '@/lib/types';
+import type { CitySearchResult, ProfileLinks, ProfileTrip, RelationshipStatus, TripPhoto } from '@/lib/types';
 
 const BIO_MAX = 300;
 
@@ -194,9 +207,14 @@ interface TripDraft {
   from: string;
   to: string;
   note: string;
+  /** Saved photos that stay; removals only happen on save, so Cancel keeps them. */
+  photos: TripPhoto[];
+  removed: TripPhoto[];
+  /** Picked local images, uploaded once the trip is saved. */
+  added: string[];
 }
 
-const emptyDraft: TripDraft = { destination: null, from: '', to: '', note: '' };
+const emptyDraft: TripDraft = { destination: null, from: '', to: '', note: '', photos: [], removed: [], added: [] };
 
 const datePlaceholder = Platform.OS === 'web' ? strings.editProfile.pickDate : strings.editProfile.datePlaceholder;
 
@@ -221,7 +239,14 @@ function draftFromTrip(t: ProfileTrip): TripDraft {
     from: t.starts_on,
     to: t.ends_on ?? '',
     note: t.note ?? '',
+    photos: t.photos ?? [],
+    removed: [],
+    added: [],
   };
+}
+
+function releaseDraft(draft: TripDraft | null) {
+  for (const uri of draft?.added ?? []) releasePickedImage(uri);
 }
 
 function TripsEditor({ userId }: { userId: string }) {
@@ -231,6 +256,41 @@ function TripsEditor({ userId }: { userId: string }) {
   const [errors, setErrors] = useState<{ destination?: string; from?: string; to?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const thumbPaths = (trips.data ?? []).flatMap((t) => (t.photos ?? []).map((p) => p.thumb_path));
+  const thumbs = useQuery(`trip-thumbs:${thumbPaths.join(',')}`, () => signedTripPhotoUrls(thumbPaths), thumbPaths.length > 0);
+
+  const photoCount = draft ? draft.photos.length + draft.added.length : 0;
+
+  const addPhotos = async () => {
+    if (!draft) return;
+    setPhotoError(null);
+    const room = MAX_TRIP_PHOTOS - photoCount;
+    if (room <= 0) {
+      setPhotoError(e.tripPhotoLimit(MAX_TRIP_PHOTOS));
+      return;
+    }
+    try {
+      const { uris, skipped } = await pickImages(room, () => setPhotoBusy(true));
+      if (uris.length > 0) setDraft((d) => (d ? { ...d, added: [...d.added, ...uris] } : d));
+      if (skipped > 0) setPhotoError(e.tripPhotoLimit(MAX_TRIP_PHOTOS));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : strings.common.somethingWentWrong);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const cancel = () => {
+    releaseDraft(draft);
+    setDraft(null);
+    setErrors({});
+    setPhotoError(null);
+  };
 
   const submit = async () => {
     if (!draft) return;
@@ -244,9 +304,11 @@ function TripsEditor({ userId }: { userId: string }) {
     setErrors(next);
     if (Object.keys(next).length > 0 || !draft.destination || !startsOn) return;
     setBusy(true);
+    setNotice(null);
+    let tripId: string;
     try {
       const d = draft.destination;
-      await saveTrip(
+      tripId = await saveTrip(
         userId,
         {
           name: d.name,
@@ -261,20 +323,43 @@ function TripsEditor({ userId }: { userId: string }) {
         },
         draft.id,
       );
-      setDraft(null);
-      await trips.refetch();
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
       setErrors({ form: message.includes('three years') ? e.tooFarAhead : message || strings.common.somethingWentWrong });
-    } finally {
       setBusy(false);
+      return;
     }
+
+    // The trip itself is saved; photo problems no longer keep the form open.
+    let failed = false;
+    for (const photo of draft.removed) {
+      await deleteTripPhoto(photo).catch(() => {
+        failed = true;
+      });
+    }
+    for (const [i, uri] of draft.added.entries()) {
+      setProgress(e.uploadingTripPhotos(i + 1, draft.added.length));
+      try {
+        await uploadTripPhoto(tripId, userId, uri);
+      } catch (err) {
+        failed = true;
+        if (err instanceof TripPhotoLimitError) break;
+      }
+    }
+    releaseDraft(draft);
+    setProgress(null);
+    setDraft(null);
+    setBusy(false);
+    if (failed) setNotice(e.tripPhotosFailed);
+    await trips.refetch();
   };
 
-  const remove = async (id: string) => {
+  const remove = async (trip: ProfileTrip) => {
+    const id = trip.id;
     setDeleting(id);
     try {
       await deleteTrip(id);
+      await deleteTripPhotoFiles(trip.photos ?? []).catch(() => undefined);
       await trips.refetch();
     } finally {
       setDeleting(null);
@@ -321,22 +406,86 @@ function TripsEditor({ userId }: { userId: string }) {
             placeholder={e.notePlaceholder}
             maxLength={280}
           />
+          <View style={styles.field}>
+            <Text variant="smallStrong">{e.tripPhotos}</Text>
+            <Text variant="small" tone="muted">
+              {e.tripPhotosHint(MAX_TRIP_PHOTOS)}
+            </Text>
+            {photoCount > 0 ? (
+              <View style={styles.thumbs}>
+                {draft.photos.map((p) => (
+                  <View key={p.id} style={styles.thumb}>
+                    <Image source={thumbs.data?.get(p.thumb_path)} style={styles.thumbImage} contentFit="cover" />
+                    <Pressable
+                      onPress={() => setDraft({ ...draft, photos: draft.photos.filter((x) => x.id !== p.id), removed: [...draft.removed, p] })}
+                      disabled={busy}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={e.removeTripPhoto}
+                      style={styles.thumbRemove}
+                    >
+                      <Icon name="x" size={14} color={colors.surface} />
+                    </Pressable>
+                  </View>
+                ))}
+                {draft.added.map((uri) => (
+                  <View key={uri} style={styles.thumb}>
+                    <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                    <Pressable
+                      onPress={() => {
+                        releasePickedImage(uri);
+                        setDraft({ ...draft, added: draft.added.filter((x) => x !== uri) });
+                      }}
+                      disabled={busy}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={e.removeTripPhoto}
+                      style={styles.thumbRemove}
+                    >
+                      <Icon name="x" size={14} color={colors.surface} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {photoCount < MAX_TRIP_PHOTOS ? (
+              <Button
+                title={e.addTripPhotos}
+                icon="camera"
+                variant="secondary"
+                size="sm"
+                loading={photoBusy}
+                disabled={busy}
+                onPress={() => void addPhotos()}
+                style={styles.selfStart}
+              />
+            ) : null}
+            {photoError ? <Notice tone="danger" body={photoError} /> : null}
+          </View>
           {errors.form ? <Notice tone="danger" body={errors.form} /> : null}
+          {progress ? (
+            <Text variant="small" tone="muted">
+              {progress}
+            </Text>
+          ) : null}
           <View style={styles.saveRow}>
-            <Button title={e.saveTrip} loading={busy} onPress={() => void submit()} />
-            <Button
-              title={e.cancel}
-              variant="ghost"
-              onPress={() => {
-                setDraft(null);
-                setErrors({});
-              }}
-            />
+            <Button title={e.saveTrip} loading={busy} disabled={photoBusy} onPress={() => void submit()} />
+            <Button title={e.cancel} variant="ghost" disabled={busy} onPress={cancel} />
           </View>
         </Card>
       ) : (
-        <Button title={e.addTrip} icon="plus" variant="secondary" onPress={() => setDraft({ ...emptyDraft })} style={styles.selfStart} />
+        <Button
+          title={e.addTrip}
+          icon="plus"
+          variant="secondary"
+          onPress={() => {
+            setNotice(null);
+            setDraft({ ...emptyDraft });
+          }}
+          style={styles.selfStart}
+        />
       )}
+      {notice ? <Notice tone="warning" body={notice} /> : null}
 
       {trips.loading && !trips.data ? (
         <Skeleton height={80} />
@@ -353,11 +502,15 @@ function TripsEditor({ userId }: { userId: string }) {
                 </Text>
                 <Text variant="small" tone="muted">
                   {formatTripDates(t.starts_on, t.ends_on)}
+                  {t.photos?.length ? ` · ${e.tripPhotoCount(t.photos.length)}` : ''}
                 </Text>
               </View>
               <Pressable
                 onPress={() => {
+                  releaseDraft(draft);
                   setErrors({});
+                  setPhotoError(null);
+                  setNotice(null);
                   setDraft(draftFromTrip(t));
                 }}
                 hitSlop={8}
@@ -368,7 +521,7 @@ function TripsEditor({ userId }: { userId: string }) {
                 <Icon name="edit-2" size={16} color={colors.textMuted} />
               </Pressable>
               <Pressable
-                onPress={() => void remove(t.id)}
+                onPress={() => void remove(t)}
                 disabled={deleting === t.id}
                 hitSlop={8}
                 accessibilityRole="button"
@@ -442,6 +595,33 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     padding: spacing.xs,
+  },
+  thumbs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  thumb: {
+    width: 80,
+    height: 80,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.bgMuted,
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  thumbRemove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   selfStart: {
     alignSelf: 'flex-start',

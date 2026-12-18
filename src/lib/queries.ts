@@ -761,12 +761,17 @@ export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
   return (data ?? []) as ProfileTrip[];
 }
 
-export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<void> {
+/** Returns the trip's id (the new one when creating). */
+export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<string> {
   const sb = requireSupabase();
-  const { error } = tripId
-    ? await sb.from('trips').update(input).eq('id', tripId)
-    : await sb.from('trips').insert({ ...input, user_id: userId });
+  if (tripId) {
+    const { error } = await sb.from('trips').update(input).eq('id', tripId);
+    throwIf(error);
+    return tripId;
+  }
+  const { data, error } = await sb.from('trips').insert({ ...input, user_id: userId }).select('id').single();
   throwIf(error);
+  return (data as { id: string }).id;
 }
 
 export async function deleteTrip(tripId: string): Promise<void> {
