@@ -7,17 +7,32 @@ import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { Badge, ExternalLink, Icon, type IconName, Text } from '@/components/ui';
-import { communityFact, effectiveAccess, effectiveChoice, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
+import {
+  ACCESS_VALUES,
+  CHOICE_FACT_VALUES,
+  choiceFactLabel,
+  communityFact,
+  effectiveAccess,
+  effectiveChoice,
+  factAppliesTo,
+  formatFactValue,
+  passNote,
+  type ChoiceFactKey,
+  type FactSummary,
+} from '@/lib/facts';
+import { factVotes, leadingVote, voteId } from '@/lib/factVotes';
 import { dayPassLabel, formatDate, formatMbps, hostFromUrl } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, scoreColor, spacing } from '@/lib/theme';
 import type {
   FactKey,
+  FactValue,
   MenuKind,
   Place,
   PlaceMenu,
   PlaceOffer,
+  PlaceFactEntry,
   PlaceRatingStats,
   PlaceReview,
   PlaceWifiNote,
@@ -183,6 +198,14 @@ interface FactLine {
   /** Shown instead of "Unknown" when there is no value. */
   empty?: string;
   onPress?: () => void;
+  /** Members answer this one with a tap; `value` and `tone` then describe `fallback`. */
+  vote?: { key: FactKey; options: VoteOption[]; fallback: FactValue | null };
+}
+
+interface VoteOption {
+  value: FactValue;
+  label: string;
+  tone: Tone;
 }
 
 function pick<T extends string>(value: T, map: Partial<Record<T, [string, Tone]>>): [string | null, Tone] {
@@ -240,45 +263,58 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     });
   }
 
-  // Members' answer wins over what we have; only shown once somebody checked it.
+  const vote = (
+    key: FactKey,
+    icon: IconName,
+    label: string,
+    options: VoteOption[],
+    fallback: FactValue | null,
+    hint?: string,
+  ): FactLine => {
+    const known = options.find((o) => o.value === fallback);
+    return {
+      icon,
+      label,
+      value: known?.label ?? null,
+      tone: known?.tone ?? 'unknown',
+      hint,
+      vote: { key, options, fallback: known ? fallback : null },
+    };
+  };
+
+  // Members' answer wins over what we have.
   const accessValue = effectiveAccess(place.access, facts);
-  const [access, accessTone] = pick(accessValue, {
-    open: [s.access_open, 'good'],
-    registration: [s.access_registration, 'okay'],
-    on_request: [s.access_on_request, 'okay'],
-    application: [s.access_application, 'bad'],
-    members: [s.access_members, 'bad'],
-  });
-  if (access) {
-    lines.push({
-      icon: accessValue === 'open' ? 'unlock' : 'lock',
-      label: s.access,
-      value: access,
-      tone: accessTone,
-      hint: accessValue === place.access ? (place.access_note ?? undefined) : undefined,
-    });
-  }
+  const accessTones: Record<(typeof ACCESS_VALUES)[number], Tone> = {
+    open: 'good',
+    registration: 'okay',
+    on_request: 'okay',
+    application: 'bad',
+    members: 'bad',
+  };
+  lines.push(
+    vote(
+      'access',
+      accessValue === 'open' ? 'unlock' : 'lock',
+      s.access,
+      ACCESS_VALUES.map((v) => ({ value: v, label: s.accessShort[v], tone: accessTones[v] })),
+      accessValue,
+      accessValue === place.access ? (place.access_note ?? undefined) : undefined,
+    ),
+  );
 
-  const [power, powerTone] = pick(effectiveChoice('power_outlets', place.power_outlets, facts), {
-    plenty: [s.power_plenty, 'good'],
-    some: [s.power_some, 'okay'],
-    none: [s.power_none, 'bad'],
-  });
-  lines.push({ icon: 'battery-charging', label: s.power, value: power, tone: powerTone });
+  const choice = (key: ChoiceFactKey, icon: IconName, label: string, current: string, tones: Tone[]) =>
+    vote(
+      key,
+      icon,
+      label,
+      CHOICE_FACT_VALUES[key].map((v, i) => ({ value: v, label: choiceFactLabel(key, v), tone: tones[i]! })),
+      effectiveChoice(key, current, facts),
+    );
+  const goodOkayBad: Tone[] = ['good', 'okay', 'bad'];
 
-  const [calls, callsTone] = pick(effectiveChoice('calls', place.calls, facts), {
-    yes: [s.calls_yes, 'good'],
-    limited: [s.calls_limited, 'okay'],
-    no: [s.calls_no, 'bad'],
-  });
-  lines.push({ icon: 'video', label: s.callsLabel, value: calls, tone: callsTone });
-
-  const [focus, focusTone] = pick(effectiveChoice('focus', place.focus, facts), {
-    great: [s.focus_great, 'good'],
-    okay: [s.focus_okay, 'okay'],
-    poor: [s.focus_poor, 'bad'],
-  });
-  lines.push({ icon: 'headphones', label: s.focus, value: focus, tone: focusTone });
+  lines.push(choice('power_outlets', 'battery-charging', s.power, place.power_outlets, goodOkayBad));
+  lines.push(choice('calls', 'video', s.callsLabel, place.calls, goodOkayBad));
+  lines.push(choice('focus', 'headphones', s.focus, place.focus, goodOkayBad));
 
   const dayPass = community('day_pass')?.display ?? dayPassLabel(place.day_pass_price_cents, wf.day_pass);
   if (place.category === 'coworking' || place.category === 'active' || (dayPass && !coliving)) {
@@ -289,26 +325,44 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     const pass = facts.find((f) => f.key === key);
     if (pass) lines.push({ icon: 'tag', label: s.factLabels[key], value: pass.display, tone: 'neutral', hint: pass.note ?? undefined });
   }
-  const price =
-    community('price_range')?.display ??
-    (place.price_level ? s.priceLevelLabel(place.price_level) : (wf.price_range?.value ?? null));
-  if (place.category === 'cafe' || place.category === 'library' || place.category === 'hotel' || price) {
-    lines.push({ icon: 'dollar-sign', label: s.priceLevel, value: price, tone: price ? 'neutral' : 'unknown' });
+  if (factAppliesTo('price_range', place.category)) {
+    const member = community('price_range')?.value;
+    const level = typeof member === 'number' ? Math.round(member) : (place.price_level ?? null);
+    lines.push(
+      vote(
+        'price_range',
+        'dollar-sign',
+        s.priceLevel,
+        [1, 2, 3, 4].map((n) => ({ value: n, label: formatFactValue('price_range', n, wf), tone: 'neutral' })),
+        level,
+      ),
+    );
+  } else {
+    const price =
+      community('price_range')?.display ??
+      (place.price_level ? s.priceLevelLabel(place.price_level) : (wf.price_range?.value ?? null));
+    if (price) lines.push({ icon: 'dollar-sign', label: s.priceLevel, value: price, tone: 'neutral' });
   }
 
   if (!coliving) {
     const memberOutdoor = community('outdoor_seating')?.value;
-    const outdoorValue = typeof memberOutdoor === 'boolean' ? (memberOutdoor ? 'yes' : 'no') : place.outdoor_seating;
-    const [outdoor, outdoorTone] = pick(outdoorValue, { yes: [strings.common.yes, 'neutral'], no: [strings.common.no, 'neutral'] });
-    lines.push({ icon: 'sun', label: s.outdoorSeating, value: outdoor, tone: outdoorTone });
+    const outdoorValue =
+      typeof memberOutdoor === 'boolean' ? memberOutdoor : place.outdoor_seating === 'yes' ? true : place.outdoor_seating === 'no' ? false : null;
+    lines.push(
+      vote(
+        'outdoor_seating',
+        'sun',
+        s.outdoorSeating,
+        [
+          { value: true, label: strings.common.yes, tone: 'neutral' },
+          { value: false, label: strings.common.no, tone: 'neutral' },
+        ],
+        outdoorValue,
+      ),
+    );
   }
 
-  const [wheel, wheelTone] = pick(effectiveChoice('wheelchair', place.wheelchair, facts), {
-    yes: [strings.common.yes, 'good'],
-    limited: [s.wheelchair_limited, 'okay'],
-    no: [strings.common.no, 'bad'],
-  });
-  lines.push({ icon: 'user', label: s.wheelchair, value: wheel, tone: wheelTone });
+  lines.push(choice('wheelchair', 'user', s.wheelchair, place.wheelchair, goodOkayBad));
   return lines;
 }
 
@@ -375,12 +429,24 @@ export function mobileFacts(place: Place): FactLine[] {
   ];
 }
 
-export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: () => void }) {
-  const lines = onHelp ? all.filter((l) => l.value !== null || l.hint || l.empty) : all;
-  const missing = onHelp ? all.filter((l) => l.value === null && !l.hint && !l.empty) : [];
+export interface FactVoting {
+  entries: PlaceFactEntry[];
+  /** `null` removes the user's answer. Left out when the place cannot take answers. */
+  onVote?: (key: FactKey, value: FactValue | null) => void;
+}
+
+/** Lines with `vote` become tap-to-answer rows when `voting` is given. */
+export function FactTable({ lines: all, onHelp, voting }: { lines: FactLine[]; onHelp?: () => void; voting?: FactVoting }) {
+  const shown = (l: FactLine) => Boolean(voting && l.vote) || l.value !== null || Boolean(l.hint || l.empty);
+  const lines = onHelp ? all.filter(shown) : all;
+  const missing = onHelp ? all.filter((l) => !shown(l)) : [];
   return (
     <View style={styles.table}>
       {lines.map((l, i) => {
+        const last = i === lines.length - 1 && missing.length === 0;
+        if (voting && l.vote) {
+          return <VoteRow key={l.label} line={l} vote={l.vote} voting={voting} last={last} />;
+        }
         const unknown = l.value === null;
         const content = (
           <>
@@ -406,7 +472,7 @@ export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: 
             </View>
           </>
         );
-        const rowStyle = [styles.factRow, i === lines.length - 1 && missing.length === 0 && styles.factRowLast];
+        const rowStyle = [styles.factRow, last && styles.factRowLast];
         return l.onPress ? (
           <Pressable key={l.label} onPress={l.onPress} accessibilityRole="link" style={rowStyle}>
             {content}
@@ -429,6 +495,89 @@ export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: 
           </View>
           <Icon name="chevron-right" size={16} color={colors.accent} />
         </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const toneSoft: Record<Tone, string> = {
+  good: colors.successSoft,
+  okay: colors.warningSoft,
+  bad: colors.dangerSoft,
+  neutral: colors.bgMuted,
+  unknown: colors.bgMuted,
+};
+
+/** One fact as a row of answers: the one most members picked stands out, each shows its vote count. */
+function VoteRow({
+  line,
+  vote,
+  voting,
+  last,
+}: {
+  line: FactLine;
+  vote: NonNullable<FactLine['vote']>;
+  voting: FactVoting;
+  last: boolean;
+}) {
+  const votes = factVotes(voting.entries, vote.key);
+  const leading = leadingVote(
+    votes,
+    vote.options.map((o) => o.value),
+    vote.fallback,
+  );
+  const leadId = leading === null ? null : voteId(leading);
+  const mineId = votes.mine === null ? null : voteId(votes.mine);
+  return (
+    <View style={[styles.voteRow, last && styles.factRowLast]}>
+      <View style={styles.factLabel}>
+        <Icon name={line.icon} size={15} color={colors.textMuted} />
+        <Text variant="small" tone="muted">
+          {line.label}
+        </Text>
+      </View>
+      <View style={styles.voteOptions}>
+        {vote.options.map((o) => {
+          const id = voteId(o.value);
+          const n = votes.counts.get(id) ?? 0;
+          const lead = id === leadId;
+          const mine = id === mineId;
+          const ink = lead ? (o.tone === 'neutral' ? colors.text : toneColor[o.tone]) : mine ? colors.accent : colors.textMuted;
+          return (
+            <Pressable
+              key={id}
+              disabled={!voting.onVote}
+              onPress={() => voting.onVote?.(vote.key, mine ? null : o.value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: mine, disabled: !voting.onVote }}
+              accessibilityLabel={strings.place.voteA11y(line.label, o.label, n, mine)}
+              hitSlop={4}
+              style={({ pressed }) => [
+                styles.voteChip,
+                lead && { backgroundColor: toneSoft[o.tone], borderColor: o.tone === 'neutral' ? colors.textMuted : ink },
+                mine && !lead && { borderColor: colors.accent },
+                pressed && styles.voteChipPressed,
+              ]}
+            >
+              {mine ? <Icon name="check" size={13} color={ink} /> : null}
+              <Text variant="smallStrong" style={{ color: ink }}>
+                {o.label}
+              </Text>
+              {n > 0 ? (
+                <View style={[styles.voteCount, { backgroundColor: lead || mine ? colors.surface : colors.bgMuted }]}>
+                  <Text variant="caption" style={[styles.voteCountText, { color: ink }]}>
+                    {n}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {line.hint && vote.fallback !== null && leadId === voteId(vote.fallback) ? (
+        <Text variant="caption" tone="faint">
+          {line.hint}
+        </Text>
       ) : null}
     </View>
   );
@@ -1076,6 +1225,40 @@ const styles = StyleSheet.create({
   },
   factRowLast: {
     borderBottomWidth: 0,
+  },
+  voteRow: {
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  voteOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  voteChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  voteChipPressed: {
+    opacity: 0.7,
+  },
+  voteCount: {
+    minWidth: 20,
+    paddingHorizontal: 5,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
+  voteCountText: {
+    fontWeight: '700',
   },
   testRow: {
     gap: spacing.sm,

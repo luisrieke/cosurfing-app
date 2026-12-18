@@ -47,6 +47,7 @@ import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
 import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
@@ -54,6 +55,7 @@ import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
+import { factVotes } from '@/lib/factVotes';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import { retreatRatingAverage } from '@/lib/retreats';
 import {
@@ -162,6 +164,7 @@ export default function PlaceScreen() {
   const reviewsQuery = useQuery(`reviews:${place?.id}:${gateKey}`, () => getPlaceReviews(place!.id), enabled);
   const popUpReviewsQuery = useQuery(`place-retreat-reviews:${place?.id}:${gateKey}`, () => getPlaceRetreatReviews(place!.id), enabled);
   const factsQuery = useQuery(`facts:${place?.id}:${gateKey}`, () => getPlaceFacts(place!.id), enabled);
+  const factVoting = useFactVoting(place?.id, factsQuery.setData, factsQuery.refetch);
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
   const wifiNotesQuery = useQuery(`wifi-notes:${place?.id}:${gateKey}`, () => getPlaceWifiNotes(place!.id), enabled);
@@ -337,6 +340,8 @@ export default function PlaceScreen() {
   const webFacts = place.web_facts ?? {};
   const venueFacts = summarizeFacts(webFacts, factsQuery.data ?? []);
   const access = effectiveAccess(place.access, venueFacts);
+  const hardFactLines = hardFacts(place, venueFacts);
+  const hardFactsPending = hardFactLines.some((l) => l.vote && factVotes(factsQuery.data ?? [], l.vote.key).minePending);
   const accessNote = access === place.access ? place.access_note : null;
   const listingHours = hoursText(place, venueFacts);
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
@@ -754,8 +759,43 @@ export default function PlaceScreen() {
 
               {!forbidden ? (
                 <>
-                  <Section title={strings.place.hardFacts}>
-                    <FactTable lines={hardFacts(place, venueFacts)} onHelp={canReview ? goReview : undefined} />
+                  <Section
+                    title={strings.place.hardFacts}
+                    right={
+                      factVoting.status === 'saving' || factVoting.status === 'saved' ? (
+                        <View style={styles.voteStatus}>
+                          {factVoting.status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
+                          <Text variant="caption" style={{ color: factVoting.status === 'saved' ? colors.success : colors.textMuted }}>
+                            {factVoting.status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
+                          </Text>
+                        </View>
+                      ) : undefined
+                    }
+                  >
+                    <View style={styles.hardFacts}>
+                      {canReview ? (
+                        <Text variant="caption" tone="muted">
+                          {strings.place.hardFactsHint}
+                        </Text>
+                      ) : null}
+                      <FactTable
+                        lines={hardFactLines}
+                        onHelp={canReview ? goReview : undefined}
+                        voting={{
+                          entries: factsQuery.data ?? [],
+                          onVote: canReview ? (key, value) => (user ? factVoting.vote(key, value) : requireUser(selfHref)) : undefined,
+                        }}
+                      />
+                      {factVoting.status === 'error' ? (
+                        <Text variant="caption" tone="danger">
+                          {strings.place.hardFactsError}
+                        </Text>
+                      ) : hardFactsPending ? (
+                        <Text variant="caption" tone="muted">
+                          {strings.place.hardFactsPending}
+                        </Text>
+                      ) : null}
+                    </View>
                   </Section>
 
                   <VenueOffersSection key={place.id} placeId={place.id} />
@@ -1100,6 +1140,14 @@ export default function PlaceScreen() {
 }
 
 const styles = StyleSheet.create({
+  hardFacts: {
+    gap: spacing.sm,
+  },
+  voteStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   root: {
     flex: 1,
   },

@@ -40,6 +40,8 @@ import type {
   DiscoveryOverview,
   DiscoveryStatus,
   FactInput,
+  FactKey,
+  FactValue,
   GlobalRankedPlace,
   LatLng,
   MapCity,
@@ -1399,6 +1401,12 @@ export async function getMyFacts(userId: string, placeId: string): Promise<FactI
 /** Replaces the user's facts for a place; facts left out are removed. */
 export async function savePlaceFacts(placeId: string, facts: FactInput): Promise<void> {
   const { error } = await requireSupabase().rpc('save_place_facts', { p_place_id: placeId, p_facts: facts });
+  throwIf(error);
+}
+
+/** Sets one of the user's facts for a place, or removes it with `null`; the other facts stay. */
+export async function savePlaceFact(placeId: string, key: FactKey, value: FactValue | null): Promise<void> {
+  const { error } = await requireSupabase().rpc('save_place_fact', { p_place_id: placeId, p_key: key, p_value: value });
   throwIf(error);
 }
 
