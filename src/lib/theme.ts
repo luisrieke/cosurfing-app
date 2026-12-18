@@ -44,6 +44,11 @@ export const colors = {
   successSoft: '#DDF2E3',
   warning: '#C98612',
   warningSoft: '#FFF1CF',
+  /** Hour dots: laptops welcome, busy but laptops OK, too busy for laptops, closed. */
+  hourGood: '#2F8551',
+  hourBusy: '#9FD6AE',
+  hourTooBusy: '#EC8A3A',
+  hourClosed: '#DDD8CE',
   /** Map pin rings for places the signed-in user reviewed (light) or reviewed with photos (dark). */
   mineReviewed: '#9BDB6F',
   mineWithPhotos: '#2F8551',
