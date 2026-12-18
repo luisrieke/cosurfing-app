@@ -2,6 +2,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Heart } from '@/components/profile/PhotoPostViewer';
 import { Icon, type IconName, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { signUpHref } from '@/lib/funnel';
@@ -13,11 +14,29 @@ import { strings } from '@/lib/strings';
 import { colors, spacing } from '@/lib/theme';
 
 /**
- * The action row under a feed post, like Instagram: repost into your followers' timelines and send
+ * The action row under a feed post, like Instagram: like it, comment, repost it into your followers' timelines and send
  * the post's link through the system share sheet (WhatsApp, Messages, ...). There are no in-app
  * messages: sending always leaves the app, so there is nothing private to moderate.
  */
-export function PostActions({ post, ownId }: { post: FeedPost; ownId: string | null }) {
+export function PostActions({
+  post,
+  ownId,
+  liked,
+  likeCount,
+  onLike,
+  onShowLikers,
+  commentCount,
+  onComment,
+}: {
+  post: FeedPost;
+  ownId: string | null;
+  liked: boolean;
+  likeCount: number;
+  onLike: () => void;
+  onShowLikers: () => void;
+  commentCount: number;
+  onComment: () => void;
+}) {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -59,22 +78,40 @@ export function PostActions({ post, ownId }: { post: FeedPost; ownId: string | n
   };
 
   return (
-    <View style={styles.row}>
-      {own ? null : (
-        <Action
-          icon="repeat"
-          label={repost.on ? strings.feed.undoRepost : strings.feed.repost}
-          count={repost.count}
-          active={repost.on}
-          disabled={busy}
-          onPress={() => void toggleRepost()}
-        />
-      )}
-      <Action icon="send" label={strings.feed.sendLabel} onPress={() => void send()} />
-      {note ? (
-        <Text variant="caption" tone="muted" style={styles.note}>
-          {note}
-        </Text>
+    <View style={styles.wrap}>
+      <View style={styles.row}>
+        <Pressable
+          onPress={onLike}
+          accessibilityRole="button"
+          accessibilityState={{ selected: liked }}
+          accessibilityLabel={liked ? strings.feed.unlike : strings.feed.like}
+          hitSlop={8}
+          style={({ pressed }) => [styles.action, pressed && { transform: [{ scale: 0.9 }] }]}
+        >
+          <Heart filled={liked} size={24} color={colors.text} />
+        </Pressable>
+        <Action icon="message-circle" label={strings.feed.comment} count={commentCount} onPress={onComment} />
+        {own ? null : (
+          <Action
+            icon="repeat"
+            label={repost.on ? strings.feed.undoRepost : strings.feed.repost}
+            count={repost.count}
+            active={repost.on}
+            disabled={busy}
+            onPress={() => void toggleRepost()}
+          />
+        )}
+        <Action icon="send" label={strings.feed.sendLabel} onPress={() => void send()} />
+        {note ? (
+          <Text variant="caption" tone="muted" style={styles.note}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      {likeCount > 0 ? (
+        <Pressable onPress={onShowLikers} accessibilityRole="button" hitSlop={6} style={styles.likes}>
+          <Text variant="smallStrong">{strings.feed.likes(likeCount)}</Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -117,6 +154,12 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    gap: spacing.xs,
+  },
+  likes: {
+    alignSelf: 'flex-start',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

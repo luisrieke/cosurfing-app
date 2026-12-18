@@ -65,7 +65,7 @@ import {
   savePlaceFacts,
   upsertReview,
 } from '@/lib/queries';
-import { POINTS, reviewReward } from '@/lib/points';
+import { factsReward, POINTS, reviewReward } from '@/lib/points';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import {
@@ -305,7 +305,9 @@ export default function ReviewRoute() {
     rating: ratingParam,
     src,
     from,
-  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string }>();
+    more: moreParam,
+  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string; more?: string }>();
+  const more = moreParam === '1';
   // Places the visitor picked on the "which places do you know?" screen, still to review after this one.
   const queue = (queueParam ?? '').split(',').filter(Boolean);
   const total = Math.max(queue.length + 1, Number(of) || 0);
@@ -320,10 +322,19 @@ export default function ReviewRoute() {
   if (startRating) params.set('rating', String(startRating));
   if (src) params.set('src', src);
   if (from === FROM_MAP) params.set('from', from);
+  if (more) params.set('more', '1');
   const search = params.toString() ? `?${params.toString()}` : '';
   return (
     <RequireAuth title={strings.review.title} message={strings.place.signInToReview} redirect={`/place/${slug}/review${search}`}>
-      <ReviewScreen key={slug} slug={slug!} queue={queue} total={total} startRating={startRating} source={source} />
+      <ReviewScreen
+        key={`${slug}:${more ? 'more' : 'review'}`}
+        slug={slug!}
+        queue={queue}
+        total={total}
+        startRating={startRating}
+        source={source}
+        more={more}
+      />
     </RequireAuth>
   );
 }
@@ -334,12 +345,15 @@ function ReviewScreen({
   total,
   startRating,
   source,
+  more,
 }: {
   slug: string;
   queue: string[];
   total: number;
   startRating: number;
   source: ReviewSource;
+  /** Second pass after the thank-you screen: only the detail ratings and facts. */
+  more: boolean;
 }) {
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -353,12 +367,26 @@ function ReviewScreen({
       params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source, ...(from === FROM_MAP ? { from } : {}) },
     });
   };
+  const askMore = () => {
+    router.replace({
+      pathname: '/place/[slug]/review',
+      params: {
+        slug,
+        ...(inQueue ? { queue: queue.join(','), of: String(total) } : {}),
+        src: source,
+        more: '1',
+        ...(from === FROM_MAP ? { from } : {}),
+      },
+    });
+  };
   const { user, profile, refresh, isAdmin, isLocalGuide } = useAuth();
   const photosGoLive = isAdmin || isLocalGuide;
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
   const mineQuery = useQuery(`my-review:${place?.id}:${user?.id}`, () => getMyReview(user!.id, place!.id), Boolean(place && user));
   const own = mineQuery.data ?? null;
+  // Without a saved review there is nothing to add to, so fall back to the full form.
+  const focused = more && Boolean(own);
 
   const [form, setForm] = useState<ReviewInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -662,7 +690,7 @@ function ReviewScreen({
     }
   };
 
-  if (placeQuery.loading) {
+  if (placeQuery.loading || (more && !hydrated && !mineQuery.error)) {
     return (
       <Screen>
         <TopBar title={strings.review.title} onBack={back} />
@@ -698,7 +726,7 @@ function ReviewScreen({
     const next = (nextQuery.data ?? []).filter((p) => p.id !== place.id).slice(0, 5);
     const reward = done.isNew
       ? reviewReward({ body: done.bodyText, first: done.first, photos: done.photosSent, facts: done.newFacts })
-      : null;
+      : factsReward(done.newFacts);
     return (
       <Screen>
         <Head>
@@ -707,7 +735,13 @@ function ReviewScreen({
         <TopBar title={place.name} onBack={() => router.replace(placeHref(slug, from))} />
         <View style={styles.thanks}>
           <Text variant="title">
-            {photosGoLive ? strings.review.saved : done.isNew ? strings.review.savedPending : strings.review.editPendingNote}
+            {focused
+              ? strings.review.moreSaved
+              : photosGoLive
+                ? strings.review.saved
+                : done.isNew
+                  ? strings.review.savedPending
+                  : strings.review.editPendingNote}
           </Text>
         </View>
         {reward ? (
@@ -719,7 +753,7 @@ function ReviewScreen({
             points={profile?.points ?? reward.total}
             pending={profile?.points_pending ?? 0}
             note={done.first && !photosGoLive ? strings.review.rewardPending : null}
-            onContributeMore={nextSlug ? goNext : () => router.push(`/${place.city.slug}/rate?src=quick`)}
+            onContributeMore={done.isNew ? askMore : undefined}
             onProfile={user ? () => router.push(`/u/${user.id}`) : undefined}
           />
         ) : null}
@@ -888,7 +922,7 @@ function ReviewScreen({
   );
   const submitButton = (
     <Button
-      title={progress ?? (own ? strings.review.update : strings.review.submit)}
+      title={progress ?? (focused ? strings.review.moreSubmit : own ? strings.review.update : strings.review.submit)}
       size="lg"
       fullWidth
       loading={busy}
@@ -901,7 +935,7 @@ function ReviewScreen({
       <Head>
         <title>{`Review · ${place.name} · Cosurfing`}</title>
       </Head>
-      <TopBar title={own ? strings.place.editReview : strings.place.writeReview} onBack={back} />
+      <TopBar title={focused ? strings.review.moreTitle : own ? strings.place.editReview : strings.place.writeReview} onBack={back} />
       <View style={styles.intro}>
         {inQueue ? (
           <Text variant="smallStrong" tone="accent">
@@ -924,56 +958,69 @@ function ReviewScreen({
       </View>
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
-      <View style={[styles.card, styles.essentials]}>
+      {focused ? (
         <View style={styles.block}>
-          <Text variant="heading">{strings.review.essentials}</Text>
-          <Text variant="caption" tone="muted">
-            {strings.review.essentialsHint}
+          <Text variant="heading">{strings.review.moreHeading}</Text>
+          <Text variant="small" tone="muted">
+            {strings.review.moreHint}
           </Text>
         </View>
-        <View style={styles.block}>
-          <View style={styles.labelRow}>
-            <Text variant="smallStrong">{strings.review.rating}</Text>
-            {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+      ) : (
+        <View style={[styles.card, styles.essentials]}>
+          <View style={styles.block}>
+            <Text variant="heading">{strings.review.essentials}</Text>
+            <Text variant="caption" tone="muted">
+              {strings.review.essentialsHint}
+            </Text>
           </View>
-          <Text variant="caption" tone="muted">
-            {strings.review.ratingHint}
-          </Text>
-          <View style={styles.starsRow}>
-            <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
-            {form.rating > 0 ? (
-              <Text variant="small" tone="muted">
-                {form.rating} / 5
-              </Text>
-            ) : null}
+          <View style={styles.block}>
+            <View style={styles.labelRow}>
+              <Text variant="smallStrong">{strings.review.rating}</Text>
+              {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+            </View>
+            <Text variant="caption" tone="muted">
+              {strings.review.ratingHint}
+            </Text>
+            <View style={styles.starsRow}>
+              <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
+              {form.rating > 0 ? (
+                <Text variant="small" tone="muted">
+                  {form.rating} / 5
+                </Text>
+              ) : null}
+            </View>
           </View>
+          <Input
+            label={strings.review.bodyLabel}
+            value={form.body}
+            onChangeText={(v) => set('body', v)}
+            placeholder={strings.review.bodyPlaceholder}
+            multiline
+            maxLength={2000}
+            error={error}
+            hint={
+              own
+                ? `${form.body.trim().length} / 2000`
+                : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
+            }
+          />
         </View>
-        <Input
-          label={strings.review.bodyLabel}
-          value={form.body}
-          onChangeText={(v) => set('body', v)}
-          placeholder={strings.review.bodyPlaceholder}
-          multiline
-          maxLength={2000}
-          error={error}
-          hint={
-            own
-              ? `${form.body.trim().length} / 2000`
-              : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
-          }
-        />
-      </View>
+      )}
 
-      {photosCard}
-      {submitButton}
-      {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
+      {focused ? null : (
+        <>
+          {photosCard}
+          {submitButton}
+          {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
 
-      <View style={styles.optionalHeader}>
-        <Text variant="heading">{strings.review.optionalTitle}</Text>
-        <Text variant="small" tone="muted">
-          {strings.review.optionalHint}
-        </Text>
-      </View>
+          <View style={styles.optionalHeader}>
+            <Text variant="heading">{strings.review.optionalTitle}</Text>
+            <Text variant="small" tone="muted">
+              {strings.review.optionalHint}
+            </Text>
+          </View>
+        </>
+      )}
 
       <View style={styles.card}>
         <View style={styles.block}>
@@ -1007,7 +1054,7 @@ function ReviewScreen({
         <View style={styles.block}>
           <View style={styles.labelRow}>
             <Text variant="bodyStrong">{strings.review.facts}</Text>
-            {!own ? <PointsHint text={strings.review.pointsHintFacts} /> : null}
+            {!own || focused ? <PointsHint text={strings.review.pointsHintFacts} /> : null}
           </View>
           <Text variant="caption" tone="muted">
             {strings.review.factsHint}
@@ -1290,7 +1337,7 @@ function ReviewScreen({
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
       ) : null}
-      {own ? <Button title={strings.review.delete} variant="danger" icon="trash-2" onPress={remove} disabled={busy} /> : null}
+      {own && !focused ? <Button title={strings.review.delete} variant="danger" icon="trash-2" onPress={remove} disabled={busy} /> : null}
     </Screen>
   );
 }

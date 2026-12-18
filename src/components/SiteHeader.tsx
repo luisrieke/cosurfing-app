@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { usePathname, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BookmarkIcon } from '@/components/SaveButton';
+import { ActivityBubble, ActivityHeart } from '@/components/activity/ActivityHeart';
 import { Button, Glass, Icon, type IconName, IconButton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useAuth } from '@/lib/auth';
@@ -44,6 +45,10 @@ export function SiteHeader({ back }: { back?: boolean }) {
   const points = profile?.points ?? 0;
   const pending = profile?.points_pending ?? 0;
 
+  const [barLayout, setBarLayout] = useState<{ x: number; y: number; height: number } | null>(null);
+  const [rightX, setRightX] = useState<number | null>(null);
+  const [heartLayout, setHeartLayout] = useState<{ x: number; width: number } | null>(null);
+
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -51,7 +56,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingTop: top + BAR_MARGIN }]}>
-      <Glass variant="strong" style={styles.bar}>
+      <Glass variant="strong" style={styles.bar} onLayout={(e) => setBarLayout({ x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })}>
         <View style={styles.left}>
           {back && !isDesktop ? (
             <IconButton
@@ -77,64 +82,45 @@ export function SiteHeader({ back }: { back?: boolean }) {
             </View>
           ) : null}
         </View>
-        <View style={styles.right}>
+        <View style={styles.right} onLayout={(e) => setRightX(e.nativeEvent.layout.x)}>
           {!isDesktop ? (
-            <>
-              <Pressable
-                onPress={() => router.push('/saved')}
-                accessibilityRole="link"
-                accessibilityLabel={strings.nav.saved}
-                style={({ pressed }) => [styles.iconLink, pressed && { backgroundColor: colors.glass }]}
-              >
-                <BookmarkIcon filled={pathname === '/saved'} size={20} color={pathname === '/saved' ? colors.accent : colors.text} />
-              </Pressable>
-              <IconButton
-                icon="list"
-                accessibilityLabel={strings.nav.cities}
-                onPress={() => router.push('/cities')}
-                size={40}
-                background="transparent"
-                style={styles.noBorder}
-              />
-              <IconButton
-                icon="image"
-                accessibilityLabel={strings.nav.feed}
-                onPress={() => router.push('/feed')}
-                size={40}
-                background="transparent"
-                style={styles.noBorder}
-              />
-              <IconButton
-                icon="plus-circle"
-                accessibilityLabel={strings.nav.suggest}
-                onPress={() => router.push('/suggest')}
-                size={40}
-                background="transparent"
-                style={styles.noBorder}
-              />
-            </>
+            <IconButton
+              icon="plus-square"
+              accessibilityLabel={strings.nav.suggest}
+              onPress={() => router.push('/suggest')}
+              size={40}
+              background="transparent"
+              style={styles.noBorder}
+            />
           ) : null}
+          {user ? <ActivityHeart onLayout={(e) => setHeartLayout({ x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width })} /> : null}
           {user ? (
             <Pressable
               onPress={() => router.push('/account')}
               accessibilityRole="button"
               accessibilityLabel={strings.nav.account}
-              style={({ pressed }) => [styles.accountPill, pressed && { backgroundColor: colors.glassStrong }]}
+              style={({ pressed }) => [
+                styles.accountPill,
+                !isDesktop && styles.accountPillCompact,
+                pressed && { backgroundColor: colors.glassStrong },
+              ]}
             >
               <Icon name="award" size={16} color={colors.accent} />
               <Text variant="smallStrong">{points}</Text>
               {isDesktop ? (
-                <Text variant="small" tone="muted">
-                  {levelFor(confirmedPoints(points, pending)).name}
-                </Text>
+                <>
+                  <Text variant="small" tone="muted">
+                    {levelFor(confirmedPoints(points, pending)).name}
+                  </Text>
+                  <View style={styles.avatar}>
+                    {profile?.avatar_path ? (
+                      <Image source={{ uri: avatarUrl(profile.avatar_path) }} style={styles.avatarImage} contentFit="cover" />
+                    ) : (
+                      <Icon name="user" size={14} color={colors.onAccent} />
+                    )}
+                  </View>
+                </>
               ) : null}
-              <View style={styles.avatar}>
-                {profile?.avatar_path ? (
-                  <Image source={{ uri: avatarUrl(profile.avatar_path) }} style={styles.avatarImage} contentFit="cover" />
-                ) : (
-                  <Icon name="user" size={14} color={colors.onAccent} />
-                )}
-              </View>
             </Pressable>
           ) : (
             <>
@@ -151,6 +137,12 @@ export function SiteHeader({ back }: { back?: boolean }) {
           )}
         </View>
       </Glass>
+      {user ? (
+        <ActivityBubble
+          centerX={barLayout && rightX !== null && heartLayout ? barLayout.x + rightX + heartLayout.x + heartLayout.width / 2 : null}
+          top={(barLayout?.y ?? 0) + (barLayout?.height ?? BAR_HEIGHT) + 6}
+        />
+      ) : null}
     </View>
   );
 }
@@ -245,7 +237,12 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     borderRadius: radius.pill,
     borderWidth: 1,
+    minWidth: 40,
+    justifyContent: 'center',
     borderColor: colors.glassBorder,
+  },
+  accountPillCompact: {
+    paddingRight: spacing.md,
   },
   avatar: {
     width: 28,
@@ -259,13 +256,6 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: '100%',
     height: '100%',
-  },
-  iconLink: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   noBorder: {
     borderWidth: 0,

@@ -1,3 +1,4 @@
+import type { ActivityCounts, ActivityEvent } from './activity';
 import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
@@ -40,6 +41,7 @@ import type {
   DiscoveryStatus,
   FactInput,
   GlobalRankedPlace,
+  LatLng,
   MapCity,
   MapPlace,
   PlaceCard,
@@ -860,6 +862,8 @@ export interface FeedPost {
   speed_tests: FeedSpeedTest[];
   /** The viewer follows the author. */
   author_followed: boolean;
+  like_count: number;
+  liked: boolean;
   repost_count: number;
   /** The viewer reposted the post. */
   reposted: boolean;
@@ -882,6 +886,8 @@ function feedPost({ post_key, total_count: _total, ...row }: FeedRow): FeedPost 
     author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
     photos: row.photos ?? [],
     author_followed: Boolean(row.author_followed),
+    like_count: Number(row.like_count ?? 0),
+    liked: Boolean(row.liked),
     repost_count: Number(row.repost_count ?? 0),
     reposted: Boolean(row.reposted),
     reposted_by_id: row.reposted_by_id ?? null,
@@ -913,11 +919,121 @@ export async function getFeedPost(postKey: string): Promise<FeedPost | null> {
   return row ? feedPost(row) : null;
 }
 
+export interface PostComment {
+  id: string;
+  user_id: string;
+  display_name: string;
+  avatar_path: string | null;
+  points: number;
+  points_pending: number;
+  is_guide: boolean;
+  body: string;
+  /** 'pending' only for the viewer's own comments while the filter or a person checks them. */
+  status: 'visible' | 'pending';
+  created_at: string;
+  /** The viewer wrote the comment or the post. */
+  can_delete: boolean;
+}
+
+/** Comments under a post, oldest first; empty for visitors without an account. */
+export async function getPostComments(postKey: string): Promise<PostComment[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_comments', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as PostComment[]).map((c) => ({ ...c, points: Number(c.points ?? 0), points_pending: Number(c.points_pending ?? 0) }));
+}
+
+/** Returns the new comment's id. It stays pending until the filter (or a person) has checked it. */
+export async function addPostComment(postKey: string, body: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('add_post_comment', { p_post: postKey, p_body: body });
+  throwIf(error);
+  return data as string;
+}
+
+export async function deletePostComment(commentId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('delete_post_comment', { p_comment: commentId });
+  throwIf(error);
+}
+
+/** Visible comment counts by post key; posts without comments are missing. */
+export async function getPostCommentCounts(postKeys: string[]): Promise<Map<string, number>> {
+  if (postKeys.length === 0) return new Map();
+  const { data, error } = await requireSupabase().rpc('get_post_comment_counts', { p_posts: postKeys });
+  throwIf(error);
+  return new Map(((data ?? []) as { post_key: string; comment_count: number }[]).map((r) => [r.post_key, Number(r.comment_count)]));
+}
+
+export interface PendingComment {
+  id: string;
+  post_key: string;
+  user_id: string;
+  display_name: string;
+  body: string;
+  ai_label: string | null;
+  ai_reason: string | null;
+  ai_checked_at: string | null;
+  created_at: string;
+  place_name: string | null;
+  retreat_name: string | null;
+}
+
+export async function adminGetPendingComments(): Promise<PendingComment[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_pending_comments');
+  throwIf(error);
+  return (data ?? []) as PendingComment[];
+}
+
+export async function adminDecideComment(commentId: string, decision: 'approve' | 'reject', reason: ModerationReason = 'rules'): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_decide_comment', { p_comment: commentId, p_decision: decision, p_reason: reason });
+  throwIf(error);
+}
+
 export async function setPostRepost(postKey: string, reposted: boolean): Promise<{ reposted: boolean; repost_count: number }> {
   const { data, error } = await requireSupabase().rpc('set_post_repost', { p_post: postKey, p_reposted: reposted });
   throwIf(error);
   const row = ((data ?? []) as { reposted: boolean; repost_count: number }[])[0];
   return { reposted: Boolean(row?.reposted), repost_count: Number(row?.repost_count ?? 0) };
+}
+
+/** Likes or unlikes a feed post (by its key); returns the new state. */
+export async function setPostLike(postKey: string, liked: boolean): Promise<{ liked: boolean; like_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_post_like', { p_post: postKey, p_liked: liked });
+  throwIf(error);
+  const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+  return { liked: Boolean(row?.liked), like_count: Number(row?.like_count ?? 0) };
+}
+
+/** Who liked a feed post, newest first; signed-in visitors only. */
+export async function getPostLikers(postKey: string): Promise<FollowMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_likers', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as FollowMember[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Activity: likes on your posts and photos, new followers
+// ---------------------------------------------------------------------------
+
+export async function getActivity(limit = 150): Promise<ActivityEvent[]> {
+  const { data, error } = await requireSupabase().rpc('get_activity', { p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as ActivityEvent[];
+}
+
+/** Likes and new followers since the activity was last opened. */
+export async function getActivityCounts(): Promise<ActivityCounts> {
+  const { data, error } = await requireSupabase().rpc('get_activity_counts');
+  throwIf(error);
+  const row = ((data ?? []) as ActivityCounts[])[0];
+  return { likes: Number(row?.likes ?? 0), follows: Number(row?.follows ?? 0) };
+}
+
+export async function markActivitySeen(): Promise<void> {
+  const { error } = await requireSupabase().rpc('mark_activity_seen');
+  throwIf(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -1424,10 +1540,18 @@ export async function createReport(
   body: string,
   kind: PlaceReport['kind'] = 'other',
   reason: PlaceReport['reason'] = null,
+  position: LatLng | null = null,
 ): Promise<void> {
   const { error } = await requireSupabase()
     .from('place_reports')
-    .insert({ user_id: userId, place_id: placeId, body: body.trim(), kind, ...(kind === 'no_work' ? { reason } : {}) });
+    .insert({
+      user_id: userId,
+      place_id: placeId,
+      body: body.trim(),
+      kind,
+      ...(kind === 'no_work' ? { reason } : {}),
+      ...(kind === 'location' && position ? { lat: position.lat, lng: position.lng } : {}),
+    });
   if (error?.code === '23505') return;
   throwIf(error);
 }
@@ -1606,6 +1730,15 @@ export async function adminGetReports(): Promise<(PlaceReport & { place: Place |
     .order('created_at', { ascending: false });
   throwIf(error);
   return (data ?? []) as (PlaceReport & { place: Place | null })[];
+}
+
+/** Moves the place's pin to where a "pin on the map" correction put it and resolves the correction. */
+export async function adminApplyReportPin(report: Pick<PlaceReport, 'id' | 'place_id'> & LatLng): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb.from('places').update({ lat: report.lat, lng: report.lng }).eq('id', report.place_id);
+  throwIf(error);
+  const { error: statusError } = await sb.from('place_reports').update({ status: 'resolved' }).eq('id', report.id);
+  throwIf(statusError);
 }
 
 export interface PendingPhoto {

@@ -349,6 +349,7 @@ export function wifiFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
 
   const [fee, feeTone] = pick(effectiveChoice('internet_fee', place.internet_fee, facts), {
     no: [s.internetFee_no, 'good'],
+    signup: [s.internetFee_signup, 'okay'],
     customers: [s.internetFee_customers, 'good'],
     yes: [s.internetFee_yes, 'okay'],
   });

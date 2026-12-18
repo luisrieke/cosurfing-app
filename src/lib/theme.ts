@@ -49,6 +49,8 @@ export const colors = {
   hourBusy: '#9FD6AE',
   hourTooBusy: '#EC8A3A',
   hourClosed: '#DDD8CE',
+  /** Rows the member has not seen yet, like Instagram's new notifications. */
+  unseenSoft: '#E6F0FA',
   /** Map pin rings for places the signed-in user reviewed (light) or reviewed with photos (dark). */
   mineReviewed: '#9BDB6F',
   mineWithPhotos: '#2F8551',
