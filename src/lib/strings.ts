@@ -1812,9 +1812,8 @@ export const strings = {
     firstReviews: (n: number) => (n === 1 ? 'First to review 1 place' : `First to review ${n} places`),
     notFound: 'This profile is not available.',
     signInToRead: 'Create a free account to read this review.',
-    stopAutoPublish: 'Stop auto-publish',
+    removeGuide: 'Remove Local Guide',
     openAvatar: 'Open profile photo',
-    allowAutoPublish: 'Allow auto-publish',
     // Instagram-style header and tabs
     statPhotos: 'Photos',
     statLikes: 'Likes',
@@ -2078,9 +2077,10 @@ export const strings = {
       removeGuide: 'Remove',
       removeConfirm: (name: string) => `Remove ${name} as Local Guide? Their new contributions will wait for review again. Nothing already live is removed.`,
       messageLabel: 'Message to them',
-      messageHint: 'Sent by email together with a short explanation of what Local Guides can do. Edit it to make it personal.',
-      defaultMessage: (name: string | null) =>
-        `${name ? `Thanks so much, ${name}. ` : 'Thanks so much. '}Your reviews and photos really help other remote workers find good places to work, so I made you a Local Guide on Cosurfing. I would love for you to keep sharing the places you work from.`,
+      messageHint:
+        'Opens the thank-you email. Below it the email explains that Local Guide is invite-only and that their contributions now go live without review. Edit it to make it personal.',
+      defaultMessage: () =>
+        `I wanted to write to you personally to say a big thank you. Every review you write helps someone find a place where they can actually get good work done, and yours are exactly the kind that make Cosurfing worth using: honest, careful and genuinely useful.\n\nSo I made you a Local Guide. It means a lot to me to have you on board.`,
       confirm: 'Make Local Guide and send',
       cancel: 'Cancel',
       needMessage: 'Write a short message (at least 3 characters).',

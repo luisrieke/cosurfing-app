@@ -319,35 +319,56 @@ export function newFollowerEmail(input: { site: string; name: string; followers:
   return { subject, html, text };
 }
 
-export function guideWelcomeEmail(input: { site: string; name: string; message: string; city: { name: string; slug: string } | null }): Email {
+const GUIDE_SIGN = 'With a lot of gratitude,\nLuis from Cosurfing';
+
+export function guideWelcomeEmail(input: { site: string; name: string; message: string; city: { name: string; slug: string } | null; profileUrl: string }): Email {
   const { site, city } = input;
-  const subject = 'You are now a Local Guide on Cosurfing';
+  const first = input.name.trim();
+  const subject = first ? `Thank you, ${first}: you are now a Cosurfing Local Guide` : 'Thank you: you are now a Cosurfing Local Guide';
   const url = city ? `${site}/${city.slug}/rate?src=email_live` : `${site}/`;
-  const what =
-    'What this means: your reviews, photos, place suggestions and edits now go live right away, without waiting for our review. Anything you still had waiting is live now. Your profile shows the Local Guide badge.';
-  const ask = 'Please keep it honest and only post photos you took yourself, without recognizable people.';
+  const why =
+    'Local Guide is not something anyone can sign up for. I only give it to a small group of people I trust a lot, or who have shown again and again that their reviews are of great quality. You are one of them.';
+  const perks = [
+    'Your reviews, photos, place suggestions and edits now go live right away, without waiting for my review.',
+    'Anything you still had waiting is already live.',
+    'Your profile and reviews carry the Local Guide badge, so other remote workers know they can rely on you.',
+  ];
+  const ask = 'All I ask is that you keep doing what you already do so well: stay honest, and only share photos you took yourself, without recognizable people.';
   const html = layout(
     site,
     p(escapeHtml(hello(input.name))) +
       p(`<span style="white-space:pre-line;">${escapeHtml(input.message)}</span>`) +
-      p(escapeHtml(what)) +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px 0;"><tr><td style="padding:16px 20px;background:#FBF1DC;border-radius:12px;border:1px solid #EED9AE;">
+        <p style="margin:0 0 8px 0;font-weight:600;">Why you</p>
+        <p style="margin:0;">${escapeHtml(why)}</p>
+      </td></tr></table>` +
+      p('<strong>What changes for you</strong>') +
+      `<ul style="margin:0 0 16px 0;padding-left:20px;">${perks.map((x) => `<li style="margin:0 0 8px 0;">${escapeHtml(x)}</li>`).join('')}</ul>` +
       p(escapeHtml(ask)) +
       button(city ? `Add places in ${city.name}` : 'Open Cosurfing', url) +
-      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
-    'You get this email once because we made you a Local Guide.',
+      p(`You can see your badge on <a href="${escapeHtml(input.profileUrl)}" style="color:#2A211A;font-weight:600;">your profile</a>. And if you ever have ideas or feedback, just reply to this email, I read every one.`) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(GUIDE_SIGN)}</span>`),
+    'You get this email once because you were made a Local Guide on Cosurfing.',
   );
   const text = [
     hello(input.name),
     '',
     input.message,
     '',
-    what,
+    'Why you',
+    why,
+    '',
+    'What changes for you',
+    ...perks.map((x) => `- ${x}`),
     '',
     ask,
     '',
     `${city ? `Add places in ${city.name}` : 'Open Cosurfing'}: ${url}`,
+    `Your profile: ${input.profileUrl}`,
     '',
-    SIGN,
+    'If you ever have ideas or feedback, just reply to this email, I read every one.',
+    '',
+    GUIDE_SIGN,
     operatorFooterText(site),
   ].join('\n');
   return { subject, html, text };
