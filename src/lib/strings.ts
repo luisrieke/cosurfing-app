@@ -459,6 +459,13 @@ export const strings = {
       category: 'Coworking 10, library, coliving and active space 8, other places 5.',
     },
     hardFacts: 'Hard facts',
+    hardFactsHint: 'The highlighted answer is what most people picked. Tap what you saw, tap again to undo.',
+    hardFactsSaving: 'Saving…',
+    hardFactsSaved: 'Saved',
+    hardFactsPending: 'Thanks! Others see your answers once they are checked.',
+    hardFactsError: 'Could not save your answer. Please try again.',
+    voteA11y: (fact: string, answer: string, n: number, mine: boolean) =>
+      `${fact}: ${answer}, ${n} ${n === 1 ? 'vote' : 'votes'}${mine ? ', your answer, tap to undo' : ''}`,
     wifiSpeed: 'Wi‑Fi speed',
     wifiMeasured: (down: number, up: number | null, n: number) =>
       `${Math.round(down)} Mbps down${up !== null ? ` · ${Math.round(up)} up` : ''} · median of ${n} ${n === 1 ? 'test' : 'tests'}`,
@@ -476,6 +483,13 @@ export const strings = {
     access_on_request: 'On request',
     access_application: 'Application only',
     access_members: 'Members only',
+    accessShort: {
+      open: 'Open to all',
+      registration: 'Registration',
+      on_request: 'On request',
+      application: 'Application',
+      members: 'Members only',
+    },
     applicationOnlyTitle: 'Application only',
     applicationOnlyBody:
       'You cannot book or drop in here. You have to apply and be accepted first.',
