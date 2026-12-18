@@ -131,6 +131,9 @@ select pg_temp.check('laptop valid', to_jsonb(public.laptop_hours_valid('{"mo":{
 select pg_temp.check('laptop specific w/o ranges', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"specific","ranges":[]}}')), 'false');
 select pg_temp.check('laptop bad mode', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"maybe"}}')), 'false');
 select pg_temp.check('laptop extra key', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"all","ranges":[[1,2]]}}')), 'false');
+select pg_temp.check('laptop busy', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"specific","ranges":[[480,720]],"busy":[[600,720]]}}')), 'true');
+select pg_temp.check('laptop empty busy', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"specific","ranges":[[480,720]],"busy":[]}}')), 'false');
+select pg_temp.check('laptop busy on all', to_jsonb(public.laptop_hours_valid('{"mo":{"mode":"all","busy":[[600,720]]}}')), 'false');
 
 select pg_temp.check('week ranges wrap', to_jsonb(public.hours_week_ranges(pg_temp.week('[[[480,1080]],[],[],[],[],[],[[1320,1560]]]'))::text),
   '"{[0,120),[480,1080),[9960,10080)}"');
