@@ -801,6 +801,9 @@ export interface PlaceReport {
   kind: PlaceReportKind;
   /** Set for kind 'no_work' only. */
   reason?: NoWorkReason | null;
+  /** Where the reporter moved the pin to; kind 'location' only. */
+  lat?: number | null;
+  lng?: number | null;
   status: 'open' | 'resolved';
   created_at: string;
 }
