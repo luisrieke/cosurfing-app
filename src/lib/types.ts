@@ -15,7 +15,7 @@ export type WifiCommunityValue = 'yes' | 'unreliable' | 'no';
 export type PowerValue = 'plenty' | 'some' | 'none' | 'unknown';
 export type FocusValue = 'great' | 'okay' | 'poor' | 'unknown';
 export type CallsValue = 'yes' | 'limited' | 'no' | 'unknown';
-export type InternetFeeValue = 'no' | 'yes' | 'customers' | 'unknown';
+export type InternetFeeValue = 'no' | 'signup' | 'customers' | 'yes' | 'unknown';
 export type YesNoUnknown = 'yes' | 'no' | 'unknown';
 /** How easy it is to get in: for everyone, after registering, or members only. */
 export type PlaceAccess = 'open' | 'registration' | 'on_request' | 'application' | 'members' | 'unknown';

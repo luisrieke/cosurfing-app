@@ -57,7 +57,7 @@ const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
  * choose from. Keep in sync with place_fact_value_ok.
  */
 export const CHOICE_FACT_VALUES = {
-  internet_fee: ['no', 'customers', 'yes'],
+  internet_fee: ['no', 'signup', 'customers', 'yes'],
   power_outlets: ['plenty', 'some', 'none'],
   focus: ['great', 'okay', 'poor'],
   calls: ['yes', 'limited', 'no'],
@@ -73,7 +73,7 @@ export function isChoiceFactKey(key: FactKey): key is ChoiceFactKey {
 export function choiceFactLabel(key: ChoiceFactKey, value: string): string {
   const s = strings.place;
   const labels: Record<ChoiceFactKey, Record<string, string>> = {
-    internet_fee: { no: s.internetFee_no, customers: s.internetFee_customers, yes: s.internetFee_yes },
+    internet_fee: { no: s.internetFee_no, signup: s.internetFee_signup, customers: s.internetFee_customers, yes: s.internetFee_yes },
     power_outlets: { plenty: s.power_plenty, some: s.power_some, none: s.power_none },
     focus: { great: s.focus_great, okay: s.focus_okay, poor: s.focus_poor },
     calls: { yes: s.calls_yes, limited: s.calls_limited, no: s.calls_no },
