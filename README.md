@@ -207,7 +207,7 @@ Email flow: join → confirmation email (48 h token) → confirm → entry `veri
 
 ## Free account
 
-Visitors: rankings, work scores, star averages and all hard facts. Written reviews are shown blurred and café cover photos only as previews; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a home city and three quick ratings.
+Visitors: rankings, work scores, star averages and all hard facts. Written reviews are shown blurred and café cover photos only as previews; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a name and home city, then whether to follow Luis Rieke (the founder). Members who onboarded earlier get the follow question once as a banner; the answer is stored in `user_metadata.founder_follow_asked_at`.
 Free account: every written review, full photos, detail ratings, speed tests, points and levels. There is no paid tier (the Plus subscription, the leaderboard and weekly streaks were removed in `20261215120000_remove_leaderboard_streaks_plus.sql`; `is_plus()` now simply means "signed in").
 
 Protection is server‑side: `get_place_reviews()` returns review bodies only to signed-in callers; detail ratings and `get_place_speed_tests()` need a signed-in caller. Full photos live in the **private** `place-photos` bucket (storage RLS allows approved photos of published places for everyone) with 24 px previews in the public `place-previews` bucket.
