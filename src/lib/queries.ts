@@ -1031,11 +1031,6 @@ export async function moderateContribution(input: {
   throwIf(error);
 }
 
-export async function setGuideRevoked(userId: string, revoked: boolean): Promise<void> {
-  const { error } = await requireSupabase().rpc('set_guide_revoked', { p_user: userId, p_revoked: revoked });
-  throwIf(error);
-}
-
 export async function updateDisplayName(userId: string, displayName: string): Promise<void> {
   const { error } = await requireSupabase()
     .from('profiles')

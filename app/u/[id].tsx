@@ -1,8 +1,9 @@
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { MakeGuideForm } from '@/components/admin/MakeGuideForm';
 import { FollowButton } from '@/components/follow/FollowButton';
 import { FollowListModal } from '@/components/follow/FollowListModal';
 import { ImageViewer } from '@/components/ImageViewer';
@@ -35,6 +36,7 @@ import { localIsoDate } from '@/lib/retreats';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
 import {
+  adminRemoveLocalGuide,
   getFollowInfo,
   getProfileCheckIns,
   getProfilePhotos,
@@ -43,7 +45,6 @@ import {
   getProfileTrips,
   getPublicProfile,
   getUserCollections,
-  setGuideRevoked,
   setPhotoLike,
   unlockReview,
 } from '@/lib/queries';
@@ -124,6 +125,8 @@ function ProfileScreen({ userId }: { userId: string }) {
   );
   const mapRef = useRef<MapHandle>(null);
   const [revoking, setRevoking] = useState(false);
+  const [composingGuide, setComposingGuide] = useState(false);
+  const [guideNote, setGuideNote] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState<string | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
@@ -190,14 +193,26 @@ function ProfileScreen({ userId }: { userId: string }) {
   const links = visibleProfileLinks(person.links);
   const collectionRows = collections.data ?? [];
 
-  const toggleRevoke = async () => {
-    setRevoking(true);
-    try {
-      await setGuideRevoked(person.id, !person.guide_revoked);
-      await profile.refetch();
-    } finally {
-      setRevoking(false);
+  const removeGuide = () => {
+    const run = async () => {
+      setRevoking(true);
+      try {
+        await adminRemoveLocalGuide(person.id);
+        setGuideNote(null);
+        await profile.refetch();
+      } finally {
+        setRevoking(false);
+      }
+    };
+    const question = strings.admin.members.removeConfirm(person.display_name);
+    if (Platform.OS === 'web') {
+      if (window.confirm(question)) void run();
+      return;
     }
+    Alert.alert(question, undefined, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.profile.removeGuide, style: 'destructive', onPress: () => void run() },
+    ]);
   };
 
   const unlock = async (reviewId: string) => {
@@ -363,15 +378,40 @@ function ProfileScreen({ userId }: { userId: string }) {
           />
           {!own ? <ReportButton type="profile" id={person.id} /> : null}
         </View>
-        {isAdmin ? (
-          <Button
-            title={person.guide_revoked ? strings.profile.allowAutoPublish : strings.profile.stopAutoPublish}
-            variant="ghost"
-            size="sm"
-            loading={revoking}
-            onPress={() => void toggleRevoke()}
-            style={styles.selfStart}
-          />
+        {guideNote ? <Notice tone="success" body={guideNote} /> : null}
+        {isAdmin && !own ? (
+          composingGuide ? (
+            <MakeGuideForm
+              userId={person.id}
+              onDone={() => {
+                setComposingGuide(false);
+                setGuideNote(strings.admin.members.done(person.display_name));
+                void profile.refetch();
+              }}
+              onCancel={() => setComposingGuide(false)}
+            />
+          ) : person.is_guide ? (
+            <Button
+              title={strings.profile.removeGuide}
+              icon="x"
+              variant="ghost"
+              size="sm"
+              loading={revoking}
+              onPress={removeGuide}
+              style={styles.selfStart}
+            />
+          ) : (
+            <Button
+              title={strings.admin.members.makeGuide}
+              icon="award"
+              size="sm"
+              onPress={() => {
+                setGuideNote(null);
+                setComposingGuide(true);
+              }}
+              style={styles.selfStart}
+            />
+          )
         ) : null}
 
         <CollectionHighlights collections={collectionRows} />
