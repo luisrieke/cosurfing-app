@@ -52,7 +52,18 @@ export function CollectionList({ userId, own }: { userId: string; own: boolean }
         rows.map((c) => (
           <Pressable key={c.id} style={styles.row} onPress={() => router.push(collectionHref(c.slug))} accessibilityRole="link">
             {c.cover_preview_path ? (
-              <Image source={{ uri: previewUrl(c.cover_preview_path) }} style={styles.cover} contentFit="cover" accessibilityIgnoresInvertColors />
+              <View style={styles.cover}>
+                <Image source={{ uri: previewUrl(c.cover_preview_path) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
+                {c.cover_full_url ? (
+                  <Image
+                    source={{ uri: c.cover_full_url }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                    transition={150}
+                    accessibilityIgnoresInvertColors
+                  />
+                ) : null}
+              </View>
             ) : (
               <View style={[styles.cover, styles.coverEmpty]}>
                 <Icon name="folder" size={22} color={colors.accent} />
@@ -132,7 +143,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.sm,
   },
-  cover: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.bgMuted },
+  cover: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.bgMuted, overflow: 'hidden' },
   coverEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cafeSoft },
   text: { flex: 1, gap: 2 },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },

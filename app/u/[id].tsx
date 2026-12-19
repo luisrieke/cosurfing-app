@@ -10,6 +10,7 @@ import { FollowListModal } from '@/components/follow/PeopleListModal';
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
 import { CheckInsList } from '@/components/profile/CheckInsList';
+import { CollectionStory } from '@/components/profile/CollectionStory';
 import { PhotoGrid } from '@/components/profile/PhotoGrid';
 import { PhotoPostViewer } from '@/components/profile/PhotoPostViewer';
 import { TravelsTab } from '@/components/profile/TravelsTab';
@@ -141,6 +142,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [story, setStory] = useState<string | null>(null);
 
   const markers = useMemo(
     () =>
@@ -423,7 +425,7 @@ function ProfileScreen({ userId }: { userId: string }) {
           )
         ) : null}
 
-        <CollectionHighlights collections={collectionRows} />
+        <CollectionHighlights collections={collectionRows} onOpen={setStory} />
       </View>
 
       <FollowListModal userId={person.id} kind={followList} onClose={() => setFollowList(null)} onChange={() => void follow.refetch()} />
@@ -577,6 +579,19 @@ function ProfileScreen({ userId }: { userId: string }) {
           </View>
         )
       ) : null}
+
+      <CollectionStory
+        slug={story}
+        onClose={() => setStory(null)}
+        onOpenPlace={(placeSlug) => {
+          setStory(null);
+          router.push(`/place/${placeSlug}`);
+        }}
+        onOpenList={(slug) => {
+          setStory(null);
+          router.push(`/collections/${slug}`);
+        }}
+      />
 
       <PhotoPostViewer
         photos={photoRows}

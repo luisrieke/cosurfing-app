@@ -690,6 +690,9 @@ export interface UserCollection {
   hidden: boolean;
   updated_at: string;
   cover_preview_path: string | null;
+  cover_full_path: string | null;
+  /** Signed URL of the full cover photo, null when it could not be signed. */
+  cover_full_url: string | null;
 }
 
 export interface ProfilePlace {
@@ -1148,6 +1151,9 @@ export interface CollectionPlace {
   review_count: number;
   download_median_mbps: number | null;
   cover_preview_path: string | null;
+  cover_full_path: string | null;
+  /** The place's five best photos, best first. `full_path` needs a signed URL (`signedPhotoUrls`). */
+  photos: { preview_path: string; full_path: string }[];
   note: string | null;
   added_at: string;
 }

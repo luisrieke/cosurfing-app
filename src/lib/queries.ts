@@ -819,7 +819,13 @@ export async function setPhotoLike(photoId: string, liked: boolean): Promise<{ l
 export async function getUserCollections(userId: string): Promise<UserCollection[]> {
   const { data, error } = await requireSupabase().rpc('get_user_collections', { p_user: userId });
   throwIf(error);
-  return ((data ?? []) as UserCollection[]).map((c) => ({ ...c, place_count: Number(c.place_count) }));
+  const rows = (data ?? []) as Omit<UserCollection, 'cover_full_url'>[];
+  const signed = await signedPhotoUrls(rows.map((c) => c.cover_full_path).filter((p): p is string => Boolean(p)));
+  return rows.map((c) => ({
+    ...c,
+    place_count: Number(c.place_count),
+    cover_full_url: c.cover_full_path ? (signed.get(c.cover_full_path) ?? null) : null,
+  }));
 }
 
 export async function getProfilePlaces(userId: string): Promise<ProfilePlace[]> {
@@ -1281,7 +1287,8 @@ function collectionError(error: { message: string } | null): void {
 export async function getCollection(slug: string): Promise<Collection | null> {
   const { data, error } = await requireSupabase().rpc('get_collection', { p_slug: slug });
   throwIf(error);
-  return (data as Collection | null) ?? null;
+  const collection = (data as Collection | null) ?? null;
+  return collection ? { ...collection, places: collection.places.map((p) => ({ ...p, photos: p.photos ?? [] })) } : null;
 }
 
 export async function getMyCollectionsForPlace(placeId: string): Promise<CollectionChoice[]> {

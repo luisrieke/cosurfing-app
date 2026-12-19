@@ -26,11 +26,18 @@ function useShareCollection(ownerName: string) {
   return { copied, share };
 }
 
-function Cover({ path, size }: { path: string | null; size: number }) {
+function Cover({ collection, size }: { collection: UserCollection; size: number }) {
+  const preview = collection.cover_preview_path;
   return (
     <View style={[styles.cover, { width: size, height: size, borderRadius: size / 2 }]}>
-      {path ? (
-        <Image source={{ uri: previewUrl(path) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {preview ? (
+        <>
+          {/* The preview is a 24px placeholder: blurred it reads as a soft colour wash, not as pixels. */}
+          <Image source={{ uri: previewUrl(preview) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
+          {collection.cover_full_url ? (
+            <Image source={{ uri: collection.cover_full_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          ) : null}
+        </>
       ) : (
         <Icon name="bookmark" size={Math.round(size * 0.38)} color={colors.accent} />
       )}
@@ -38,9 +45,8 @@ function Cover({ path, size }: { path: string | null; size: number }) {
   );
 }
 
-/** Round collection covers under the bio, like story highlights. */
-export function CollectionHighlights({ collections }: { collections: UserCollection[] }) {
-  const router = useRouter();
+/** Round collection covers under the bio, like story highlights: a tap plays the collection as a story. */
+export function CollectionHighlights({ collections, onOpen }: { collections: UserCollection[]; onOpen: (slug: string) => void }) {
   if (collections.length === 0) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlights}>
@@ -48,12 +54,12 @@ export function CollectionHighlights({ collections }: { collections: UserCollect
         <Pressable
           key={c.id}
           style={styles.highlight}
-          onPress={() => router.push(collectionPath(c.slug) as never)}
-          accessibilityRole="link"
-          accessibilityLabel={c.title}
+          onPress={() => onOpen(c.slug)}
+          accessibilityRole="button"
+          accessibilityLabel={`${c.title}: ${strings.collections.playStory}`}
         >
           <View style={styles.ring}>
-            <Cover path={c.cover_preview_path} size={64} />
+            <Cover collection={c} size={64} />
           </View>
           <Text variant="caption" numberOfLines={1} align="center" style={styles.highlightLabel}>
             {c.title}
@@ -87,7 +93,7 @@ export function CollectionsTab({ collections, own, ownerName }: { collections: U
             onPress={() => router.push(collectionPath(c.slug) as never)}
             accessibilityRole="link"
           >
-            <Cover path={c.cover_preview_path} size={56} />
+            <Cover collection={c} size={56} />
             <View style={styles.rowText}>
               <Text variant="bodyStrong" numberOfLines={1}>
                 {c.title}
@@ -136,8 +142,8 @@ const styles = StyleSheet.create({
   ring: {
     padding: 3,
     borderRadius: 40,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
+    borderWidth: 2,
+    borderColor: colors.sunny,
   },
   highlightLabel: {
     width: 76,
