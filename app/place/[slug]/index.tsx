@@ -45,7 +45,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SaveButton } from '@/components/SaveButton';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
-import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
+import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text, Toast } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
@@ -1127,6 +1127,7 @@ export default function PlaceScreen() {
           void dismissInterstitial();
         }}
       />
+      <Toast message={factVoting.status === 'saved' ? strings.place.hardFactsSavedToast : null} />
     </View>
   );
 }

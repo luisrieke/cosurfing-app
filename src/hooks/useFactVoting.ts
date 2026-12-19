@@ -40,11 +40,11 @@ export function useFactVoting(
         .then(async () => {
           open.current -= 1;
           if (open.current > 0) return;
-          await reload(true);
           const error = failed.current;
           failed.current = false;
           setStatus(error ? 'error' : 'saved');
-          if (!error) fade.current = setTimeout(() => setStatus('idle'), 2500);
+          if (!error) fade.current = setTimeout(() => setStatus('idle'), 2000);
+          await reload(true);
         });
     },
     [placeId, setEntries, reload],
