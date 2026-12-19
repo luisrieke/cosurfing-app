@@ -2948,6 +2948,19 @@ export const strings = {
     editSaving: 'Saving…',
     editSaved: 'Saved. Thanks for keeping the hours up to date!',
     editSavedPending: 'Saved. Thanks! We check changes from new members before they go live.',
+    photoTitle: 'Or upload a photo',
+    photoHint: 'Take a photo of the opening hours sign. We read the hours from it and update them for you.',
+    photoAdd: 'Upload photo of opening hours',
+    photoUploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
+    photoSaved: (n: number) =>
+      n === 1
+        ? 'Thanks, your photo is live. We read the hours from it, they update within a minute.'
+        : `Thanks, your ${n} photos are live. We read the hours from them, they update within a minute.`,
+    photoSavedPending: (n: number) =>
+      n === 1
+        ? 'Thanks, your photo is in. After a quick check we read the hours from it.'
+        : `Thanks, your ${n} photos are in. After a quick check we read the hours from them.`,
+    photoLimit: 'You can upload up to 10 opening hours photos per place. Remove an older one first.',
     reviewReasons: {
       comment: 'contains a note',
       fallback: 'contains alternatives (“||”)',
