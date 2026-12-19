@@ -1460,6 +1460,7 @@ export const strings = {
     movePin: 'Move pin',
     movePinHint: 'Drag the map until the pin sits on the entrance, then confirm.',
     confirmPin: 'Confirm pin',
+    nearbyPlace: (name: string) => `Already on the map: ${name}`,
     pinMoved: 'You moved the pin. It will be saved here.',
     backToGps: 'Back to GPS',
     gpsNoCity: 'There is no Cosurfing city near you yet. Pick the city below.',
