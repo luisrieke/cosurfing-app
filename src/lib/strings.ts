@@ -1432,6 +1432,7 @@ export const strings = {
     hotelHint:
       'A hotel lobby. If you ask nicely, you might be allowed to work here with a laptop, but that is not confirmed until someone reviews it.',
     pinWorkForbidden: (name: string) => `${name}, working from here is not allowed`,
+    pinStack: (names: string, n: number) => `${n} places at this spot: ${names}`,
     noWorkTitle: {
       not_allowed: 'Working here is not allowed',
       no_seating: 'No seats or tables to work at',
@@ -1499,6 +1500,7 @@ export const strings = {
     movePinHint: 'Drag the map until the pin sits on the entrance, then confirm.',
     confirmPin: 'Confirm pin',
     nearbyPlace: (name: string) => `Already on the map: ${name}`,
+    atPin: (names: string) => `Already at the pin: ${names}`,
     pinMoved: 'You moved the pin. It will be saved here.',
     backToGps: 'Back to GPS',
     gpsNoCity: 'There is no Cosurfing city near you yet. Pick the city below.',
