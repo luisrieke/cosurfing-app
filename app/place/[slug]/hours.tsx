@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { type GridUpdate, HoursGridEditor } from '@/components/hours';
+import { MenuGallery } from '@/components/place/PlaceSections';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Button, CategoryBadge, EmptyState, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
@@ -26,10 +27,11 @@ import {
   type WeeklyHours,
 } from '@/lib/hours';
 import { placeHref, withFrom } from '@/lib/mapReturn';
-import { getMyFacts, getPlaceBySlug, savePlaceFacts } from '@/lib/queries';
+import { deletePlaceMenu, MAX_MENU_PHOTOS_PER_UPLOAD, MenuLimitError, pickImages, uploadPlaceMenu } from '@/lib/photoUpload';
+import { getMyFacts, getPlaceBySlug, getPlaceMenus, savePlaceFacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { FactInput } from '@/lib/types';
+import type { FactInput, PlaceMenu } from '@/lib/types';
 
 export default function HoursRoute() {
   const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
@@ -48,6 +50,11 @@ function HoursScreen({ slug }: { slug: string }) {
   const place = placeQuery.data ?? null;
   const myFactsQuery = useQuery(`my-facts:${place?.id}:${user?.id}`, () => getMyFacts(user!.id, place!.id), Boolean(place && user));
   const mine = myFactsQuery.data;
+  const menusQuery = useQuery(`menus:${place?.id}:${user?.id}`, () => getPlaceMenus(place!.id), Boolean(place && user));
+  const myHoursPhotos = (menusQuery.data ?? []).filter((m) => m.kind === 'hours' && m.is_own);
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photosSaved, setPhotosSaved] = useState(0);
 
   const [grid, setGrid] = useState<HourGrid | null>(null);
   const [edited, setEdited] = useState<Set<DayKey>>(() => new Set());
@@ -172,6 +179,39 @@ function HoursScreen({ slug }: { slug: string }) {
     setGrid(null);
   };
 
+  const uploadPhotos = async () => {
+    if (!user) return;
+    setPhotoError(null);
+    setPhotosSaved(0);
+    let done = 0;
+    try {
+      const { uris, skipped } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setPhotoBusy(h.photoUploading(1, count)));
+      if (uris.length === 0) return;
+      if (skipped > 0) setPhotoError(strings.photos.skipped(MAX_MENU_PHOTOS_PER_UPLOAD, skipped));
+      for (const uri of uris) {
+        setPhotoBusy(h.photoUploading(done + 1, uris.length));
+        await uploadPlaceMenu(place.id, user.id, uri, 'hours');
+        done += 1;
+      }
+    } catch (e) {
+      setPhotoError(e instanceof MenuLimitError ? h.photoLimit : e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setPhotoBusy(null);
+      setPhotosSaved(done);
+      if (done > 0) void menusQuery.refetch(true);
+    }
+  };
+
+  const removePhoto = async (m: PlaceMenu) => {
+    setPhotoError(null);
+    try {
+      await deletePlaceMenu(m);
+      void menusQuery.refetch(true);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    }
+  };
+
   return (
     <Screen>
       <Head>
@@ -192,6 +232,28 @@ function HoursScreen({ slug }: { slug: string }) {
         {ownHours || (ownLaptop && !coliving) ? (
           <Button title={he.reviewRemove} icon="x" variant="ghost" size="sm" disabled={busy} onPress={removeMine} style={styles.selfStart} />
         ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <Text variant="bodyStrong">{h.photoTitle}</Text>
+        <Text tone="muted">{h.photoHint}</Text>
+        {myHoursPhotos.length > 0 ? (
+          <MenuGallery kind="hours" showHint={false} menus={myHoursPhotos} onDelete={removePhoto} canDelete={() => true} />
+        ) : null}
+        {photoError ? <Notice tone="danger" body={photoError} /> : null}
+        {photosSaved > 0 ? (
+          <Notice tone="success" body={isAdmin || isLocalGuide ? h.photoSaved(photosSaved) : h.photoSavedPending(photosSaved)} />
+        ) : null}
+        <Button
+          title={photoBusy ?? h.photoAdd}
+          icon="camera"
+          variant="secondary"
+          size="sm"
+          loading={photoBusy !== null}
+          disabled={photoBusy !== null}
+          onPress={uploadPhotos}
+          style={styles.selfStart}
+        />
       </View>
 
       {myFactsQuery.error ? <Notice tone="danger" body={myFactsQuery.error.message} /> : null}

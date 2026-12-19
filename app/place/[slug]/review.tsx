@@ -8,10 +8,11 @@ import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/compone
 import { RequireAuth } from '@/components/RequireAuth';
 import { RewardSummary } from '@/components/RewardSummary';
 import { InviteToReview } from '@/components/place/InviteToReview';
-import { MenuGallery } from '@/components/place/PlaceSections';
+import { FactVotePanel, MenuGallery } from '@/components/place/PlaceSections';
 import { Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, ProgressBar, Screen, Skeleton, Text, TopBar } from '@/components/ui';
+import { useFactVoting } from '@/hooks/useFactVoting';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -36,7 +37,6 @@ import {
   FACT_KEYS,
   dayPassCurrency,
   factAppliesTo,
-  factChoices,
   meetingRoomCurrency,
   summarizeFacts,
   type FactSummary,
@@ -61,7 +61,7 @@ import {
   getPlaceMenus,
   getPlacesToRate,
   parseOpeningHoursText,
-  savePlaceFacts,
+  savePlaceFact,
   upsertReview,
 } from '@/lib/queries';
 import { factsReward, POINTS, reviewReward } from '@/lib/points';
@@ -104,8 +104,19 @@ const EMPTY: ReviewInput = {
   calls_ok: null,
 };
 
+/** Facts typed into the form and saved with the review; every other fact is a chip that saves on tap. */
+const TYPED_FACT_KEYS = [
+  'opening_hours',
+  'laptop_hours',
+  'day_pass',
+  'week_pass',
+  'month_pass',
+  'meeting_room_hour',
+  'meeting_room_details',
+] as const satisfies readonly FactKey[];
+const isTypedFact = (key: FactKey): boolean => (TYPED_FACT_KEYS as readonly FactKey[]).includes(key);
+
 interface FactDraft {
-  choices: FactInput;
   /** Structured hours; null = no answer (yet). */
   hours: WeeklyHours | null;
   /** An earlier free-text answer, kept as is until it is converted or removed. */
@@ -131,7 +142,7 @@ const amountText = (v: FactValue | undefined): string =>
 const PASS_DRAFT_FIELD = { day_pass: 'dayPass', week_pass: 'weekPass', month_pass: 'monthPass' } as const;
 const PASS_NOTE_FIELD = { day_pass: 'dayNote', week_pass: 'weekNote', month_pass: 'monthNote' } as const;
 /** Price facts: menu photos sit after the last of these on the review form. */
-const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass', 'price_range'];
+const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass'];
 const noteText = (v: FactValue | undefined): string => (v && typeof v === 'object' && 'note' in v && typeof v.note === 'string' ? v.note : '');
 const isPassKey = (key: FactKey): key is keyof typeof PASS_DRAFT_FIELD => key in PASS_DRAFT_FIELD;
 
@@ -140,9 +151,8 @@ function passText(v: FactValue | undefined): string {
 }
 
 function toDraft(input: FactInput): FactDraft {
-  const { opening_hours, laptop_hours, day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details, ...choices } = input;
+  const { opening_hours, laptop_hours, day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details } = input;
   return {
-    choices,
     hours: isWeeklyHours(opening_hours) ? normalizeWeek(opening_hours) : null,
     legacyHours: typeof opening_hours === 'string' ? opening_hours : null,
     laptop: isLaptopHours(laptop_hours) ? fullLaptopWeek(laptop_hours) : null,
@@ -182,12 +192,8 @@ function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): Fac
         : null;
     case 'meeting_room_details':
       return typeof v === 'string' ? { ...draft, meetingDetails: v } : null;
-    case 'price_range':
-      return typeof v === 'number'
-        ? { ...draft, choices: { ...draft.choices, price_range: Math.min(4, Math.max(1, Math.round(v))) } }
-        : null;
     default:
-      return { ...draft, choices: { ...draft.choices, [f.key]: v } };
+      return null;
   }
 }
 
@@ -208,7 +214,7 @@ function sameFactValue(a: FactDraft, b: FactDraft, key: FactKey): boolean {
     const note = (d: FactDraft) => d[PASS_NOTE_FIELD[key]].trim();
     return amount(a) === amount(b) && note(a) === note(b);
   }
-  return a.choices[key] === b.choices[key];
+  return false;
 }
 
 type ConfirmState = { next: FactDraft } | 'confirmed' | null;
@@ -282,9 +288,7 @@ export default function ReviewRoute() {
     rating: ratingParam,
     src,
     from,
-    more: moreParam,
-  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string; more?: string }>();
-  const more = moreParam === '1';
+  } = useLocalSearchParams<{ slug: string; queue?: string; of?: string; rating?: string; src?: string; from?: string }>();
   // Places the visitor picked on the "which places do you know?" screen, still to review after this one.
   const queue = (queueParam ?? '').split(',').filter(Boolean);
   const total = Math.max(queue.length + 1, Number(of) || 0);
@@ -299,19 +303,10 @@ export default function ReviewRoute() {
   if (startRating) params.set('rating', String(startRating));
   if (src) params.set('src', src);
   if (from === FROM_MAP) params.set('from', from);
-  if (more) params.set('more', '1');
   const search = params.toString() ? `?${params.toString()}` : '';
   return (
     <RequireAuth title={strings.review.title} message={strings.place.signInToReview} redirect={`/place/${slug}/review${search}`}>
-      <ReviewScreen
-        key={`${slug}:${more ? 'more' : 'review'}`}
-        slug={slug!}
-        queue={queue}
-        total={total}
-        startRating={startRating}
-        source={source}
-        more={more}
-      />
+      <ReviewScreen key={slug} slug={slug!} queue={queue} total={total} startRating={startRating} source={source} />
     </RequireAuth>
   );
 }
@@ -322,15 +317,12 @@ function ReviewScreen({
   total,
   startRating,
   source,
-  more,
 }: {
   slug: string;
   queue: string[];
   total: number;
   startRating: number;
   source: ReviewSource;
-  /** Second pass after the thank-you screen: only the detail ratings and facts. */
-  more: boolean;
 }) {
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -344,26 +336,12 @@ function ReviewScreen({
       params: { slug: nextSlug, queue: queue.slice(1).join(','), of: String(total), src: source, ...(from === FROM_MAP ? { from } : {}) },
     });
   };
-  const askMore = () => {
-    router.replace({
-      pathname: '/place/[slug]/review',
-      params: {
-        slug,
-        ...(inQueue ? { queue: queue.join(','), of: String(total) } : {}),
-        src: source,
-        more: '1',
-        ...(from === FROM_MAP ? { from } : {}),
-      },
-    });
-  };
   const { user, profile, refresh, isAdmin, isLocalGuide } = useAuth();
   const photosGoLive = isAdmin || isLocalGuide;
   const placeQuery = useQuery(`place:${slug}`, () => getPlaceBySlug(slug));
   const place = placeQuery.data ?? null;
   const mineQuery = useQuery(`my-review:${place?.id}:${user?.id}`, () => getMyReview(user!.id, place!.id), Boolean(place && user));
   const own = mineQuery.data ?? null;
-  // Without a saved review there is nothing to add to, so fall back to the full form.
-  const focused = more && Boolean(own);
 
   const [form, setForm] = useState<ReviewInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -388,6 +366,7 @@ function ReviewScreen({
 
   const myFactsQuery = useQuery(`my-facts:${place?.id}:${user?.id}`, () => getMyFacts(user!.id, place!.id), Boolean(place && user));
   const factsQuery = useQuery(`facts:${place?.id}`, () => getPlaceFacts(place!.id), Boolean(place));
+  const factVoting = useFactVoting(place?.id, factsQuery.setData, factsQuery.refetch);
   const [facts, setFacts] = useState<FactDraft>(() => toDraft({}));
   const [factError, setFactError] = useState<{ key: FactKey; message: string } | null>(null);
   const [factsHydrated, setFactsHydrated] = useState(false);
@@ -503,7 +482,7 @@ function ReviewScreen({
       setError(strings.review.minBody);
       return;
     }
-    const factInput: FactInput = { ...facts.choices };
+    const factInput: FactInput = {};
     const e = strings.hours.editor;
     if (facts.hours) {
       const bad = weekError(facts.hours);
@@ -593,12 +572,20 @@ function ReviewScreen({
     try {
       const first = !own && place.review_count === 0;
       await upsertReview(user.id, place.id, form, source);
-      // Only replace the stored facts once we know what they were, so a failed load never wipes them.
-      if (factsHydrated) await savePlaceFacts(place.id, factInput);
       const before = myFactsQuery.data ?? {};
-      const newFacts = factsHydrated
-        ? (Object.keys(factInput) as FactKey[]).filter((k) => factInput[k] !== undefined && before[k] === undefined).length
-        : 0;
+      // Chip facts are already saved on tap; only typed facts that changed go out here, one by one, so
+      // nothing else is touched. Skipped until we know what was stored, so a failed load never wipes them.
+      if (factsHydrated) {
+        for (const key of TYPED_FACT_KEYS) {
+          const next = factInput[key] ?? null;
+          if (JSON.stringify(next) !== JSON.stringify(before[key] ?? null)) await savePlaceFact(place.id, key, next);
+        }
+      }
+      const answered = new Set<FactKey>((Object.keys(factInput) as FactKey[]).filter((k) => factInput[k] !== undefined));
+      for (const e of factsQuery.data ?? []) {
+        if (e.is_own && !e.pending_delete && e.status !== 'rejected') answered.add(e.key);
+      }
+      const newFacts = factsHydrated ? [...answered].filter((k) => before[k] === undefined).length : 0;
       const info: SavedReview = { isNew: !own, bodyText: form.body, first, newFacts };
       setSaved(info);
       if (photos.length > 0) await uploadPhotos(info, photos);
@@ -726,7 +713,7 @@ function ReviewScreen({
     }
   };
 
-  if (placeQuery.loading || (more && !hydrated && !mineQuery.error)) {
+  if (placeQuery.loading) {
     return (
       <Screen>
         <TopBar title={strings.review.title} onBack={back} />
@@ -764,20 +751,15 @@ function ReviewScreen({
       ? reviewReward({ body: done.bodyText, first: done.first, photos: done.photosSent, facts: done.newFacts })
       : factsReward(done.newFacts);
     return (
-      <Screen>
+      // Its own key, so the thank-you screen starts at the top instead of where the form was scrolled to.
+      <Screen key="done">
         <Head>
           <title>{`${strings.review.saved} · Cosurfing`}</title>
         </Head>
         <TopBar title={place.name} onBack={() => router.replace(placeHref(slug, from))} />
         <View style={styles.thanks}>
           <Text variant="title">
-            {focused
-              ? strings.review.moreSaved
-              : photosGoLive
-                ? strings.review.saved
-                : done.isNew
-                  ? strings.review.savedPending
-                  : strings.review.editPendingNote}
+            {photosGoLive ? strings.review.saved : done.isNew ? strings.review.savedPending : strings.review.editPendingNote}
           </Text>
         </View>
         {reward ? (
@@ -789,7 +771,6 @@ function ReviewScreen({
             points={profile?.points ?? reward.total}
             pending={profile?.points_pending ?? 0}
             note={done.first && !photosGoLive ? strings.review.rewardPending : null}
-            onContributeMore={done.isNew ? askMore : undefined}
             onProfile={user ? () => router.push(`/u/${user.id}`) : undefined}
           />
         ) : null}
@@ -800,7 +781,20 @@ function ReviewScreen({
             body={done.photoFailReason ? `${strings.review.photosFailed(done.photosFailed)} ${done.photoFailReason}` : strings.review.photosFailed(done.photosFailed)}
           />
         ) : null}
-        {user && !focused ? <InviteToReview slug={slug} placeName={place.name} inviterId={user.id} /> : null}
+        {user ? <InviteToReview slug={slug} placeName={place.name} inviterId={user.id} /> : null}
+
+        <View style={styles.card}>
+          <View style={styles.block}>
+            <View style={styles.labelRow}>
+              <Text variant="heading">{strings.review.knowMoreTitle}</Text>
+              <PointsHint text={strings.review.pointsHintFacts} />
+            </View>
+            <Text variant="small" tone="muted">
+              {strings.review.knowMoreHint}
+            </Text>
+          </View>
+          <FactVotePanel place={place} voting={{ entries: factsQuery.data ?? [], onVote: factVoting.vote }} status={factVoting.status} />
+        </View>
 
         {nextSlug ? (
           <>
@@ -865,7 +859,7 @@ function ReviewScreen({
 
   const web = place.web_facts ?? {};
   const summaries = summarizeFacts(web, factsQuery.data ?? []);
-  const factKeys = FACT_KEYS.filter(
+  const factKeys = FACT_KEYS.filter(isTypedFact).filter(
     (k) => factAppliesTo(k, place.category) || summaries.some((s) => s.key === k) || myFactsQuery.data?.[k] !== undefined,
   );
   const lastPriceKey = [...factKeys].reverse().find((k) => PRICE_FACT_KEYS.includes(k)) ?? null;
@@ -899,13 +893,6 @@ function ReviewScreen({
     return state !== null && state !== 'confirmed';
   });
   const he = strings.hours.editor;
-  const setChoice = (key: FactKey, value: FactValue) =>
-    setFacts((f) => {
-      const choices = { ...f.choices };
-      if (choices[key] === value) delete choices[key];
-      else choices[key] = value;
-      return { ...f, choices };
-    });
 
   const columns = gridWidth > 0 ? Math.max(THUMB_MIN_COLUMNS, Math.floor((gridWidth + THUMB_GAP) / (THUMB_TARGET + THUMB_GAP))) : 0;
   const thumbSize = columns > 0 ? Math.floor((gridWidth - THUMB_GAP * (columns - 1)) / columns) : THUMB_TARGET;
@@ -1022,11 +1009,9 @@ function ReviewScreen({
         ? pendingPhotos.length > 0
           ? strings.review.photosRetry(pendingPhotos.length)
           : strings.review.photosDone
-        : focused
-          ? strings.review.moreSubmit
-          : own
-            ? strings.review.update
-            : strings.review.submit;
+        : own
+          ? strings.review.update
+          : strings.review.submit;
   // While photos upload the button stays visible with its count instead of turning into a bare spinner.
   const submitButton = (
     <>
@@ -1050,7 +1035,7 @@ function ReviewScreen({
       <Head>
         <title>{`Review · ${place.name} · Cosurfing`}</title>
       </Head>
-      <TopBar title={focused ? strings.review.moreTitle : own ? strings.place.editReview : strings.place.writeReview} onBack={back} />
+      <TopBar title={own ? strings.place.editReview : strings.place.writeReview} onBack={back} />
       <View style={styles.intro}>
         {inQueue ? (
           <Text variant="smallStrong" tone="accent">
@@ -1073,15 +1058,7 @@ function ReviewScreen({
       </View>
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
-      {focused ? (
-        <View style={styles.block}>
-          <Text variant="heading">{strings.review.moreHeading}</Text>
-          <Text variant="small" tone="muted">
-            {strings.review.moreHint}
-          </Text>
-        </View>
-      ) : (
-        <View style={[styles.card, styles.essentials]}>
+      <View style={[styles.card, styles.essentials]}>
           <View style={styles.block}>
             <Text variant="heading">{strings.review.essentials}</Text>
             <Text variant="caption" tone="muted">
@@ -1120,22 +1097,17 @@ function ReviewScreen({
             }
           />
         </View>
-      )}
 
-      {focused ? null : (
-        <>
-          {photosCard}
-          {submitButton}
-          {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
+      {photosCard}
+      {submitButton}
+      {factError ? <Notice tone="danger" body={strings.review.fixOptionalBelow} /> : null}
 
-          <View style={styles.optionalHeader}>
-            <Text variant="heading">{strings.review.optionalTitle}</Text>
-            <Text variant="small" tone="muted">
-              {strings.review.optionalHint}
-            </Text>
-          </View>
-        </>
-      )}
+      <View style={styles.optionalHeader}>
+        <Text variant="heading">{strings.review.optionalTitle}</Text>
+        <Text variant="small" tone="muted">
+          {strings.review.optionalHint}
+        </Text>
+      </View>
 
       <View style={styles.card}>
         <View style={styles.block}>
@@ -1169,12 +1141,18 @@ function ReviewScreen({
         <View style={styles.block}>
           <View style={styles.labelRow}>
             <Text variant="bodyStrong">{strings.review.facts}</Text>
-            {!own || focused ? <PointsHint text={strings.review.pointsHintFacts} /> : null}
+            {!own ? <PointsHint text={strings.review.pointsHintFacts} /> : null}
           </View>
           <Text variant="caption" tone="muted">
             {strings.review.factsHint}
           </Text>
         </View>
+        <FactVotePanel place={place} voting={{ entries: factsQuery.data ?? [], onVote: factVoting.vote }} status={factVoting.status} />
+        {factKeys.length > 0 ? (
+          <Text variant="caption" tone="muted">
+            {own ? strings.review.typedFactsHintUpdate : strings.review.typedFactsHint}
+          </Text>
+        ) : null}
         {confirmable.length >= 2 ? (
           <Button
             title={strings.review.confirmAllFacts}
@@ -1424,37 +1402,19 @@ function ReviewScreen({
               </View>
             );
           }
-          return (
-            <Fragment key={key}>
-              <View style={styles.block}>
-                <Text variant="small">{label}</Text>
-                {currentRow}
-                <View style={styles.chips}>
-                  {factChoices(key, web).map((c) => (
-                    <Chip
-                      key={String(c.value)}
-                      label={c.label}
-                      selected={facts.choices[key] === c.value}
-                      onPress={() => setChoice(key, c.value)}
-                    />
-                  ))}
-                </View>
-              </View>
-              {key === lastPriceKey ? menuPhotosSection : null}
-            </Fragment>
-          );
+          return null;
         })}
         {lastPriceKey ? null : menuPhotosSection}
       </View>
 
       {error ? <Notice tone="danger" body={error} /> : null}
-      {focused ? null : photoProgress}
-      {focused ? null : photoFailNotice}
+      {photoProgress}
+      {photoFailNotice}
       {submitButton}
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
       ) : null}
-      {own && !focused ? <Button title={strings.review.delete} variant="danger" icon="trash-2" onPress={remove} disabled={busy} /> : null}
+      {own ? <Button title={strings.review.delete} variant="danger" icon="trash-2" onPress={remove} disabled={busy} /> : null}
     </Screen>
   );
 }

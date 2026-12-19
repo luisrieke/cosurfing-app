@@ -7,6 +7,7 @@ import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { Badge, ExternalLink, Icon, type IconName, Text } from '@/components/ui';
+import type { FactVoteStatus } from '@/hooks/useFactVoting';
 import {
   ACCESS_VALUES,
   CHOICE_FACT_VALUES,
@@ -19,6 +20,7 @@ import {
   factChoices,
   formatFactValue,
   passNote,
+  summarizeFacts,
   type ChoiceFactKey,
   type FactSummary,
 } from '@/lib/facts';
@@ -609,6 +611,70 @@ function VoteChips({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+const VOTE_ICONS: Partial<Record<FactKey, IconName>> = {
+  open_24_7: 'clock',
+  wifi: 'wifi',
+  internet_fee: 'credit-card',
+  laptops: 'monitor',
+  meeting_rooms: 'users',
+  phone_booths: 'phone',
+  outdoor_seating: 'sun',
+  price_range: 'dollar-sign',
+};
+
+/** Every fact members answer with a tap: the hard facts first, then the other chip facts of the place. */
+export function voteFactLines(place: Place, entries: PlaceFactEntry[]): FactLine[] {
+  const web = place.web_facts ?? {};
+  const facts = summarizeFacts(web, entries);
+  const lines = hardFacts(place, facts).filter((l) => l.vote);
+  const covered = new Set(lines.map((l) => l.vote!.key));
+  for (const key of FACT_KEYS) {
+    if (covered.has(key)) continue;
+    const choices = factChoices(key, web);
+    if (choices.length === 0) continue;
+    const summary = facts.find((f) => f.key === key) ?? null;
+    if (!factAppliesTo(key, place.category) && !summary && !entries.some((e) => e.is_own && e.key === key)) continue;
+    lines.push({
+      icon: VOTE_ICONS[key] ?? 'info',
+      label: strings.place.factLabels[key],
+      value: null,
+      tone: 'unknown',
+      vote: { key, options: choices.map((c) => ({ ...c, tone: 'neutral' })), fallback: voteFallback(summary) },
+    });
+  }
+  return lines;
+}
+
+/**
+ * All tap-to-answer facts of a place in one table, saved on every tap (see useFactVoting).
+ * Used on the review form and the thank-you screen.
+ */
+export function FactVotePanel({ place, voting, status }: { place: Place; voting: FactVoting; status: FactVoteStatus }) {
+  const lines = voteFactLines(place, voting.entries);
+  const pending = lines.some((l) => l.vote && factVotes(voting.entries, l.vote.key).minePending);
+  return (
+    <View style={styles.box}>
+      <FactTable lines={lines} voting={voting} />
+      {status === 'error' ? (
+        <Text variant="caption" tone="danger">
+          {strings.place.hardFactsError}
+        </Text>
+      ) : status === 'saving' || status === 'saved' ? (
+        <View style={styles.voteStatus}>
+          {status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
+          <Text variant="caption" style={{ color: status === 'saved' ? colors.success : colors.textMuted }}>
+            {status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
+          </Text>
+        </View>
+      ) : pending ? (
+        <Text variant="caption" tone="muted">
+          {strings.place.hardFactsPending}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1210,6 +1276,11 @@ export function SpeedTestHistory({
 const styles = StyleSheet.create({
   box: {
     gap: spacing.md,
+  },
+  voteStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   barRow: {
     flexDirection: 'row',

@@ -1297,6 +1297,7 @@ export async function getCollection(slug: string): Promise<Collection | null> {
     places: row.places.map(({ cover_full_path, ...p }) => ({
       ...p,
       cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+      photos: p.photos ?? [],
     })),
   };
 }

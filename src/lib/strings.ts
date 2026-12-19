@@ -327,6 +327,7 @@ export const strings = {
       no_wifi_power: 'Members say there is no Wi‑Fi and no power',
       bar: 'Members say this is more a bar for drinks',
       restaurant: 'Members say this is more a restaurant for meals',
+      bakery: 'Members say this is more a small bakery without seating',
       unsuitable: 'Members say this is not a place to work',
     } satisfies Record<NoWorkReason, string>,
     noWorkFlagBody: {
@@ -337,6 +338,7 @@ export const strings = {
       no_wifi_power: 'Several members found no Wi‑Fi and no power outlets for guests. We are checking it.',
       bar: 'Several members found this is more a bar where people come to drink, not a place to sit with a laptop. We are checking it.',
       restaurant: 'Several members found this is more a restaurant where you are expected to order a meal. We are checking it.',
+      bakery: 'Several members found this is more a small bakery to buy bread and go, with nowhere to sit. We are checking it.',
       unsuitable: 'Several members found they could not work here. We are checking it.',
     } satisfies Record<NoWorkReason, string>,
     noWorkFlagCta: 'You could work here? Tell us',
@@ -623,8 +625,11 @@ export const strings = {
     callsOkYes: 'Calls OK',
     callsOkNo: 'Not for calls',
     facts: 'Facts',
-    factsHint:
-      'Add, confirm or correct what you know. Tap a selected answer again to remove it. Everyone’s answers are combined.',
+    factsHint: 'Tap what you saw – saved instantly. The highlighted answer is what most people picked; tap yours again to undo.',
+    typedFactsHint: 'Opening hours and prices below are saved when you publish your review.',
+    typedFactsHintUpdate: 'Opening hours and prices below are saved when you update your review.',
+    knowMoreTitle: 'Know more about this place?',
+    knowMoreHint: 'Tap what you saw – saved instantly.',
     factsCurrently: (v: string) => `Currently: ${v}`,
     confirmFact: 'Confirm',
     factConfirmed: 'Matches yours',
@@ -723,12 +728,6 @@ export const strings = {
       facts: (n: number) => (n === 1 ? '1 fact' : `${n} facts`),
     },
     rewardProgress: (pts: number, next: number) => `${pts.toLocaleString('en-US')} / ${next.toLocaleString('en-US')} points`,
-    rewardContributeMore: 'Answer more questions',
-    moreTitle: 'More about this place',
-    moreHeading: 'A few more questions',
-    moreHint: 'Rate the details and answer what you know. Skip anything you are unsure about. Each new fact earns 2 points.',
-    moreSubmit: 'Save answers',
-    moreSaved: 'Thanks for the extra details.',
     rewardMyProfile: 'See your reviews',
     firstBadge: 'First review',
     nextSkip: 'Done for now',
@@ -1006,6 +1005,11 @@ export const strings = {
         label: 'More a restaurant',
         hint: 'You are expected to order a meal, tables are for eating',
         body: 'More a restaurant for meals than a place to work',
+      },
+      bakery: {
+        label: 'More a small bakery',
+        hint: 'You buy bread or pastries and go, there is nowhere to sit',
+        body: 'More a small bakery without seating than a place to work',
       },
       unsuitable: {
         label: 'Something else',
@@ -1430,6 +1434,7 @@ export const strings = {
       no_wifi_power: 'No Wi‑Fi and no power here',
       bar: 'More a bar than a place to work',
       restaurant: 'More a restaurant than a place to work',
+      bakery: 'More a small bakery than a place to work',
       unsuitable: 'Not a place to work',
     } satisfies Record<NoWorkReason, string>,
     notLaptopFriendly: 'Not laptop friendly',
@@ -1441,6 +1446,7 @@ export const strings = {
       no_wifi_power: 'No Wi‑Fi or power',
       bar: 'More a bar',
       restaurant: 'More a restaurant',
+      bakery: 'More a small bakery',
       unsuitable: 'Not laptop friendly',
     } satisfies Record<NoWorkReason, string>,
     noWorkBodyVenue: {
@@ -1451,6 +1457,7 @@ export const strings = {
       no_wifi_power: 'The venue told us there is no Wi‑Fi and no power outlet for guests.',
       bar: 'The venue told us it is a bar where guests come to drink, not to work with a laptop.',
       restaurant: 'The venue told us it is a restaurant and the tables are for guests who order a meal.',
+      bakery: 'The venue told us it is a small bakery without seating for guests.',
       unsuitable: 'This place told us it is not a place to work. Please do not come here with a laptop.',
     } satisfies Record<NoWorkReason, string>,
     noWorkBodyTeam: {
@@ -1461,6 +1468,7 @@ export const strings = {
       no_wifi_power: 'We checked: there is no Wi‑Fi and no power outlet for guests, so you cannot really work here.',
       bar: 'We checked: this is more a bar where people come to drink alcohol, not a place to sit with a laptop.',
       restaurant: 'We checked: this is more a restaurant where you are expected to order a meal, not a place to work.',
+      bakery: 'We checked: this is more a small bakery where you buy and go, there is nowhere to sit and work.',
       unsuitable: 'We checked: you cannot work from here. Please do not come here with a laptop.',
     } satisfies Record<NoWorkReason, string>,
   },
@@ -1484,6 +1492,7 @@ export const strings = {
     movePin: 'Move pin',
     movePinHint: 'Drag the map until the pin sits on the entrance, then confirm.',
     confirmPin: 'Confirm pin',
+    nearbyPlace: (name: string) => `Already on the map: ${name}`,
     pinMoved: 'You moved the pin. It will be saved here.',
     backToGps: 'Back to GPS',
     gpsNoCity: 'There is no Cosurfing city near you yet. Pick the city below.',
@@ -1688,6 +1697,12 @@ export const strings = {
     tooMany: 'You have reached 100 collections. Delete one to start another.',
     full: 'This collection already has 500 places.',
     rateLimited: 'You created many collections in a short time. Try again in an hour.',
+    playStory: 'Play as story',
+    viewList: 'View as list',
+    openPlace: 'Open place',
+    storyEmpty: 'No places in this collection yet.',
+    storyPosition: (place: number, total: number) => `${place} / ${total}`,
+    storyHint: 'Tap left or right to go back or on, swipe for the next place, hold to pause',
   },
   checkIns: {
     placeTitle: 'Who’s been here',
@@ -2956,6 +2971,19 @@ export const strings = {
     editSaving: 'Saving…',
     editSaved: 'Saved. Thanks for keeping the hours up to date!',
     editSavedPending: 'Saved. Thanks! We check changes from new members before they go live.',
+    photoTitle: 'Or upload a photo',
+    photoHint: 'Take a photo of the opening hours sign. We read the hours from it and update them for you.',
+    photoAdd: 'Upload photo of opening hours',
+    photoUploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
+    photoSaved: (n: number) =>
+      n === 1
+        ? 'Thanks, your photo is live. We read the hours from it, they update within a minute.'
+        : `Thanks, your ${n} photos are live. We read the hours from them, they update within a minute.`,
+    photoSavedPending: (n: number) =>
+      n === 1
+        ? 'Thanks, your photo is in. After a quick check we read the hours from it.'
+        : `Thanks, your ${n} photos are in. After a quick check we read the hours from them.`,
+    photoLimit: 'You can upload up to 10 opening hours photos per place. Remove an older one first.',
     reviewReasons: {
       comment: 'contains a note',
       fallback: 'contains alternatives (“||”)',
