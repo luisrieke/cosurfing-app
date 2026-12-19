@@ -1756,7 +1756,7 @@ export const strings = {
     subtitle: 'New photos, reviews and speed tests from cosurfers, newest first.',
     tabFollowing: 'Following',
     tabEveryone: 'Everyone',
-    followingSubtitle: 'Places your friends discover, and your own posts, newest first.',
+    followingSubtitle: 'Places your friends discover, trips they join, and your own posts, newest first.',
     followingEmpty: 'Follow friends to see the places they discover here.',
     followingEmptyHint: 'Open a profile and tap Follow, or pick someone below.',
     followingEmptyAction: 'Browse everyone',
@@ -1776,6 +1776,13 @@ export const strings = {
     undoRepost: 'Reposted – tap to undo',
     repostedBy: (name: string) => `${name} reposted`,
     youReposted: 'You reposted',
+    joinedTrip: (member: string | null, owner: string | null) =>
+      member === null
+        ? `You joined ${owner === null ? 'a' : `${owner}’s`} trip`
+        : owner === null
+          ? `${member} joined your trip`
+          : `${member} joined ${owner}’s trip`,
+    openTrip: 'Open trip',
     repostFailed: 'Could not repost. Try again.',
     send: 'Send',
     sendLabel: 'Send this post via WhatsApp, Messages or a link',

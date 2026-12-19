@@ -956,6 +956,20 @@ export interface FeedPost {
   reposted_by_id: string | null;
   reposted_by_name: string | null;
   reposted_at: string | null;
+  /**
+   * 'trip_join': in the "following" timeline, the author joined the trip of trip_owner_id (key
+   * `trip_join:${trip}:${member}`). It has no place, photos, likes, reposts or comments.
+   */
+  kind: 'post' | 'trip_join';
+  trip_id: string | null;
+  trip_name: string | null;
+  trip_country_code: string | null;
+  trip_country_name: string | null;
+  trip_starts_on: string | null;
+  trip_ends_on: string | null;
+  trip_owner_id: string | null;
+  trip_owner_name: string | null;
+  trip_owner_avatar_path: string | null;
 }
 
 /** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
@@ -978,6 +992,16 @@ function feedPost({ post_key, total_count: _total, ...row }: FeedRow): FeedPost 
     reposted_by_id: row.reposted_by_id ?? null,
     reposted_by_name: row.reposted_by_name ?? null,
     reposted_at: row.reposted_at ?? null,
+    kind: row.kind === 'trip_join' ? 'trip_join' : 'post',
+    trip_id: row.trip_id ?? null,
+    trip_name: row.trip_name ?? null,
+    trip_country_code: row.trip_country_code ?? null,
+    trip_country_name: row.trip_country_name ?? null,
+    trip_starts_on: row.trip_starts_on ?? null,
+    trip_ends_on: row.trip_ends_on ?? null,
+    trip_owner_id: row.trip_owner_id ?? null,
+    trip_owner_name: row.trip_owner_name ?? null,
+    trip_owner_avatar_path: row.trip_owner_avatar_path ?? null,
     speed_tests: (row.speed_tests ?? []).map((t) => ({
       ...t,
       download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
