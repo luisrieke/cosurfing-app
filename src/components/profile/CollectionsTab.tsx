@@ -39,9 +39,8 @@ function Cover({ collection, size }: { collection: UserCollection; size: number 
   );
 }
 
-/** Round collection covers under the bio, like story highlights. */
-export function CollectionHighlights({ collections }: { collections: UserCollection[] }) {
-  const router = useRouter();
+/** Round collection covers under the bio, like story highlights: a tap plays the collection as a story. */
+export function CollectionHighlights({ collections, onOpen }: { collections: UserCollection[]; onOpen: (slug: string) => void }) {
   if (collections.length === 0) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlights}>
@@ -49,9 +48,9 @@ export function CollectionHighlights({ collections }: { collections: UserCollect
         <Pressable
           key={c.id}
           style={styles.highlight}
-          onPress={() => router.push(collectionPath(c.slug) as never)}
-          accessibilityRole="link"
-          accessibilityLabel={c.title}
+          onPress={() => onOpen(c.slug)}
+          accessibilityRole="button"
+          accessibilityLabel={`${c.title}: ${strings.collections.playStory}`}
         >
           <View style={styles.ring}>
             <Cover collection={c} size={64} />
@@ -137,8 +136,8 @@ const styles = StyleSheet.create({
   ring: {
     padding: 3,
     borderRadius: 40,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
+    borderWidth: 2,
+    borderColor: colors.sunny,
   },
   highlightLabel: {
     width: 76,

@@ -1167,6 +1167,8 @@ export interface CollectionPlace {
   cover_preview_path: string | null;
   /** Signed URL of the cover's full photo; null when the viewer may not see it. */
   cover_full_url: string | null;
+  /** The place's five best photos, best first. `full_path` is null when the viewer may not see it (cafés need Plus) and needs signing (`signedPhotoUrls`). */
+  photos: { preview_path: string; full_path: string | null }[];
   note: string | null;
   added_at: string;
 }

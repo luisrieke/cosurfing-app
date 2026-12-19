@@ -1675,6 +1675,12 @@ export const strings = {
     tooMany: 'You have reached 100 collections. Delete one to start another.',
     full: 'This collection already has 500 places.',
     rateLimited: 'You created many collections in a short time. Try again in an hour.',
+    playStory: 'Play as story',
+    viewList: 'View as list',
+    openPlace: 'Open place',
+    storyEmpty: 'No places in this collection yet.',
+    storyPosition: (place: number, total: number) => `${place} / ${total}`,
+    storyHint: 'Tap left or right to go back or on, swipe for the next place, hold to pause',
   },
   checkIns: {
     placeTitle: 'Who’s been here',
