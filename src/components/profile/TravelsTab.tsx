@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ImageViewer } from '@/components/ImageViewer';
 import { Button, Icon, Text } from '@/components/ui';
@@ -40,7 +40,7 @@ function TripPhotos({
   );
 }
 
-function TripLinks({ trip }: { trip: ProfileTrip }) {
+export function TripLinks({ trip, style }: { trip: ProfileTrip; style?: StyleProp<ViewStyle> }) {
   const router = useRouter();
   const places = trip.places ?? [];
   const organizers = trip.organizers ?? [];
@@ -50,7 +50,7 @@ function TripLinks({ trip }: { trip: ProfileTrip }) {
     ...organizers.map((o) => ({ key: `o-${o.id}`, icon: 'users' as const, name: o.name, href: `/organizers/${o.slug}` })),
   ];
   return (
-    <View style={styles.links}>
+    <View style={[styles.links, style]}>
       {links.map((l) => (
         <Pressable
           key={l.key}
@@ -69,9 +69,8 @@ function TripLinks({ trip }: { trip: ProfileTrip }) {
   );
 }
 
-function TripRow({ trip, highlight, onEdit }: { trip: ProfileTrip; highlight?: boolean; onEdit?: (trip: ProfileTrip) => void }) {
+function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }) {
   const router = useRouter();
-  const pressable = Boolean(onEdit || trip.city_slug);
   const flag = flagEmoji(trip.country_code);
   const content = (
     <>
@@ -91,16 +90,15 @@ function TripRow({ trip, highlight, onEdit }: { trip: ProfileTrip; highlight?: b
           </Text>
         ) : null}
       </View>
-      {pressable ? <Icon name="chevron-right" size={18} color={colors.textFaint} /> : null}
+      <Icon name="chevron-right" size={18} color={colors.textFaint} />
     </>
   );
-  if (!pressable) return <View style={styles.row}>{content}</View>;
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      onPress={() => (onEdit ? onEdit(trip) : router.push(`/${trip.city_slug}`))}
-      accessibilityRole={onEdit ? 'button' : 'link'}
-      accessibilityLabel={onEdit ? strings.profile.editTrip(trip.name) : strings.profile.openCity(trip.name)}
+      onPress={() => router.push(`/trip/${trip.id}`)}
+      accessibilityRole="link"
+      accessibilityLabel={strings.profile.openTrip(tripPlace(trip))}
     >
       {content}
     </Pressable>
@@ -113,14 +111,12 @@ function Group({
   highlight,
   thumbs,
   onOpen,
-  onEditTrip,
 }: {
   title: string;
   trips: ProfileTrip[];
   highlight?: boolean;
   thumbs: Map<string, string> | undefined;
   onOpen: (photo: TripPhoto) => void;
-  onEditTrip?: (trip: ProfileTrip) => void;
 }) {
   if (trips.length === 0) return null;
   return (
@@ -130,7 +126,7 @@ function Group({
       </Text>
       {trips.map((t) => (
         <View key={t.id}>
-          <TripRow trip={t} highlight={highlight} onEdit={onEditTrip} />
+          <TripRow trip={t} highlight={highlight} />
           <TripLinks trip={t} />
           <TripPhotos trip={t} thumbs={thumbs} onOpen={onOpen} />
         </View>
@@ -145,7 +141,6 @@ export function TravelsTab({
   signedIn,
   onAdd,
   onEdit,
-  onEditTrip,
   onSignUp,
 }: {
   trips: ProfileTrip[];
@@ -153,10 +148,8 @@ export function TravelsTab({
   signedIn: boolean;
   onAdd: () => void;
   onEdit: () => void;
-  onEditTrip: (trip: ProfileTrip) => void;
   onSignUp: () => void;
 }) {
-  const editTrip = own ? onEditTrip : undefined;
   const [open, setOpen] = useState<string | null>(null);
   const thumbPaths = trips.flatMap((t) => (t.photos ?? []).map((p) => p.thumb_path));
   const thumbs = useQuery(`trip-thumbs:${thumbPaths.join(',')}`, () => signedTripPhotoUrls(thumbPaths), signedIn && thumbPaths.length > 0);
@@ -198,9 +191,9 @@ export function TravelsTab({
           </Text>
         </View>
       ) : null}
-      <Group title={strings.profile.travelsNow} trips={now} highlight thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
-      <Group title={strings.profile.travelsUpcoming} trips={upcoming} thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
-      <Group title={strings.profile.travelsPast} trips={past} thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
+      <Group title={strings.profile.travelsNow} trips={now} highlight thumbs={thumbs.data} onOpen={openPhoto} />
+      <Group title={strings.profile.travelsUpcoming} trips={upcoming} thumbs={thumbs.data} onOpen={openPhoto} />
+      <Group title={strings.profile.travelsPast} trips={past} thumbs={thumbs.data} onOpen={openPhoto} />
       <ImageViewer uri={open} onClose={() => setOpen(null)} />
     </View>
   );

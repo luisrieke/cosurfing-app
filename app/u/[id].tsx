@@ -112,7 +112,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const refetchTrips = trips.refetch;
   const ownProfile = Boolean(viewer) && viewer === userId;
-  // Coming back from editing a trip: show the new photos and details without a spinner.
+  // Coming back from a trip page or the editor: show the new photos and details without a spinner.
   useFocusEffect(
     useCallback(() => {
       if (ownProfile) void refetchTrips(true);
@@ -474,7 +474,6 @@ function ProfileScreen({ userId }: { userId: string }) {
             signedIn={Boolean(user)}
             onAdd={() => router.push('/account/trips?new=1')}
             onEdit={() => router.push('/account/trips')}
-            onEditTrip={(trip) => router.push(`/account/trips?edit=${trip.id}`)}
             onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
           />
         )

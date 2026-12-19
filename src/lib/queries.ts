@@ -76,6 +76,7 @@ import type {
   ProfileTrip,
   PublicProfile,
   RelationshipStatus,
+  TripDetail,
   TripInput,
   TripOrganizer,
   UserCollection,
@@ -760,6 +761,13 @@ export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
   const { data, error } = await requireSupabase().rpc('get_profile_trips', { p_user: userId });
   throwIf(error);
   return (data ?? []) as ProfileTrip[];
+}
+
+/** Null when the trip does not exist or the visitor has no account. */
+export async function getTrip(tripId: string): Promise<TripDetail | null> {
+  const { data, error } = await requireSupabase().rpc('get_trip', { p_trip: tripId });
+  throwIf(error);
+  return ((data ?? []) as TripDetail[])[0] ?? null;
 }
 
 /** Returns the trip's id (the new one when creating). */
