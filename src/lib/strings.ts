@@ -70,6 +70,7 @@ export const strings = {
     pageTitle: 'Saved places · Cosurfing',
     intro: 'Every place from your collections, in one list. Tap the bookmark on any place to add it to a collection.',
     count: (n: number) => (n === 1 ? '1 saved place' : `${n.toLocaleString('en-US')} saved places`),
+    allPlaces: 'All saved places',
     signedOutTitle: 'Keep your favorite spaces',
     signedOutBody: 'Sign up for free to save places and find them again on any device.',
     signIn: 'Sign up free',

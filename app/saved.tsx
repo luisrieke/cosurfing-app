@@ -97,17 +97,20 @@ export default function SavedScreen() {
             <Text variant="title">{strings.saved.title}</Text>
             <Text tone="muted">{user && count > 0 ? strings.saved.count(count) : strings.saved.intro}</Text>
           </View>
-          <Glass variant="strong" style={styles.card}>
-            {content}
-          </Glass>
           {user ? (
-            <View style={styles.collections}>
+            <View style={styles.section}>
               <Text variant="heading">{strings.collections.yours}</Text>
               <Glass variant="strong" style={[styles.card, styles.collectionsCard]}>
                 <CollectionList userId={user.id} own />
               </Glass>
             </View>
           ) : null}
+          <View style={styles.section}>
+            {user ? <Text variant="heading">{strings.saved.allPlaces}</Text> : null}
+            <Glass variant="strong" style={styles.card}>
+              {content}
+            </Glass>
+          </View>
         </View>
       </ScrollView>
       <SiteHeader />
@@ -137,7 +140,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: radius.lg,
   },
-  collections: {
+  section: {
     gap: spacing.sm,
   },
   collectionsCard: {
