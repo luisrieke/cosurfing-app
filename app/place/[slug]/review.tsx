@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
+import { LaptopHoursEditor, type LaptopWeek } from '@/components/hours';
 import { RequireAuth } from '@/components/RequireAuth';
 import { RewardSummary } from '@/components/RewardSummary';
 import { InviteToReview } from '@/components/place/InviteToReview';
@@ -20,12 +20,10 @@ import {
   compactLaptopWeek,
   dayError,
   DAY_KEYS,
-  defaultPreset,
   fullLaptopWeek,
   isLaptopHours,
   isWeeklyHours,
   normalizeWeek,
-  presetHours,
   sameWeek,
   sortIntervals,
   weekError,
@@ -60,7 +58,6 @@ import {
   getPlaceFacts,
   getPlaceMenus,
   getPlacesToRate,
-  parseOpeningHoursText,
   savePlaceFact,
   upsertReview,
 } from '@/lib/queries';
@@ -174,8 +171,6 @@ const laptopKey = (w: LaptopWeek | null) => JSON.stringify(w ? compactLaptopWeek
 function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): FactDraft | null {
   const v = f.value;
   switch (f.key) {
-    case 'opening_hours':
-      return isWeeklyHours(v) ? { ...draft, hours: normalizeWeek(v), legacyHours: null } : null;
     case 'laptop_hours':
       return isLaptopHours(v) ? { ...draft, laptop: fullLaptopWeek(v) } : null;
     case 'day_pass':
@@ -377,8 +372,6 @@ function ReviewScreen({
   const [menuBusy, setMenuBusy] = useState<string | null>(null);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [menuSaved, setMenuSaved] = useState(0);
-  const [converting, setConverting] = useState(false);
-
   // Prefill from the existing review once it has loaded (state adjustment during render, no effect).
   if (!hydrated && mineQuery.data !== undefined) {
     if (own) setForm({ ...EMPTY, ...own, body: own.body ?? '' });
@@ -659,24 +652,6 @@ function ReviewScreen({
       setMenuBusy(null);
       setMenuSaved(done);
       if (done > 0) void menusQuery.refetch(true);
-    }
-  };
-
-  const convertLegacyHours = async () => {
-    if (!facts.legacyHours) return;
-    setConverting(true);
-    setFactError(null);
-    try {
-      const res = await parseOpeningHoursText(facts.legacyHours);
-      if (res.ok) setFacts((f) => ({ ...f, hours: normalizeWeek(res.hours) }));
-      else {
-        const reason = strings.hours.reviewReasons[res.reason] ?? res.reason;
-        setFactError({ key: 'opening_hours', message: strings.hours.editor.importFailed(reason) });
-      }
-    } catch (err) {
-      setFactError({ key: 'opening_hours', message: err instanceof Error ? err.message : strings.common.somethingWentWrong });
-    } finally {
-      setConverting(false);
     }
   };
 
@@ -1308,73 +1283,10 @@ function ReviewScreen({
           }
           if (key === 'opening_hours') {
             const myHoursPhotos = (menusQuery.data ?? []).filter((m) => m.kind === 'hours' && m.is_own);
-            const currentHours = place.hours;
             return (
               <View key={key} style={styles.block}>
                 <Text variant="small">{label}</Text>
                 {currentRow}
-                {facts.hours ? (
-                  <>
-                    <WeeklyHoursEditor
-                      value={facts.hours}
-                      onChange={(hours) => setFacts((f) => ({ ...f, hours }))}
-                      category={place.category}
-                    />
-                    <Button
-                      title={he.reviewRemove}
-                      icon="x"
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setFacts((f) => ({ ...f, hours: null }))}
-                      style={styles.selfStart}
-                    />
-                  </>
-                ) : (
-                  <>
-                    {facts.legacyHours ? (
-                      <View style={styles.legacy}>
-                        <Text variant="caption" tone="muted">
-                          {he.reviewOldText(facts.legacyHours)}
-                        </Text>
-                        <View style={styles.chips}>
-                          <Button
-                            title={he.reviewConvert}
-                            icon="refresh-cw"
-                            variant="secondary"
-                            size="sm"
-                            loading={converting}
-                            onPress={() => void convertLegacyHours()}
-                          />
-                          <Button
-                            title={he.reviewRemove}
-                            icon="x"
-                            variant="ghost"
-                            size="sm"
-                            onPress={() => setFacts((f) => ({ ...f, legacyHours: null }))}
-                          />
-                        </View>
-                      </View>
-                    ) : null}
-                    <View style={styles.chips}>
-                      <Button
-                        title={he.reviewAdd}
-                        icon="clock"
-                        variant="secondary"
-                        size="sm"
-                        onPress={() => setFacts((f) => ({ ...f, hours: presetHours(defaultPreset(place.category)) }))}
-                      />
-                      {currentHours ? (
-                        <Button
-                          title={he.reviewStartCurrent}
-                          icon="copy"
-                          variant="ghost"
-                          size="sm"
-                          onPress={() => setFacts((f) => ({ ...f, hours: normalizeWeek(currentHours) }))}
-                        />
-                      ) : null}
-                    </View>
-                  </>
-                )}
                 {errorText}
                 <Text variant="caption" tone="muted">
                   {strings.review.hoursPhotosHint}
@@ -1581,12 +1493,6 @@ const styles = StyleSheet.create({
   },
   selfStart: {
     alignSelf: 'flex-start',
-  },
-  legacy: {
-    gap: spacing.xs,
-    padding: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
   },
   currentRow: {
     flexDirection: 'row',

@@ -19,10 +19,8 @@ import {
   type HourGrid,
   hourGrid,
   isLaptopHours,
-  isWeeklyHours,
   type LaptopDay,
   normalizeWeek,
-  sameWeek,
   scheduleFromGrid,
   type WeeklyHours,
 } from '@/lib/hours';
@@ -63,11 +61,10 @@ function HoursScreen({ slug }: { slug: string }) {
   const [saved, setSaved] = useState(false);
 
   const coliving = place?.category === 'coliving';
-  const ownHours = Boolean(mine && isWeeklyHours(mine.opening_hours));
   const ownLaptop = Boolean(mine && isLaptopHours(mine.laptop_hours));
-  // Start from the member's own answers, else what the place page shows.
-  const baseHours: WeeklyHours | null =
-    mine && isWeeklyHours(mine.opening_hours) ? normalizeWeek(mine.opening_hours) : place?.hours ? normalizeWeek(place.hours) : null;
+  const baseHours: WeeklyHours | null = place?.hours ? normalizeWeek(place.hours) : null;
+  const laptopEditable = !coliving && Boolean(baseHours && hasAnyHours(baseHours));
+  // Start from the member's own answer, else what the place page shows.
   const baseLaptop: Record<DayKey, LaptopDay> =
     mine && isLaptopHours(mine.laptop_hours)
       ? fullLaptopWeek(mine.laptop_hours)
@@ -79,7 +76,7 @@ function HoursScreen({ slug }: { slug: string }) {
 
   // State adjustment during render, once the place and the member's answers are loaded.
   if (!grid && place && mine !== undefined) {
-    setGrid(hourGrid(baseHours, coliving ? null : compactLaptopWeek(baseLaptop), coliving ? 'cafe' : place.category));
+    setGrid(hourGrid(baseHours, compactLaptopWeek(baseLaptop), place.category));
   }
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
@@ -147,34 +144,19 @@ function HoursScreen({ slug }: { slug: string }) {
     }
 
     const next: FactInput = { ...mine };
-    delete next.opening_hours;
     delete next.laptop_hours;
-
-    const hours = hasAnyHours(out.hours) ? normalizeWeek(out.hours) : null;
-    // Unchanged prefilled hours are not an answer of the member's own.
-    if (hours && (ownHours || !place.hours || !sameWeek(hours, place.hours))) {
-      next.opening_hours = hours;
-    } else if (!hours && !ownHours && typeof mine.opening_hours === 'string') {
-      next.opening_hours = mine.opening_hours;
+    const laptop = compactLaptopWeek(out.laptop);
+    // Unchanged prefilled laptop hours are not an answer of the member's own.
+    if (laptop && (ownLaptop || JSON.stringify(laptop) !== JSON.stringify(compactLaptopWeek(baseLaptop)))) {
+      next.laptop_hours = laptop;
     }
-
-    if (!coliving) {
-      const laptop = compactLaptopWeek(out.laptop);
-      if (laptop && (ownLaptop || JSON.stringify(laptop) !== JSON.stringify(compactLaptopWeek(baseLaptop)))) {
-        next.laptop_hours = laptop;
-      }
-    } else if (mine.laptop_hours !== undefined) {
-      next.laptop_hours = mine.laptop_hours;
-    }
-
     await submit(next);
   };
 
   const removeMine = async () => {
     if (!mine) return;
     const next: FactInput = { ...mine };
-    delete next.opening_hours;
-    if (!coliving) delete next.laptop_hours;
+    delete next.laptop_hours;
     await submit(next);
     setGrid(null);
   };
@@ -225,17 +207,9 @@ function HoursScreen({ slug }: { slug: string }) {
       </View>
 
       <View style={styles.card}>
-        <Text variant="bodyStrong">{coliving ? h.title : h.grid.editTitle}</Text>
+        <Text variant="bodyStrong">{h.title}</Text>
         {place.hours_source === 'team' ? <Notice tone="info" body={h.editTeamChecked} /> : null}
         {place.hours_source === 'venue' ? <Notice tone="info" body={h.editVenueChecked} /> : null}
-        {grid ? <HoursGridEditor value={grid} onChange={change} category={place.category} openOnly={coliving} /> : null}
-        {ownHours || (ownLaptop && !coliving) ? (
-          <Button title={he.reviewRemove} icon="x" variant="ghost" size="sm" disabled={busy} onPress={removeMine} style={styles.selfStart} />
-        ) : null}
-      </View>
-
-      <View style={styles.card}>
-        <Text variant="bodyStrong">{h.photoTitle}</Text>
         <Text tone="muted">{h.photoHint}</Text>
         {myHoursPhotos.length > 0 ? (
           <MenuGallery kind="hours" showHint={false} menus={myHoursPhotos} onDelete={removePhoto} canDelete={() => true} />
@@ -256,17 +230,33 @@ function HoursScreen({ slug }: { slug: string }) {
         />
       </View>
 
+      {coliving ? null : (
+        <View style={styles.card}>
+          <Text variant="bodyStrong">{h.grid.editTitle}</Text>
+          {laptopEditable && grid ? (
+            <HoursGridEditor value={grid} onChange={change} />
+          ) : (
+            <Notice tone="info" body={h.grid.noHours} />
+          )}
+          {ownLaptop ? (
+            <Button title={he.reviewRemove} icon="x" variant="ghost" size="sm" disabled={busy} onPress={removeMine} style={styles.selfStart} />
+          ) : null}
+        </View>
+      )}
+
       {myFactsQuery.error ? <Notice tone="danger" body={myFactsQuery.error.message} /> : null}
       {error ? <Notice tone="danger" body={error} /> : null}
       {saved ? <Notice tone="success" body={isAdmin || isLocalGuide ? h.editSaved : h.editSavedPending} /> : null}
-      <Button
-        title={busy ? h.editSaving : h.editSave}
-        icon="check"
-        fullWidth
-        loading={busy}
-        disabled={busy || !mine}
-        onPress={save}
-      />
+      {laptopEditable ? (
+        <Button
+          title={busy ? h.editSaving : h.editSave}
+          icon="check"
+          fullWidth
+          loading={busy}
+          disabled={busy || !mine}
+          onPress={save}
+        />
+      ) : null}
       <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
     </Screen>
   );
