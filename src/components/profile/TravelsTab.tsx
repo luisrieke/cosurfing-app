@@ -40,8 +40,38 @@ function TripPhotos({
   );
 }
 
-function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }) {
+function TripLinks({ trip }: { trip: ProfileTrip }) {
   const router = useRouter();
+  const places = trip.places ?? [];
+  const organizers = trip.organizers ?? [];
+  if (places.length + organizers.length === 0) return null;
+  const links = [
+    ...places.map((p) => ({ key: `p-${p.id}`, icon: 'map-pin' as const, name: p.name, href: `/place/${p.slug}` })),
+    ...organizers.map((o) => ({ key: `o-${o.id}`, icon: 'users' as const, name: o.name, href: `/organizers/${o.slug}` })),
+  ];
+  return (
+    <View style={styles.links}>
+      {links.map((l) => (
+        <Pressable
+          key={l.key}
+          onPress={() => router.push(l.href)}
+          accessibilityRole="link"
+          accessibilityLabel={l.name}
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+        >
+          <Icon name={l.icon} size={13} color={colors.textMuted} />
+          <Text variant="smallStrong" numberOfLines={1} style={styles.linkLabel}>
+            {l.name}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function TripRow({ trip, highlight, onEdit }: { trip: ProfileTrip; highlight?: boolean; onEdit?: (trip: ProfileTrip) => void }) {
+  const router = useRouter();
+  const pressable = Boolean(onEdit || trip.city_slug);
   const flag = flagEmoji(trip.country_code);
   const content = (
     <>
@@ -61,16 +91,16 @@ function TripRow({ trip, highlight }: { trip: ProfileTrip; highlight?: boolean }
           </Text>
         ) : null}
       </View>
-      {trip.city_slug ? <Icon name="chevron-right" size={18} color={colors.textFaint} /> : null}
+      {pressable ? <Icon name="chevron-right" size={18} color={colors.textFaint} /> : null}
     </>
   );
-  if (!trip.city_slug) return <View style={styles.row}>{content}</View>;
+  if (!pressable) return <View style={styles.row}>{content}</View>;
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      onPress={() => router.push(`/${trip.city_slug}`)}
-      accessibilityRole="link"
-      accessibilityLabel={strings.profile.openCity(trip.name)}
+      onPress={() => (onEdit ? onEdit(trip) : router.push(`/${trip.city_slug}`))}
+      accessibilityRole={onEdit ? 'button' : 'link'}
+      accessibilityLabel={onEdit ? strings.profile.editTrip(trip.name) : strings.profile.openCity(trip.name)}
     >
       {content}
     </Pressable>
@@ -83,12 +113,14 @@ function Group({
   highlight,
   thumbs,
   onOpen,
+  onEditTrip,
 }: {
   title: string;
   trips: ProfileTrip[];
   highlight?: boolean;
   thumbs: Map<string, string> | undefined;
   onOpen: (photo: TripPhoto) => void;
+  onEditTrip?: (trip: ProfileTrip) => void;
 }) {
   if (trips.length === 0) return null;
   return (
@@ -98,7 +130,8 @@ function Group({
       </Text>
       {trips.map((t) => (
         <View key={t.id}>
-          <TripRow trip={t} highlight={highlight} />
+          <TripRow trip={t} highlight={highlight} onEdit={onEditTrip} />
+          <TripLinks trip={t} />
           <TripPhotos trip={t} thumbs={thumbs} onOpen={onOpen} />
         </View>
       ))}
@@ -112,6 +145,7 @@ export function TravelsTab({
   signedIn,
   onAdd,
   onEdit,
+  onEditTrip,
   onSignUp,
 }: {
   trips: ProfileTrip[];
@@ -119,8 +153,10 @@ export function TravelsTab({
   signedIn: boolean;
   onAdd: () => void;
   onEdit: () => void;
+  onEditTrip: (trip: ProfileTrip) => void;
   onSignUp: () => void;
 }) {
+  const editTrip = own ? onEditTrip : undefined;
   const [open, setOpen] = useState<string | null>(null);
   const thumbPaths = trips.flatMap((t) => (t.photos ?? []).map((p) => p.thumb_path));
   const thumbs = useQuery(`trip-thumbs:${thumbPaths.join(',')}`, () => signedTripPhotoUrls(thumbPaths), signedIn && thumbPaths.length > 0);
@@ -162,9 +198,9 @@ export function TravelsTab({
           </Text>
         </View>
       ) : null}
-      <Group title={strings.profile.travelsNow} trips={now} highlight thumbs={thumbs.data} onOpen={openPhoto} />
-      <Group title={strings.profile.travelsUpcoming} trips={upcoming} thumbs={thumbs.data} onOpen={openPhoto} />
-      <Group title={strings.profile.travelsPast} trips={past} thumbs={thumbs.data} onOpen={openPhoto} />
+      <Group title={strings.profile.travelsNow} trips={now} highlight thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
+      <Group title={strings.profile.travelsUpcoming} trips={upcoming} thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
+      <Group title={strings.profile.travelsPast} trips={past} thumbs={thumbs.data} onOpen={openPhoto} onEditTrip={editTrip} />
       <ImageViewer uri={open} onClose={() => setOpen(null)} />
     </View>
   );
@@ -218,6 +254,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 1,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingLeft: 44 + spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  linkLabel: {
+    flexShrink: 1,
   },
   photos: {
     gap: spacing.sm,

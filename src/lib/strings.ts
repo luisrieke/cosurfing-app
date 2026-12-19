@@ -1847,6 +1847,7 @@ export const strings = {
     addTrip: 'Add a trip',
     editTrips: 'Edit travels',
     openCity: (city: string) => `Places to work in ${city}`,
+    editTrip: (place: string) => `Edit your trip to ${place}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
@@ -1928,6 +1929,15 @@ export const strings = {
     tripPhotoLimit: (max: number) => `A trip can have up to ${max} photos.`,
     uploadingTripPhotos: (done: number, total: number) => `Uploading photos ${done}/${total}…`,
     tripPhotosFailed: 'The trip is saved, but some photos could not be uploaded. Please try adding them again.',
+    tripLinks: 'Places and organizers',
+    tripLinksHint: 'Optional. Where you stay or work, and who runs it, e.g. a coliving and its pop-up organizer.',
+    tripLinksPlaceholder: 'Search a place or organizer',
+    tripLinksNone: 'Nothing found. Only places and organizers on Cosurfing can be added.',
+    tripLinkPlace: 'Place',
+    tripLinkOrganizer: 'Organizer',
+    tripLinksLimit: (max: number) => `Up to ${max} places and ${max} organizers per trip.`,
+    removeTripLink: (name: string) => `Remove ${name}`,
+    tripLinksFailed: 'The trip is saved, but its places and organizers could not be saved. Please try again.',
     tripPhotoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
   },
   waitlist: {

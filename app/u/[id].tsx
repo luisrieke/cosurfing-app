@@ -1,6 +1,6 @@
 import Head from 'expo-router/head';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ActivityHeart } from '@/components/activity/ActivityHeart';
@@ -110,6 +110,14 @@ function ProfileScreen({ userId }: { userId: string }) {
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
+  const refetchTrips = trips.refetch;
+  const ownProfile = Boolean(viewer) && viewer === userId;
+  // Coming back from editing a trip: show the new photos and details without a spinner.
+  useFocusEffect(
+    useCallback(() => {
+      if (ownProfile) void refetchTrips(true);
+    }, [ownProfile, refetchTrips]),
+  );
   const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
   const follow = useQuery(`profile-follow:${userId}:${viewer}`, () => getFollowInfo(userId), Boolean(userId));
   const [followList, setFollowList] = useState<'followers' | 'following' | null>(
@@ -466,6 +474,7 @@ function ProfileScreen({ userId }: { userId: string }) {
             signedIn={Boolean(user)}
             onAdd={() => router.push('/account/trips?new=1')}
             onEdit={() => router.push('/account/trips')}
+            onEditTrip={(trip) => router.push(`/account/trips?edit=${trip.id}`)}
             onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
           />
         )
