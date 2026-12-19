@@ -32,7 +32,6 @@ export function RewardSummary({
   points,
   pending,
   note,
-  onContributeMore,
   onProfile,
 }: {
   lines: RewardLine[];
@@ -43,7 +42,6 @@ export function RewardSummary({
   points: number;
   pending: number;
   note?: string | null;
-  onContributeMore?: () => void;
   onProfile?: () => void;
 }) {
   const level = levelFor(points);
@@ -103,9 +101,6 @@ export function RewardSummary({
         <Text variant="caption" tone="muted" align="center">
           {note}
         </Text>
-      ) : null}
-      {onContributeMore ? (
-        <Button title={strings.review.rewardContributeMore} icon="plus-circle" size="lg" fullWidth onPress={onContributeMore} />
       ) : null}
     </View>
   );
