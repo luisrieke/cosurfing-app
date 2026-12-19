@@ -1761,10 +1761,16 @@ export async function adminGetReports(): Promise<(PlaceReport & { place: Place |
   return (data ?? []) as (PlaceReport & { place: Place | null })[];
 }
 
-/** Moves the place's pin to where a "pin on the map" correction put it and resolves the correction. */
+/** Moves the place's pin to where a "pin on the map" correction put it, locks it, and resolves the correction. */
 export async function adminApplyReportPin(report: Pick<PlaceReport, 'id' | 'place_id'> & LatLng): Promise<void> {
   const sb = requireSupabase();
-  const { error } = await sb.from('places').update({ lat: report.lat, lng: report.lng }).eq('id', report.place_id);
+  const { data: place, error: placeError } = await sb.from('places').select('locked_fields').eq('id', report.place_id).single();
+  throwIf(placeError);
+  const locked = [...new Set([...((place?.locked_fields as string[] | null) ?? []), 'lat', 'lng'])];
+  const { error } = await sb
+    .from('places')
+    .update({ lat: report.lat, lng: report.lng, locked_fields: locked })
+    .eq('id', report.place_id);
   throwIf(error);
   const { error: statusError } = await sb.from('place_reports').update({ status: 'resolved' }).eq('id', report.id);
   throwIf(statusError);

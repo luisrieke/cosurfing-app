@@ -132,7 +132,9 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
                   : strings.report.noWorkSent
                 : closed
                   ? strings.report.closedSent
-                  : strings.report.sent
+                  : pinMoved && (isAdmin || isLocalGuide)
+                    ? strings.report.pinApplied
+                    : strings.report.sent
             }
           />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
@@ -202,7 +204,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
               onReset={() => setPin(null)}
               resetLabel={strings.report.pinBackToCurrent}
               idleHint={strings.report.pinIdleHint}
-              movedHint={strings.report.pinMovedHint}
+              movedHint={isAdmin || isLocalGuide ? strings.report.pinMovedHintTrusted : strings.report.pinMovedHint}
               height={220}
               editHeight={380}
             />
