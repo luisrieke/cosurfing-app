@@ -327,6 +327,7 @@ export const strings = {
       no_wifi_power: 'Members say there is no Wi‑Fi and no power',
       bar: 'Members say this is more a bar for drinks',
       restaurant: 'Members say this is more a restaurant for meals',
+      bakery: 'Members say this is more a small bakery without seating',
       unsuitable: 'Members say this is not a place to work',
     } satisfies Record<NoWorkReason, string>,
     noWorkFlagBody: {
@@ -337,6 +338,7 @@ export const strings = {
       no_wifi_power: 'Several members found no Wi‑Fi and no power outlets for guests. We are checking it.',
       bar: 'Several members found this is more a bar where people come to drink, not a place to sit with a laptop. We are checking it.',
       restaurant: 'Several members found this is more a restaurant where you are expected to order a meal. We are checking it.',
+      bakery: 'Several members found this is more a small bakery to buy bread and go, with nowhere to sit. We are checking it.',
       unsuitable: 'Several members found they could not work here. We are checking it.',
     } satisfies Record<NoWorkReason, string>,
     noWorkFlagCta: 'You could work here? Tell us',
@@ -974,6 +976,11 @@ export const strings = {
         hint: 'You are expected to order a meal, tables are for eating',
         body: 'More a restaurant for meals than a place to work',
       },
+      bakery: {
+        label: 'More a small bakery',
+        hint: 'You buy bread or pastries and go, there is nowhere to sit',
+        body: 'More a small bakery without seating than a place to work',
+      },
       unsuitable: {
         label: 'Something else',
         hint: 'Another reason you can’t work here, tell us below',
@@ -1397,6 +1404,7 @@ export const strings = {
       no_wifi_power: 'No Wi‑Fi and no power here',
       bar: 'More a bar than a place to work',
       restaurant: 'More a restaurant than a place to work',
+      bakery: 'More a small bakery than a place to work',
       unsuitable: 'Not a place to work',
     } satisfies Record<NoWorkReason, string>,
     notLaptopFriendly: 'Not laptop friendly',
@@ -1408,6 +1416,7 @@ export const strings = {
       no_wifi_power: 'No Wi‑Fi or power',
       bar: 'More a bar',
       restaurant: 'More a restaurant',
+      bakery: 'More a small bakery',
       unsuitable: 'Not laptop friendly',
     } satisfies Record<NoWorkReason, string>,
     noWorkBodyVenue: {
@@ -1418,6 +1427,7 @@ export const strings = {
       no_wifi_power: 'The venue told us there is no Wi‑Fi and no power outlet for guests.',
       bar: 'The venue told us it is a bar where guests come to drink, not to work with a laptop.',
       restaurant: 'The venue told us it is a restaurant and the tables are for guests who order a meal.',
+      bakery: 'The venue told us it is a small bakery without seating for guests.',
       unsuitable: 'This place told us it is not a place to work. Please do not come here with a laptop.',
     } satisfies Record<NoWorkReason, string>,
     noWorkBodyTeam: {
@@ -1428,6 +1438,7 @@ export const strings = {
       no_wifi_power: 'We checked: there is no Wi‑Fi and no power outlet for guests, so you cannot really work here.',
       bar: 'We checked: this is more a bar where people come to drink alcohol, not a place to sit with a laptop.',
       restaurant: 'We checked: this is more a restaurant where you are expected to order a meal, not a place to work.',
+      bakery: 'We checked: this is more a small bakery where you buy and go, there is nowhere to sit and work.',
       unsuitable: 'We checked: you cannot work from here. Please do not come here with a laptop.',
     } satisfies Record<NoWorkReason, string>,
   },
