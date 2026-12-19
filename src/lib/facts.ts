@@ -207,6 +207,43 @@ export function formatFactValue(key: FactKey, value: FactValue, web: WebFacts): 
   return String(value);
 }
 
+/** Facts answered with chips; opening hours, prices and details are typed. */
+export function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: string }[] {
+  const yesNo = [
+    { value: true, label: strings.common.yes },
+    { value: false, label: strings.common.no },
+  ];
+  switch (key) {
+    case 'wifi':
+      return [yesNo[0]!, { value: 'unreliable', label: strings.review.wifiUnreliable }, yesNo[1]!];
+    case 'access':
+      return ACCESS_VALUES.map((value) => ({ value, label: accessLabel(value) }));
+    case 'laptops':
+      return [
+        { value: 'welcome', label: strings.place.laptopsWelcome },
+        { value: 'not_allowed', label: strings.place.laptopsNotAllowed },
+      ];
+    case 'price_range':
+      return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
+    case 'internet_fee':
+    case 'power_outlets':
+    case 'focus':
+    case 'calls':
+    case 'wheelchair':
+      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
+    case 'opening_hours':
+    case 'laptop_hours':
+    case 'day_pass':
+    case 'week_pass':
+    case 'month_pass':
+    case 'meeting_room_hour':
+    case 'meeting_room_details':
+      return [];
+    default:
+      return yesNo;
+  }
+}
+
 function majority(sources: FactSource[]): { value: FactValue; count: number } {
   const groups = new Map<string, { value: FactValue; count: number; latest: number }>();
   for (const src of sources) {
