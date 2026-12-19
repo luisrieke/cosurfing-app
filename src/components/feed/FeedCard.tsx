@@ -130,18 +130,6 @@ export function FeedCard({
       ) : null}
 
       <View style={styles.body}>
-        <PostActions
-          post={post}
-          ownId={ownId}
-          liked={likeState.liked}
-          likeCount={likeState.count}
-          onLike={() => void setLiked(!likeState.liked)}
-          onShowLikers={() => setLikersOpen(true)}
-          commentCount={commentCount}
-          onComment={openComments}
-        />
-        <LikersModal postKey={likersOpen ? post.id : null} onClose={() => setLikersOpen(false)} />
-
         <Pressable onPress={open} accessibilityRole="link" style={({ pressed }) => [styles.placeRow, pressed && { opacity: 0.75 }]}>
           <Icon name="map-pin" size={16} color={colors.accent} />
           <View style={styles.flex}>
@@ -186,14 +174,6 @@ export function FeedCard({
           </View>
         ))}
 
-        {commentCount > 0 && !onComment ? (
-          <Pressable onPress={openComments} accessibilityRole="link">
-            <Text variant="small" tone="muted">
-              {strings.feed.viewComments(commentCount)}
-            </Text>
-          </Pressable>
-        ) : null}
-
         {post.is_locked && post.review?.has_body ? (
           <View style={styles.locked}>
             <Icon name="lock" size={14} color={colors.textMuted} />
@@ -202,6 +182,26 @@ export function FeedCard({
             </Text>
             <Button title={strings.feed.signUp} size="sm" onPress={() => router.push(signUpHref(pathname))} />
           </View>
+        ) : null}
+
+        <PostActions
+          post={post}
+          ownId={ownId}
+          liked={likeState.liked}
+          likeCount={likeState.count}
+          onLike={() => void setLiked(!likeState.liked)}
+          onShowLikers={() => setLikersOpen(true)}
+          commentCount={commentCount}
+          onComment={openComments}
+        />
+        <LikersModal postKey={likersOpen ? post.id : null} onClose={() => setLikersOpen(false)} />
+
+        {commentCount > 0 && !onComment ? (
+          <Pressable onPress={openComments} accessibilityRole="link">
+            <Text variant="small" tone="muted">
+              {strings.feed.viewComments(commentCount)}
+            </Text>
+          </Pressable>
         ) : null}
       </View>
     </Card>
