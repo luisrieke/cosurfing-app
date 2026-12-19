@@ -469,6 +469,7 @@ export const strings = {
     hardFactsHint: 'The highlighted answer is what most people picked. Tap what you saw, tap again to undo.',
     hardFactsSaving: 'Saving…',
     hardFactsSaved: 'Saved',
+    hardFactsSavedToast: 'Answer saved',
     hardFactsPending: 'Thanks! Others see your answers once they are checked.',
     hardFactsError: 'Could not save your answer. Please try again.',
     voteA11y: (fact: string, answer: string, n: number, mine: boolean) =>
