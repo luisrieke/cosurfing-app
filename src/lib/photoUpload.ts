@@ -25,7 +25,10 @@ import type { MenuKind } from './types';
 
 export const FULL_WIDTH = 1600;
 export const PREVIEW_WIDTH = 24;
-export const MAX_USER_PHOTOS_PER_UPLOAD = 5;
+/** Photos on one review; they are pending place_photos, so place_photos_pending_limit() must allow at least this many. */
+export const MAX_REVIEW_PHOTOS = 25;
+/** Each upload decodes the photo twice in memory, so more in parallel risks a blank tab on iOS. */
+export const REVIEW_PHOTO_UPLOADS_IN_PARALLEL = 3;
 /** Suggesting a new place; matches the caps in place_suggestions and add_suggestion_photo(). */
 export const MAX_SUGGESTION_PHOTOS = 25;
 /** How many photos the suggest form nudges people towards. */
