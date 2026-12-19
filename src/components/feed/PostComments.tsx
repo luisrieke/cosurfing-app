@@ -16,6 +16,7 @@ import { colors, radius, spacing } from '@/lib/theme';
 
 // The filter usually answers within a few seconds; after that the comment waits for a person.
 const RECHECK_MS = [2500, 6000, 12000];
+const AVATAR_SIZE = 32;
 
 function confirm(message: string, onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -149,7 +150,7 @@ function CommentRow({ comment: c, ownId, onDelete }: { comment: PostComment; own
   return (
     <View style={styles.row}>
       <ProfileLink userId={c.user_id} style={styles.avatarLink}>
-        <UserAvatar name={c.display_name} path={c.avatar_path} size={32} />
+        <UserAvatar name={c.display_name} path={c.avatar_path} size={AVATAR_SIZE} />
       </ProfileLink>
       <View style={styles.flex}>
         <Text>
@@ -184,9 +185,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
+  // On web `flex: 0` means a 0% basis, so without a min width the link collapses under the avatar.
   avatarLink: {
     flex: 0,
     flexShrink: 0,
+    width: AVATAR_SIZE,
+    minWidth: AVATAR_SIZE,
   },
   flex: {
     flex: 1,
