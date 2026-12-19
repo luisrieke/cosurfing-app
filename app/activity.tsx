@@ -134,9 +134,27 @@ function ActivityRow({ group }: { group: ActivityGroup }) {
   const router = useRouter();
   const [first] = group.actors;
   const { names, others } = activityNames(group.actors);
-  const target = group.place_slug ? `/place/${group.place_slug}` : group.retreat_slug ? `/retreat/${group.retreat_slug}` : null;
+  const isTrip = group.kind === 'trip_invite' || group.kind === 'trip_joined';
+  const target = isTrip
+    ? group.trip_id
+      ? `/trip/${group.trip_id}`
+      : null
+    : group.place_slug
+      ? `/place/${group.place_slug}`
+      : group.retreat_slug
+        ? `/retreat/${group.retreat_slug}`
+        : null;
   const where = group.place_name ?? group.retreat_name;
   const isFollow = group.kind === 'follow';
+  const action = isFollow
+    ? strings.activity.startedFollowing
+    : group.kind === 'trip_invite'
+      ? strings.activity.invitedToTrip(group.trip_name)
+      : group.kind === 'trip_joined'
+        ? strings.activity.joinedTrip(group.trip_name)
+        : `${group.kind === 'photo_like' ? strings.activity.likedPhoto : strings.activity.likedPost}${
+            where ? strings.activity.at(where) : strings.activity.period
+          }`;
 
   if (!first) return null;
   const open = () => {
@@ -171,16 +189,16 @@ function ActivityRow({ group }: { group: ActivityGroup }) {
               <Text variant="bodyStrong">{strings.activity.others(others)}</Text>
             </Text>
           ) : null}
-          {isFollow
-            ? strings.activity.startedFollowing
-            : `${group.kind === 'photo_like' ? strings.activity.likedPhoto : strings.activity.likedPost}${
-                where ? strings.activity.at(where) : strings.activity.period
-              }`}
+          {action}
           <Text variant="small" tone="faint">{`  ${formatTimeAgo(group.latest_at)}`}</Text>
         </Text>
       </View>
       {isFollow ? (
         <FollowButton userId={first.id} following={first.followed} followsYou />
+      ) : isTrip ? (
+        <View style={[styles.thumb, styles.thumbEmpty]}>
+          <Icon name="globe" size={18} color={colors.accent} />
+        </View>
       ) : group.thumb_path ? (
         <Image source={{ uri: previewUrl(group.thumb_path) }} style={styles.thumb} contentFit="cover" />
       ) : (
@@ -195,9 +213,14 @@ function ActivityRow({ group }: { group: ActivityGroup }) {
 function AvatarStack({ group }: { group: ActivityGroup }) {
   const [a, b] = group.actors;
   if (!a) return null;
+  const liked = group.kind === 'post_like' || group.kind === 'photo_like';
   const badge = (
-    <View style={[styles.badge, group.kind === 'follow' ? styles.badgeFollow : styles.badgeLike]}>
-      {group.kind === 'follow' ? <Icon name="user-plus" size={10} color={colors.onAccent} /> : <Heart filled size={10} fillColor={colors.onAccent} />}
+    <View style={[styles.badge, liked ? styles.badgeLike : styles.badgeFollow]}>
+      {liked ? (
+        <Heart filled size={10} fillColor={colors.onAccent} />
+      ) : (
+        <Icon name={group.kind === 'follow' ? 'user-plus' : 'map'} size={10} color={colors.onAccent} />
+      )}
     </View>
   );
   if (!b) {

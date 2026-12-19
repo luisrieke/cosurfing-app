@@ -7,10 +7,10 @@ import { isSupabaseConfigured } from './env';
 import { getActivityCounts, markActivitySeen } from './queries';
 
 const POLL_MS = 60_000;
-const NONE: ActivityCounts = { likes: 0, follows: 0 };
+const NONE: ActivityCounts = { likes: 0, follows: 0, trips: 0 };
 
 interface ActivityState {
-  /** Likes and new followers since the member last opened their activity. */
+  /** Likes, new followers and trip invites since the member last opened their activity. */
   counts: ActivityCounts;
   refresh: () => void;
   /** Clears the badge, here and on the server. */

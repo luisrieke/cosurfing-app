@@ -53,10 +53,16 @@ export const strings = {
     saved: 'Saved',
     profile: 'Profile',
     activity: 'Activity',
-    activityLabel: (likes: number, follows: number) =>
-      likes + follows === 0
+    activityLabel: (likes: number, follows: number, trips = 0) =>
+      likes + follows + trips === 0
         ? 'Activity'
-        : `Activity: ${[likes > 0 ? (likes === 1 ? '1 new like' : `${likes} new likes`) : null, follows > 0 ? (follows === 1 ? '1 new follower' : `${follows} new followers`) : null].filter(Boolean).join(', ')}`,
+        : `Activity: ${[
+            likes > 0 ? (likes === 1 ? '1 new like' : `${likes} new likes`) : null,
+            follows > 0 ? (follows === 1 ? '1 new follower' : `${follows} new followers`) : null,
+            trips > 0 ? (trips === 1 ? '1 trip update' : `${trips} trip updates`) : null,
+          ]
+            .filter(Boolean)
+            .join(', ')}`,
     mainNavigation: 'Main navigation',
   },
   saved: {
@@ -1776,7 +1782,7 @@ export const strings = {
   activity: {
     title: 'Activity',
     metaTitle: 'Activity · Cosurfing',
-    intro: 'Who liked your posts and photos, and who started following you.',
+    intro: 'Who liked your posts and photos, who started following you and who invited you on a trip.',
     sections: {
       new: 'New',
       today: 'Today',
@@ -1790,6 +1796,8 @@ export const strings = {
     likedPost: ' liked your post',
     likedPhoto: ' liked your photo',
     startedFollowing: ' started following you.',
+    invitedToTrip: (trip: string | null) => (trip ? ` invited you on their trip to ${trip}.` : ' invited you on a trip.'),
+    joinedTrip: (trip: string | null) => (trip ? ` joined your trip to ${trip}.` : ' joined your trip.'),
     at: (place: string) => ` at ${place}.`,
     period: '.',
     empty: 'Nothing here yet',
@@ -1880,6 +1888,10 @@ export const strings = {
     openTrip: (place: string) => `Open the trip to ${place}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     tripPhotoOf: (place: string) => `Photo from the trip to ${place}`,
+    tripWith: (names: string[]) =>
+      names.length <= 2 ? `with ${names.join(' and ')}` : `with ${names.slice(0, 2).join(', ')} and ${names.length - 2} more`,
+    tripInvites: 'Trip invites',
+    tripInviteFrom: (name: string) => `${name} invited you`,
     // Collections
     emptyCollections: 'No collections yet.',
     emptyCollectionsOwn: 'Save places into collections, like "Best cafés in New York", and share them with one link.',
@@ -1908,6 +1920,32 @@ export const strings = {
     confirmRemovePhoto: 'Delete this photo?',
     photosFailed: 'Some photos could not be uploaded. Please try again.',
     viewProfile: 'View profile',
+    people: 'Who is going',
+    owner: 'Created the trip',
+    invited: 'Invited',
+    you: 'You',
+    invite: 'Invite',
+    invitePeople: 'Invite friends',
+    inviteHint: 'People who accept have this trip on their profile too and can add their photos.',
+    invitePlaceholder: 'Search people by name',
+    inviteSuggestions: 'People you follow or who follow you',
+    inviteNone: 'Nobody found.',
+    inviteNoConnections: 'Search for someone by name to invite them.',
+    inviteSent: 'Invited',
+    inviteFailed: 'Could not send the invite. Please try again.',
+    inviteRateLimited: 'You sent many invites in a short time. Try again in an hour.',
+    inviteTooMany: 'This trip has the most people it can have.',
+    close: 'Done',
+    invitedYou: (name: string) => `${name} invited you on this trip`,
+    invitedYouHint: 'Accept to have it on your profile too and add your photos.',
+    accept: 'Join trip',
+    decline: 'Decline',
+    leave: 'Leave trip',
+    confirmLeave: 'Leave this trip? Your photos of it will be deleted.',
+    removeMember: (name: string) => `Remove ${name}`,
+    confirmRemoveMember: (name: string) => `Remove ${name} from this trip? Their photos of it will be deleted.`,
+    cancelInvite: (name: string) => `Take back the invite for ${name}`,
+    leaveLabel: 'Leave',
   },
   relationship: {
     single: 'Single',

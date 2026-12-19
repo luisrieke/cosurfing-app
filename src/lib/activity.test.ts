@@ -74,6 +74,24 @@ describe('groupActivity', () => {
     assert.equal(sections[1]?.groups.length, 2);
   });
 
+  it('groups members who joined the same trip and keeps the trip', () => {
+    const [section] = groupActivity(
+      [
+        event({ kind: 'trip_joined', target_key: 'trip:t1', trip_id: 't1', trip_name: 'Paris, France', actor_id: 'a', created_at: at(0, 8) }),
+        event({ kind: 'trip_joined', target_key: 'trip:t1', trip_id: 't1', trip_name: 'Paris, France', actor_id: 'b', created_at: at(0, 9) }),
+        event({ kind: 'trip_invite', target_key: 'trip:t2', trip_id: 't2', trip_name: 'Horsens, Denmark', actor_id: 'a', created_at: at(0, 7) }),
+      ],
+      NOW,
+    );
+    assert.deepEqual(
+      section?.groups.map((g) => [g.kind, g.trip_id, g.trip_name, g.actors.length]),
+      [
+        ['trip_joined', 't1', 'Paris, France', 2],
+        ['trip_invite', 't2', 'Horsens, Denmark', 1],
+      ],
+    );
+  });
+
   it('does not repeat a member who liked twice', () => {
     const [section] = groupActivity([event({ created_at: at(0, 8) }), event({ created_at: at(0, 9) })], NOW);
     assert.equal(section?.groups[0]?.actors.length, 1);

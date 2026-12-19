@@ -1,9 +1,9 @@
 /**
- * Activity inbox (/activity): likes on your posts and photos and new followers, grouped like
+ * Activity inbox (/activity): likes on your posts and photos, new followers and trip invites, grouped like
  * Instagram's notifications. Pure helpers only, so they can be unit tested without the app runtime.
  */
 
-export type ActivityKind = 'post_like' | 'photo_like' | 'follow';
+export type ActivityKind = 'post_like' | 'photo_like' | 'follow' | 'trip_invite' | 'trip_joined';
 
 export interface ActivityEvent {
   kind: ActivityKind;
@@ -15,18 +15,23 @@ export interface ActivityEvent {
   actor_avatar_path: string | null;
   /** The viewer follows the actor. */
   actor_followed: boolean;
-  /** 'post:<post key>' or 'photo:<id>' for likes; null for follows. */
+  /** 'post:<post key>' or 'photo:<id>' for likes, 'trip:<id>' for trip events; null for follows. */
   target_key: string | null;
   place_slug: string | null;
   place_name: string | null;
   retreat_slug: string | null;
   retreat_name: string | null;
   thumb_path: string | null;
+  /** Trip events: the trip and its place ("Paris, France"). Missing on older responses. */
+  trip_id?: string | null;
+  trip_name?: string | null;
 }
 
 export interface ActivityCounts {
   likes: number;
   follows: number;
+  /** New trip invites and members who joined your trips. */
+  trips: number;
 }
 
 export interface ActivityActor {
@@ -48,6 +53,8 @@ export interface ActivityGroup {
   retreat_slug: string | null;
   retreat_name: string | null;
   thumb_path: string | null;
+  trip_id: string | null;
+  trip_name: string | null;
 }
 
 export type ActivitySectionKey = 'new' | 'today' | 'yesterday' | 'week' | 'month' | 'earlier';
@@ -112,6 +119,8 @@ export function groupActivity(events: ActivityEvent[], now: number = Date.now())
         retreat_slug: e.retreat_slug,
         retreat_name: e.retreat_name,
         thumb_path: e.thumb_path,
+        trip_id: e.trip_id ?? null,
+        trip_name: e.trip_name ?? null,
       });
     }
   }

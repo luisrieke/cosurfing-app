@@ -134,9 +134,10 @@ function ProfileScreen({ userId }: { userId: string }) {
     photoRows.length > 0 && !slow,
   );
   // Trip photos join the grid for signed-in visitors (trips are members-only), newest first.
+  // On shared trips only the photos this member added count as theirs.
   const gridPhotos = useMemo<ProfileGridPhoto[]>(() => {
     const tripPhotos = (trips.data ?? []).flatMap((t) =>
-      (t.photos ?? []).map((p) => ({
+      (t.photos ?? []).filter((p) => (p.user_id ?? t.user_id) === userId).map((p) => ({
         kind: 'trip' as const,
         id: p.id,
         trip_id: t.id,
@@ -150,7 +151,7 @@ function ProfileScreen({ userId }: { userId: string }) {
     const placePhotos = photoRows.map((p) => ({ kind: 'place' as const, ...p }));
     if (tripPhotos.length === 0) return placePhotos;
     return [...placePhotos, ...tripPhotos].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  }, [photoRows, trips.data]);
+  }, [photoRows, trips.data, userId]);
   const tripPhotoCount = gridPhotos.length - photoRows.length;
   const tripThumbPaths = gridPhotos.flatMap((p) => (p.kind === 'trip' ? [p.thumb_path] : []));
   // Same key as the Travels tab, so both share the signed thumbnails.
@@ -512,11 +513,13 @@ function ProfileScreen({ userId }: { userId: string }) {
         ) : (
           <TravelsTab
             trips={trips.data ?? []}
+            profileId={userId}
             own={own}
             signedIn={Boolean(user)}
             onAdd={() => router.push('/account/trips?new=1')}
             onEdit={() => router.push('/account/trips')}
             onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
+            onTripsChanged={() => void refetchTrips(true)}
           />
         )
       ) : null}

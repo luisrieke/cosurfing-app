@@ -619,9 +619,13 @@ export interface PublicProfile {
   collection_count: number;
 }
 
-/** A travel a member made or plans; only returned to signed-in visitors. */
+/** A travel a member made, plans or joined; only returned to signed-in visitors. */
 export interface ProfileTrip {
   id: string;
+  /** Who created the trip; only they edit its details. */
+  user_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
   name: string;
   region: string | null;
   country_code: string | null;
@@ -638,6 +642,42 @@ export interface ProfileTrip {
   places: TripPlace[];
   /** Who runs what they join there, e.g. a pop-up organizer. */
   organizers: TripOrganizer[];
+  /** The owner first, then members who joined, then pending invites (only shown to people on the trip). */
+  members: TripMember[];
+}
+
+export interface TripMember {
+  id: string;
+  name: string;
+  avatar_path: string | null;
+  status: 'owner' | 'accepted' | 'invited';
+}
+
+/** A pending invite of the viewer onto someone's trip. */
+export interface TripInvite {
+  id: string;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  user_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+  invited_by: string | null;
+  invited_by_name: string;
+  invited_by_avatar_path: string | null;
+  invited_at: string;
+}
+
+export interface TripInvitee {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  /** The viewer follows them or they follow the viewer. */
+  connected: boolean;
 }
 
 export interface TripPlace {
@@ -654,12 +694,8 @@ export interface TripOrganizer {
   logo_url: string | null;
 }
 
-/** A single trip with its owner, for the trip page. */
-export interface TripDetail extends ProfileTrip {
-  user_id: string;
-  owner_name: string;
-  owner_avatar_path: string | null;
-}
+/** A single trip with its owner and members, for the trip page. */
+export type TripDetail = ProfileTrip;
 
 /** Paths in the private trip-photos bucket. */
 export interface TripPhoto {
@@ -668,6 +704,8 @@ export interface TripPhoto {
   thumb_path: string;
   /** Missing on older responses (get_trip). */
   created_at?: string;
+  /** Who added it; on shared trips every member adds photos. */
+  user_id?: string;
 }
 
 export interface TripInput {

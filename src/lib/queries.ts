@@ -79,6 +79,8 @@ import type {
   RelationshipStatus,
   TripDetail,
   TripInput,
+  TripInvite,
+  TripInvitee,
   TripOrganizer,
   UserCollection,
   PendingContribution,
@@ -757,18 +759,58 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
   };
 }
 
-/** A member's travels; empty for visitors without an account. */
+function withMembers<T extends ProfileTrip>(trip: T): T {
+  return { ...trip, members: trip.members ?? [] };
+}
+
+/** A member's travels, including trips they joined; empty for visitors without an account. */
 export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
   const { data, error } = await requireSupabase().rpc('get_profile_trips', { p_user: userId });
   throwIf(error);
-  return (data ?? []) as ProfileTrip[];
+  return ((data ?? []) as ProfileTrip[]).map(withMembers);
 }
 
 /** Null when the trip does not exist or the visitor has no account. */
 export async function getTrip(tripId: string): Promise<TripDetail | null> {
   const { data, error } = await requireSupabase().rpc('get_trip', { p_trip: tripId });
   throwIf(error);
-  return ((data ?? []) as TripDetail[])[0] ?? null;
+  const row = ((data ?? []) as TripDetail[])[0];
+  return row ? withMembers(row) : null;
+}
+
+/** Invites a member onto a trip you are on; they see it in their activity and Travels tab. */
+export async function inviteToTrip(tripId: string, userId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('invite_to_trip', { p_trip: tripId, p_user: userId });
+  throwIf(error);
+}
+
+/** Accepting makes the trip yours too; declining drops the invite. */
+export async function respondToTripInvite(tripId: string, accept: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('respond_to_trip_invite', { p_trip: tripId, p_accept: accept });
+  throwIf(error);
+}
+
+/**
+ * Leave a trip (your own id), remove a member (as the owner) or take back an invite you sent.
+ * The member's photos of the trip go too; returns their files so the caller can delete them.
+ */
+export async function removeTripMember(tripId: string, userId: string): Promise<{ path: string; thumb_path: string }[]> {
+  const { data, error } = await requireSupabase().rpc('remove_trip_member', { p_trip: tripId, p_user: userId });
+  throwIf(error);
+  return Array.isArray(data) ? (data as { path: string; thumb_path: string }[]) : [];
+}
+
+export async function getMyTripInvites(): Promise<TripInvite[]> {
+  const { data, error } = await requireSupabase().rpc('get_my_trip_invites');
+  throwIf(error);
+  return (data ?? []) as TripInvite[];
+}
+
+/** Members to invite onto a trip: your connections without a query, name matches (connections first) with one. */
+export async function searchTripInvitees(tripId: string, q: string, limit = 20): Promise<TripInvitee[]> {
+  const { data, error } = await requireSupabase().rpc('search_trip_invitees', { p_trip: tripId, p_q: q, p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as TripInvitee[];
 }
 
 /** Returns the trip's id (the new one when creating). */
@@ -1066,12 +1108,12 @@ export async function getActivity(limit = 150): Promise<ActivityEvent[]> {
   return (data ?? []) as ActivityEvent[];
 }
 
-/** Likes and new followers since the activity was last opened. */
+/** Likes, new followers and trip invites or joins since the activity was last opened. */
 export async function getActivityCounts(): Promise<ActivityCounts> {
   const { data, error } = await requireSupabase().rpc('get_activity_counts');
   throwIf(error);
   const row = ((data ?? []) as ActivityCounts[])[0];
-  return { likes: Number(row?.likes ?? 0), follows: Number(row?.follows ?? 0) };
+  return { likes: Number(row?.likes ?? 0), follows: Number(row?.follows ?? 0), trips: Number(row?.trips ?? 0) };
 }
 
 export async function markActivitySeen(): Promise<void> {
