@@ -1093,7 +1093,7 @@ export function MenuPriceList({ reads }: { reads: MenuPrices[] }) {
       </Text>
       {sections.map((s) => (
         <View key={s.title} style={styles.priceSection}>
-          <Text variant="smallStrong">{s.title}</Text>
+          {sections.length > 1 || s.title !== c.pricesOther ? <Text variant="smallStrong">{s.title}</Text> : null}
           {s.items.map((item, i) => (
             <View key={`${item.name}-${item.note ?? ''}-${i}`} style={styles.priceRow}>
               <Text variant="small" style={styles.priceName}>
