@@ -1,7 +1,7 @@
 // Sends queued contributor emails (public.contributor_emails): "your review is live", "How was X?",
-// the monthly impact digest, "X started following you" and the Local Guide welcome. POST is invoked
-// by pg_cron through invoke_crawler, authenticated with the crawler secret; ?only=kind1,kind2 limits
-// the kinds sent.
+// the monthly impact digest, "X started following you" and the Local Guide welcome, plus trip invites
+// (public.trip_invite_emails, kind trip_invite). POST is invoked by pg_cron through invoke_crawler,
+// authenticated with the crawler secret; ?only=kind1,kind2 limits the kinds sent.
 // GET ?unsubscribe=<token>&type=<kind> is the one-click unsubscribe link of one email type; without
 // type it is the old link that turns off all contribution emails.
 
@@ -18,6 +18,7 @@ import {
   newFollowerEmail,
   reviewLiveEmail,
   type Suggestion,
+  tripInviteEmail,
   type Unsubscribe,
   unsubscribedPage,
   visitPromptEmail,
@@ -46,6 +47,71 @@ interface Row {
   email_token: string;
   payload: { views?: number; unlocks?: number; reviews?: number; message?: string; follower_id?: string };
   attempts: number;
+}
+
+interface TripInviteRow {
+  id: string;
+  kind: 'member' | 'email';
+  attempts: number;
+  trip_id: string;
+  trip_name: string;
+  trip_region: string | null;
+  trip_country_name: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  inviter_name: string;
+  inviter_avatar_path: string | null;
+  user_id: string | null;
+  display_name: string;
+  email_token: string | null;
+  email: string | null;
+  join_token: string | null;
+}
+
+function tripPlace(row: TripInviteRow): string {
+  const country = row.trip_country_name?.trim();
+  return country && country !== row.trip_name ? `${row.trip_name}, ${country}` : row.trip_name;
+}
+
+// Invite emails are claimed row by row, so a run started by an invite and the cron never send one twice.
+async function sendTripInvites(sb: SupabaseClient): Promise<number> {
+  const { data, error } = await sb.rpc('claim_trip_invite_emails', { p_limit: BATCH });
+  if (error) throw new Error(error.message);
+  let sent = 0;
+  for (const row of (data ?? []) as TripInviteRow[]) {
+    try {
+      let to = row.email;
+      if (row.kind === 'member' && row.user_id) {
+        const { data: user } = await sb.auth.admin.getUserById(row.user_id);
+        to = user.user?.email ?? null;
+      }
+      if (!to) {
+        await sb.from('trip_invite_emails').update({ skipped: 'no_recipient' }).eq('id', row.id);
+        continue;
+      }
+      const unsub = row.kind === 'member' && row.email_token ? unsubscribe(row.email_token, 'trip_invite') : null;
+      const url =
+        row.kind === 'member' ? `${SITE_URL}/trip/${row.trip_id}?src=email_invite` : `${SITE_URL}/trip/join/${row.join_token}?src=email_invite`;
+      const email = tripInviteEmail({
+        site: SITE_URL,
+        name: row.kind === 'member' ? row.display_name : '',
+        inviterName: row.inviter_name.trim() || 'A Cosurfer',
+        inviterAvatarUrl: row.inviter_avatar_path ? `${SUPABASE_URL}/storage/v1/object/public/avatars/${row.inviter_avatar_path}` : null,
+        trip: { place: tripPlace(row), startsOn: row.starts_on, endsOn: row.ends_on, note: row.note?.trim() || null },
+        url,
+        unsubscribe: unsub,
+      });
+      const headers = unsub ? { 'List-Unsubscribe': `<${unsub.url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined;
+      await sendEmail({ to, subject: email.subject, html: email.html, text: email.text, headers });
+      await sb.from('trip_invite_emails').update({ sent_at: new Date().toISOString(), last_error: null }).eq('id', row.id);
+      sent++;
+    } catch (e) {
+      const message = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      await sb.from('trip_invite_emails').update({ claimed_at: null, last_error: message }).eq('id', row.id);
+    }
+  }
+  return sent;
 }
 
 function isOptOutKind(kind: string | null): kind is OptOutKind {
@@ -185,11 +251,22 @@ Deno.serve(async (req) => {
   if (!emailConfigured()) return Response.json({ error: 'email_not_configured' }, { status: 503 });
 
   const only = params.get('only');
-  const kinds = only ? only.split(',').map((k) => k.trim()).filter(Boolean) : null;
+  const requested = only ? only.split(',').map((k) => k.trim()).filter(Boolean) : null;
+  const kinds = requested ? requested.filter((k) => k !== 'trip_invite') : null;
+
+  let sent = 0;
+  if (!requested || requested.includes('trip_invite')) {
+    try {
+      sent += await sendTripInvites(sb);
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (kinds && kinds.length === 0) return Response.json({ sent });
+
   const { data, error } = await sb.rpc('contributor_email_batch', { p_limit: BATCH, p_kinds: kinds });
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
-  let sent = 0;
   for (const rows of groups((data ?? []) as Row[])) {
     const row = rows[0];
     const ids = rows.map((r) => r.id);
