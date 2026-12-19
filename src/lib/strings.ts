@@ -1847,6 +1847,7 @@ export const strings = {
     addTrip: 'Add a trip',
     editTrips: 'Edit travels',
     openCity: (city: string) => `Places to work in ${city}`,
+    editTrip: (place: string) => `Edit your trip to ${place}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
