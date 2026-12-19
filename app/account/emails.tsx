@@ -22,7 +22,13 @@ export default function EmailSettingsRoute() {
 type TypeKind = Exclude<EmailPreferenceKind, 'all'>;
 
 const GROUPS: { title: string; items: { kind: TypeKind; icon: IconName }[] }[] = [
-  { title: strings.emailSettings.social, items: [{ kind: 'new_follower', icon: 'user-plus' }] },
+  {
+    title: strings.emailSettings.social,
+    items: [
+      { kind: 'new_follower', icon: 'user-plus' },
+      { kind: 'trip_invite', icon: 'globe' },
+    ],
+  },
   {
     title: strings.emailSettings.contributions,
     items: [
