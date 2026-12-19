@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { PhotoThumb } from '@/components/PhotoThumb';
 import { CollectionStory } from '@/components/profile/CollectionStory';
 import { ReportButton } from '@/components/ReportButton';
 import { ScoreBadge } from '@/components/ScoreBadge';
@@ -35,7 +35,7 @@ import {
   setCollectionPlaceNote,
   updateCollection,
 } from '@/lib/queries';
-import { previewUrl, signedPhotoUrls } from '@/lib/storage';
+import { previewUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
 import type { Collection, CollectionPlace } from '@/lib/types';
@@ -50,8 +50,6 @@ export default function CollectionScreen() {
   const [story, setStory] = useState(false);
 
   const collection = query.data ?? null;
-  const coverPaths = (collection?.places ?? []).flatMap((p) => (p.cover_full_path ? [p.cover_full_path] : []));
-  const covers = useQuery(`collection-covers:${coverPaths.join(',')}`, () => signedPhotoUrls(coverPaths), coverPaths.length > 0);
   const pageUrl = `${env.siteUrl}/collections/${slug}`;
 
   if (query.loading && !collection) {
@@ -200,7 +198,6 @@ export default function CollectionScreen() {
                 <PlaceItem
                   key={p.id}
                   place={p}
-                  coverUrl={p.cover_full_path ? (covers.data?.get(p.cover_full_path) ?? null) : null}
                   own={own}
                   collectionId={collection.id}
                   onOpen={() => router.push(`/place/${p.slug}`)}
@@ -282,14 +279,12 @@ function EditForm({ collection, onDone, onCancel }: { collection: Collection; on
 
 function PlaceItem({
   place,
-  coverUrl,
   own,
   collectionId,
   onOpen,
   onChanged,
 }: {
   place: CollectionPlace;
-  coverUrl: string | null;
   own: boolean;
   collectionId: string;
   onOpen: () => void;
@@ -323,18 +318,13 @@ function PlaceItem({
   return (
     <View style={styles.item}>
       <Pressable style={styles.itemMain} onPress={onOpen} accessibilityRole="link" accessibilityLabel={place.name}>
-        {place.cover_preview_path ? (
+        {place.cover_preview_path || place.cover_full_url ? (
           <View style={styles.thumb}>
-            <Image source={{ uri: previewUrl(place.cover_preview_path) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
-            {coverUrl ? (
-              <Image
-                source={{ uri: coverUrl }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                transition={150}
-                accessibilityIgnoresInvertColors
-              />
-            ) : null}
+            <PhotoThumb
+              previewUrl={place.cover_preview_path ? previewUrl(place.cover_preview_path) : null}
+              fullUrl={place.cover_full_url}
+              recyclingKey={place.id}
+            />
           </View>
         ) : (
           <View style={[styles.thumb, styles.thumbEmpty]}>
@@ -420,7 +410,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   itemMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  thumb: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.bgMuted, overflow: 'hidden' },
+  thumb: { width: 72, height: 72, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.bgMuted },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   itemText: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },

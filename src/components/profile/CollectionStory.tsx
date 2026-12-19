@@ -43,7 +43,7 @@ interface Segment {
 
 function buildSegments(places: CollectionPlace[]): Segment[] {
   return places.flatMap((place, placeIndex): Segment[] => {
-    const photos = place.photos;
+    const photos = place.photos.flatMap((p) => (p.full_path ? [{ preview_path: p.preview_path, full_path: p.full_path }] : []));
     if (photos.length === 0) return [{ place, placeIndex, photo: null, photoIndex: 0, photoCount: 1 }];
     return photos.map((photo, photoIndex) => ({ place, placeIndex, photo, photoIndex, photoCount: photos.length }));
   });
@@ -116,7 +116,7 @@ function Story({
       const place = collection.places[placeIndex];
       if (!place || requested.current.has(placeIndex)) continue;
       requested.current.add(placeIndex);
-      void signedPhotoUrls(place.photos.map((p) => p.full_path)).then((urls) => {
+      void signedPhotoUrls(place.photos.flatMap((p) => (p.full_path ? [p.full_path] : []))).then((urls) => {
         setSigned((prev) => new Map([...prev, ...urls]));
         setSignedPlaces((prev) => new Set(prev).add(placeIndex));
       });

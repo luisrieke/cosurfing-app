@@ -666,6 +666,8 @@ export interface TripPhoto {
   id: string;
   path: string;
   thumb_path: string;
+  /** Missing on older responses (get_trip). */
+  created_at?: string;
 }
 
 export interface TripInput {
@@ -690,8 +692,7 @@ export interface UserCollection {
   hidden: boolean;
   updated_at: string;
   cover_preview_path: string | null;
-  cover_full_path: string | null;
-  /** Signed URL of the full cover photo, null when it could not be signed. */
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
   cover_full_url: string | null;
 }
 
@@ -737,6 +738,19 @@ export interface ProfilePhotoRow {
   /** The signed-in visitor liked this photo. */
   liked: boolean;
 }
+
+/** A photo from one of the member's trips, shown in the profile Photos grid next to place photos. */
+export interface ProfileTripPhoto {
+  id: string;
+  trip_id: string;
+  trip_label: string;
+  trip_dates: string;
+  path: string;
+  thumb_path: string;
+  created_at: string;
+}
+
+export type ProfileGridPhoto = ({ kind: 'place' } & ProfilePhotoRow) | ({ kind: 'trip' } & ProfileTripPhoto);
 
 export interface PendingContribution {
   kind: 'review' | 'photo' | 'suggestion' | 'fact' | 'menu' | 'offer';
@@ -1151,9 +1165,10 @@ export interface CollectionPlace {
   review_count: number;
   download_median_mbps: number | null;
   cover_preview_path: string | null;
-  cover_full_path: string | null;
-  /** The place's five best photos, best first. `full_path` needs a signed URL (`signedPhotoUrls`). */
-  photos: { preview_path: string; full_path: string }[];
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
+  cover_full_url: string | null;
+  /** The place's five best photos, best first. `full_path` is null when the viewer may not see it (cafés need Plus) and needs signing (`signedPhotoUrls`). */
+  photos: { preview_path: string; full_path: string | null }[];
   note: string | null;
   added_at: string;
 }

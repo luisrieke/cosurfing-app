@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { PhotoThumb } from '@/components/PhotoThumb';
 import { Badge, Button, Icon, Input, Notice, Skeleton, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
@@ -51,18 +51,9 @@ export function CollectionList({ userId, own }: { userId: string; own: boolean }
       ) : (
         rows.map((c) => (
           <Pressable key={c.id} style={styles.row} onPress={() => router.push(collectionHref(c.slug))} accessibilityRole="link">
-            {c.cover_preview_path ? (
+            {c.cover_preview_path || c.cover_full_url ? (
               <View style={styles.cover}>
-                <Image source={{ uri: previewUrl(c.cover_preview_path) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
-                {c.cover_full_url ? (
-                  <Image
-                    source={{ uri: c.cover_full_url }}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="cover"
-                    transition={150}
-                    accessibilityIgnoresInvertColors
-                  />
-                ) : null}
+                <PhotoThumb previewUrl={c.cover_preview_path ? previewUrl(c.cover_preview_path) : null} fullUrl={c.cover_full_url} recyclingKey={c.id} />
               </View>
             ) : (
               <View style={[styles.cover, styles.coverEmpty]}>
@@ -143,7 +134,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.sm,
   },
-  cover: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.bgMuted, overflow: 'hidden' },
+  cover: { width: 56, height: 56, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.bgMuted },
   coverEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cafeSoft },
   text: { flex: 1, gap: 2 },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },

@@ -24,6 +24,7 @@ import type {
   Area,
   Collection,
   CollectionChoice,
+  CollectionPlace,
   AreaLink,
   City,
   CityContributor,
@@ -819,12 +820,12 @@ export async function setPhotoLike(photoId: string, liked: boolean): Promise<{ l
 export async function getUserCollections(userId: string): Promise<UserCollection[]> {
   const { data, error } = await requireSupabase().rpc('get_user_collections', { p_user: userId });
   throwIf(error);
-  const rows = (data ?? []) as Omit<UserCollection, 'cover_full_url'>[];
-  const signed = await signedPhotoUrls(rows.map((c) => c.cover_full_path).filter((p): p is string => Boolean(p)));
-  return rows.map((c) => ({
+  const rows = (data ?? []) as (Omit<UserCollection, 'cover_full_url'> & { cover_full_path?: string | null })[];
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  return rows.map(({ cover_full_path, ...c }) => ({
     ...c,
     place_count: Number(c.place_count),
-    cover_full_url: c.cover_full_path ? (signed.get(c.cover_full_path) ?? null) : null,
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
   }));
 }
 
@@ -1287,8 +1288,18 @@ function collectionError(error: { message: string } | null): void {
 export async function getCollection(slug: string): Promise<Collection | null> {
   const { data, error } = await requireSupabase().rpc('get_collection', { p_slug: slug });
   throwIf(error);
-  const collection = (data as Collection | null) ?? null;
-  return collection ? { ...collection, places: collection.places.map((p) => ({ ...p, photos: p.photos ?? [] })) } : null;
+  type Row = Omit<Collection, 'places'> & { places: (Omit<CollectionPlace, 'cover_full_url'> & { cover_full_path?: string | null })[] };
+  const row = data as Row | null;
+  if (!row) return null;
+  const signed = await signedPhotoUrls(row.places.map((p) => p.cover_full_path).filter((p): p is string => Boolean(p)));
+  return {
+    ...row,
+    places: row.places.map(({ cover_full_path, ...p }) => ({
+      ...p,
+      cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+      photos: p.photos ?? [],
+    })),
+  };
 }
 
 export async function getMyCollectionsForPlace(placeId: string): Promise<CollectionChoice[]> {

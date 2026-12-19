@@ -14,7 +14,9 @@ import {
   communityFact,
   effectiveAccess,
   effectiveChoice,
+  FACT_KEYS,
   factAppliesTo,
+  factChoices,
   formatFactValue,
   passNote,
   type ChoiceFactKey,
@@ -33,6 +35,7 @@ import type {
   PlaceMenu,
   PlaceOffer,
   PlaceFactEntry,
+  PlaceCategory,
   PlaceRatingStats,
   PlaceReview,
   PlaceWifiNote,
@@ -520,14 +523,7 @@ function VoteRow({
   voting: FactVoting;
   last: boolean;
 }) {
-  const votes = factVotes(voting.entries, vote.key);
-  const leading = leadingVote(
-    votes,
-    vote.options.map((o) => o.value),
-    vote.fallback,
-  );
-  const leadId = leading === null ? null : voteId(leading);
-  const mineId = votes.mine === null ? null : voteId(votes.mine);
+  const { leadId } = voteState(voting, vote.key, vote.options, vote.fallback);
   return (
     <View style={[styles.voteRow, last && styles.factRowLast]}>
       <View style={styles.factLabel}>
@@ -536,49 +532,83 @@ function VoteRow({
           {line.label}
         </Text>
       </View>
-      <View style={styles.voteOptions}>
-        {vote.options.map((o) => {
-          const id = voteId(o.value);
-          const n = votes.counts.get(id) ?? 0;
-          const lead = id === leadId;
-          const mine = id === mineId;
-          const ink = lead ? (o.tone === 'neutral' ? colors.text : toneColor[o.tone]) : mine ? colors.accent : colors.textMuted;
-          return (
-            <Pressable
-              key={id}
-              disabled={!voting.onVote}
-              onPress={() => voting.onVote?.(vote.key, mine ? null : o.value)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: mine, disabled: !voting.onVote }}
-              accessibilityLabel={strings.place.voteA11y(line.label, o.label, n, mine)}
-              hitSlop={4}
-              style={({ pressed }) => [
-                styles.voteChip,
-                lead && { backgroundColor: toneSoft[o.tone], borderColor: o.tone === 'neutral' ? colors.textMuted : ink },
-                mine && !lead && { borderColor: colors.accent },
-                pressed && styles.voteChipPressed,
-              ]}
-            >
-              {mine ? <Icon name="check" size={13} color={ink} /> : null}
-              <Text variant="smallStrong" style={{ color: ink }}>
-                {o.label}
-              </Text>
-              {n > 0 ? (
-                <View style={[styles.voteCount, { backgroundColor: lead || mine ? colors.surface : colors.bgMuted }]}>
-                  <Text variant="caption" style={[styles.voteCountText, { color: ink }]}>
-                    {n}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </View>
+      <VoteChips factKey={vote.key} label={line.label} options={vote.options} fallback={vote.fallback} voting={voting} />
       {line.hint && vote.fallback !== null && leadId === voteId(vote.fallback) ? (
         <Text variant="caption" tone="faint">
           {line.hint}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+function voteState(voting: FactVoting, key: FactKey, options: VoteOption[], fallback: FactValue | null) {
+  const votes = factVotes(voting.entries, key);
+  const leading = leadingVote(
+    votes,
+    options.map((o) => o.value),
+    fallback,
+  );
+  return {
+    votes,
+    leadId: leading === null ? null : voteId(leading),
+    mineId: votes.mine === null ? null : voteId(votes.mine),
+  };
+}
+
+/** The answers to one fact as chips; a tap saves right away, tapping your answer again removes it. */
+function VoteChips({
+  factKey,
+  label,
+  options,
+  fallback,
+  voting,
+}: {
+  factKey: FactKey;
+  label: string;
+  options: VoteOption[];
+  fallback: FactValue | null;
+  voting: FactVoting;
+}) {
+  const { votes, leadId, mineId } = voteState(voting, factKey, options, fallback);
+  return (
+    <View style={styles.voteOptions}>
+      {options.map((o) => {
+        const id = voteId(o.value);
+        const n = votes.counts.get(id) ?? 0;
+        const lead = id === leadId;
+        const mine = id === mineId;
+        const ink = lead ? (o.tone === 'neutral' ? colors.text : toneColor[o.tone]) : mine ? colors.accent : colors.textMuted;
+        return (
+          <Pressable
+            key={id}
+            disabled={!voting.onVote}
+            onPress={() => voting.onVote?.(factKey, mine ? null : o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mine, disabled: !voting.onVote }}
+            accessibilityLabel={strings.place.voteA11y(label, o.label, n, mine)}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.voteChip,
+              lead && { backgroundColor: toneSoft[o.tone], borderColor: o.tone === 'neutral' ? colors.textMuted : ink },
+              mine && !lead && { borderColor: colors.accent },
+              pressed && styles.voteChipPressed,
+            ]}
+          >
+            {mine ? <Icon name="check" size={13} color={ink} /> : null}
+            <Text variant="smallStrong" style={{ color: ink }}>
+              {o.label}
+            </Text>
+            {n > 0 ? (
+              <View style={[styles.voteCount, { backgroundColor: lead || mine ? colors.surface : colors.bgMuted }]}>
+                <Text variant="caption" style={[styles.voteCountText, { color: ink }]}>
+                  {n}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -647,12 +677,57 @@ export function MeetingRoomsCard({ facts, onHelp }: { facts: FactSummary[]; onHe
   );
 }
 
-export function VenueFactsList({ facts, web, pendingNote }: { facts: FactSummary[]; web: WebFacts; pendingNote?: string | null }) {
+interface VenueFactRow {
+  key: FactKey;
+  summary: FactSummary | null;
+  /** Set when members answer this fact with a tap. */
+  options: VoteOption[] | null;
+}
+
+function venueFactRows(facts: FactSummary[], web: WebFacts, category: PlaceCategory, voting: boolean): VenueFactRow[] {
+  const options = (key: FactKey): VoteOption[] | null => {
+    if (!voting) return null;
+    const choices = factChoices(key, web);
+    return choices.length > 0 ? choices.map((c) => ({ ...c, tone: 'neutral' })) : null;
+  };
+  return FACT_KEYS.flatMap((key): VenueFactRow[] => {
+    const summary = facts.find((f) => f.key === key) ?? null;
+    if (summary) return [{ key, summary, options: options(key) }];
+    const opts = factAppliesTo(key, category) ? options(key) : null;
+    return opts ? [{ key, summary: null, options: opts }] : [];
+  });
+}
+
+/** The value members' chips compare against; price levels are averaged, so round them to a level. */
+function voteFallback(f: FactSummary | null): FactValue | null {
+  if (!f) return null;
+  return f.key === 'price_range' && typeof f.value === 'number' ? Math.round(f.value) : f.value;
+}
+
+/**
+ * Website and member facts, one row each. With `voting`, facts with fixed answers become chips
+ * that save on tap, and such facts nobody answered yet are listed too.
+ */
+export function VenueFactsList({
+  facts,
+  web,
+  category,
+  pendingNote,
+  voting,
+}: {
+  facts: FactSummary[];
+  web: WebFacts;
+  category: PlaceCategory;
+  pendingNote?: string | null;
+  voting?: FactVoting;
+}) {
   const [open, setOpen] = useState<FactKey | null>(null);
+  const rows = venueFactRows(facts, web, category, Boolean(voting?.onVote));
+  if (rows.length === 0) return <Text tone="muted">{strings.place.noVenueFacts}</Text>;
   return (
     <View style={styles.box}>
       <Text variant="caption" tone="muted">
-        {strings.place.venueFactsHint}
+        {voting?.onVote ? strings.place.venueFactsVoteHint : strings.place.venueFactsHint}
       </Text>
       {pendingNote ? (
         <Text variant="caption" tone="muted">
@@ -660,34 +735,43 @@ export function VenueFactsList({ facts, web, pendingNote }: { facts: FactSummary
         </Text>
       ) : null}
       <View style={styles.table}>
-        {facts.map((f, i) => {
-          const expanded = open === f.key;
+        {rows.map(({ key, summary: f, options }, i) => {
+          const expanded = open === key && f !== null;
+          const label = strings.place.factLabels[key];
           return (
-            <View key={f.key} style={[styles.venueFact, i === facts.length - 1 && styles.factRowLast]}>
+            <View key={key} style={[styles.venueFact, i === rows.length - 1 && styles.factRowLast]}>
               <Pressable
-                onPress={() => setOpen(expanded ? null : f.key)}
+                onPress={() => setOpen(expanded ? null : key)}
+                disabled={!f}
                 accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                style={styles.venueFactHead}
+                accessibilityState={{ expanded, disabled: !f }}
+                style={[styles.venueFactHead, options && styles.venueFactHeadVote]}
               >
                 <Text variant="small" tone="muted" style={styles.venueFactLabel}>
-                  {strings.place.factLabels[f.key]}
+                  {label}
                 </Text>
                 <View style={styles.factValue}>
-                  <Text variant="smallStrong" align="right">
-                    {f.display}
-                  </Text>
+                  {f && !options ? (
+                    <Text variant="smallStrong" align="right">
+                      {f.display}
+                    </Text>
+                  ) : null}
                   <Text variant="caption" tone="faint" align="right">
-                    {factCaption(f)}
+                    {f ? factCaption(f) : strings.place.factNoAnswer}
                   </Text>
-                  {f.note ? (
+                  {f?.note ? (
                     <Text variant="caption" tone="muted" align="right">
                       {f.note}
                     </Text>
                   ) : null}
                 </View>
-                <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textFaint} />
+                {f ? <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textFaint} /> : null}
               </Pressable>
+              {options && voting ? (
+                <View style={styles.venueFactVotes}>
+                  <VoteChips factKey={key} label={label} options={options} fallback={voteFallback(f)} voting={voting} />
+                </View>
+              ) : null}
               {expanded ? (
                 <View style={styles.sources}>
                   {f.sources.map((src) => (
@@ -1328,6 +1412,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
+  },
+  venueFactHeadVote: {
+    paddingBottom: spacing.sm,
+  },
+  venueFactVotes: {
+    paddingBottom: spacing.md,
   },
   meetingDetails: {
     gap: 4,

@@ -34,6 +34,7 @@ import {
   mobileFacts,
   showMeetingRooms,
   wifiFacts,
+  type FactVoting,
 } from '@/components/place/PlaceSections';
 import { ReviewItem, Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
@@ -165,6 +166,7 @@ export default function PlaceScreen() {
   const popUpReviewsQuery = useQuery(`place-retreat-reviews:${place?.id}:${gateKey}`, () => getPlaceRetreatReviews(place!.id), enabled);
   const factsQuery = useQuery(`facts:${place?.id}:${gateKey}`, () => getPlaceFacts(place!.id), enabled);
   const factVoting = useFactVoting(place?.id, factsQuery.setData, factsQuery.refetch);
+  const [voteSection, setVoteSection] = useState<'hard' | 'venue'>('hard');
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
   const wifiNotesQuery = useQuery(`wifi-notes:${place?.id}:${gateKey}`, () => getPlaceWifiNotes(place!.id), enabled);
@@ -342,6 +344,23 @@ export default function PlaceScreen() {
   const access = effectiveAccess(place.access, venueFacts);
   const hardFactLines = hardFacts(place, venueFacts);
   const hardFactsPending = hardFactLines.some((l) => l.vote && factVotes(factsQuery.data ?? [], l.vote.key).minePending);
+  const voteFrom = (section: 'hard' | 'venue'): FactVoting['onVote'] =>
+    canReview
+      ? (key, value) => {
+          setVoteSection(section);
+          if (user) factVoting.vote(key, value);
+          else requireUser(selfHref);
+        }
+      : undefined;
+  const voteStatus = (section: 'hard' | 'venue') =>
+    voteSection === section && (factVoting.status === 'saving' || factVoting.status === 'saved') ? (
+      <View style={styles.voteStatus}>
+        {factVoting.status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
+        <Text variant="caption" style={{ color: factVoting.status === 'saved' ? colors.success : colors.textMuted }}>
+          {factVoting.status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
+        </Text>
+      </View>
+    ) : null;
   const accessNote = access === place.access ? place.access_note : null;
   const listingHours = hoursText(place, venueFacts);
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
@@ -761,16 +780,7 @@ export default function PlaceScreen() {
                 <>
                   <Section
                     title={strings.place.hardFacts}
-                    right={
-                      factVoting.status === 'saving' || factVoting.status === 'saved' ? (
-                        <View style={styles.voteStatus}>
-                          {factVoting.status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
-                          <Text variant="caption" style={{ color: factVoting.status === 'saved' ? colors.success : colors.textMuted }}>
-                            {factVoting.status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
-                          </Text>
-                        </View>
-                      ) : undefined
-                    }
+                    right={voteStatus('hard') ?? undefined}
                   >
                     <View style={styles.hardFacts}>
                       {canReview ? (
@@ -783,10 +793,10 @@ export default function PlaceScreen() {
                         onHelp={canReview ? goReview : undefined}
                         voting={{
                           entries: factsQuery.data ?? [],
-                          onVote: canReview ? (key, value) => (user ? factVoting.vote(key, value) : requireUser(selfHref)) : undefined,
+                          onVote: voteFrom('hard'),
                         }}
                       />
-                      {factVoting.status === 'error' ? (
+                      {factVoting.status === 'error' && voteSection === 'hard' ? (
                         <Text variant="caption" tone="danger">
                           {strings.place.hardFactsError}
                         </Text>
@@ -896,20 +906,25 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
-                      {venueFacts.length > 0 ? (
-                        <VenueFactsList
-                          facts={venueFacts}
-                          web={webFacts}
-                          pendingNote={
-                            (factsQuery.data ?? []).some(
-                              (f) => f.is_own && (f.status === 'pending' || f.status === 'rejected' || f.pending_value != null || f.pending_delete),
-                            )
-                              ? strings.place.factsPending
-                              : null
-                          }
-                        />
+                      <VenueFactsList
+                        facts={venueFacts}
+                        web={webFacts}
+                        category={place.category}
+                        voting={{ entries: factsQuery.data ?? [], onVote: voteFrom('venue') }}
+                        pendingNote={
+                          (factsQuery.data ?? []).some(
+                            (f) => f.is_own && (f.status === 'pending' || f.status === 'rejected' || f.pending_value != null || f.pending_delete),
+                          )
+                            ? strings.place.factsPending
+                            : null
+                        }
+                      />
+                      {voteSection === 'venue' && factVoting.status === 'error' ? (
+                        <Text variant="caption" tone="danger">
+                          {strings.place.hardFactsError}
+                        </Text>
                       ) : (
-                        <Text tone="muted">{strings.place.noVenueFacts}</Text>
+                        voteStatus('venue')
                       )}
                     </Section>
                   ) : null}

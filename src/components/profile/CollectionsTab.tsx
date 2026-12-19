@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PhotoThumb } from '@/components/PhotoThumb';
 import { Badge, Icon, Text } from '@/components/ui';
 import { shareLink, siteLink } from '@/lib/share';
 import { previewUrl } from '@/lib/storage';
@@ -27,17 +27,11 @@ function useShareCollection(ownerName: string) {
 }
 
 function Cover({ collection, size }: { collection: UserCollection; size: number }) {
-  const preview = collection.cover_preview_path;
+  const path = collection.cover_preview_path;
   return (
     <View style={[styles.cover, { width: size, height: size, borderRadius: size / 2 }]}>
-      {preview ? (
-        <>
-          {/* The preview is a 24px placeholder: blurred it reads as a soft colour wash, not as pixels. */}
-          <Image source={{ uri: previewUrl(preview) }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
-          {collection.cover_full_url ? (
-            <Image source={{ uri: collection.cover_full_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-          ) : null}
-        </>
+      {path || collection.cover_full_url ? (
+        <PhotoThumb previewUrl={path ? previewUrl(path) : null} fullUrl={collection.cover_full_url} recyclingKey={collection.id} />
       ) : (
         <Icon name="bookmark" size={Math.round(size * 0.38)} color={colors.accent} />
       )}

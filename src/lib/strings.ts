@@ -512,6 +512,9 @@ export const strings = {
     factsPending: 'Your change is under review. The current answer stays up until it is accepted.',
     venueFactsHint:
       'From the venue’s website and people who worked here. Prices show the average, everything else what most people say. Tap a fact to see who added it.',
+    venueFactsVoteHint:
+      'From the venue’s website and people who worked here. Tap what you saw to add it, tap again to undo. Prices show the average; tap a fact to see who added it.',
+    factNoAnswer: 'No answer yet',
     noVenueFacts: 'No facts yet. Worked here? Add what you know.',
     editFacts: 'Add or correct',
     factLabels: {
@@ -1858,6 +1861,7 @@ export const strings = {
     openCity: (city: string) => `Places to work in ${city}`,
     openTrip: (place: string) => `Open the trip to ${place}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
+    tripPhotoOf: (place: string) => `Photo from the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
     emptyCollectionsOwn: 'Save places into collections, like "Best cafés in New York", and share them with one link.',
