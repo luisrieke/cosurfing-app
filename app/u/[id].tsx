@@ -50,11 +50,11 @@ import {
   unlockReview,
 } from '@/lib/queries';
 import { shareLink, siteLink } from '@/lib/share';
-import { compactCount, visibleProfileLinks } from '@/lib/social';
-import { avatarUrl, signedPhotoUrls } from '@/lib/storage';
+import { compactCount, formatTripDates, tripPlace, visibleProfileLinks } from '@/lib/social';
+import { avatarUrl, signedPhotoUrls, signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { PlaceCategory, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
+import type { PlaceCategory, ProfileGridPhoto, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
 
 type Tab = 'photos' | 'travels' | 'collections' | 'places' | 'reviews';
 
@@ -132,6 +132,32 @@ function ProfileScreen({ userId }: { userId: string }) {
     () => signedPhotoUrls(photoRows.map((p) => p.full_path)),
     photoRows.length > 0 && !slow,
   );
+  // Trip photos join the grid for signed-in visitors (trips are members-only), newest first.
+  const gridPhotos = useMemo<ProfileGridPhoto[]>(() => {
+    const tripPhotos = (trips.data ?? []).flatMap((t) =>
+      (t.photos ?? []).map((p) => ({
+        kind: 'trip' as const,
+        id: p.id,
+        trip_id: t.id,
+        trip_label: tripPlace(t),
+        trip_dates: formatTripDates(t.starts_on, t.ends_on),
+        path: p.path,
+        thumb_path: p.thumb_path,
+        created_at: p.created_at ?? t.starts_on,
+      })),
+    );
+    const placePhotos = photoRows.map((p) => ({ kind: 'place' as const, ...p }));
+    if (tripPhotos.length === 0) return placePhotos;
+    return [...placePhotos, ...tripPhotos].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }, [photoRows, trips.data]);
+  const tripPhotoCount = gridPhotos.length - photoRows.length;
+  const tripThumbPaths = gridPhotos.flatMap((p) => (p.kind === 'trip' ? [p.thumb_path] : []));
+  // Same key as the Travels tab, so both share the signed thumbnails.
+  const tripThumbs = useQuery(
+    `trip-thumbs:${tripThumbPaths.join(',')}`,
+    () => signedTripPhotoUrls(tripThumbPaths),
+    Boolean(user) && tripThumbPaths.length > 0,
+  );
   const mapRef = useRef<MapHandle>(null);
   const [revoking, setRevoking] = useState(false);
   const [composingGuide, setComposingGuide] = useState(false);
@@ -139,6 +165,13 @@ function ProfileScreen({ userId }: { userId: string }) {
   const [unlocking, setUnlocking] = useState<string | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
+  const openedPhoto = openPhoto !== null ? gridPhotos[openPhoto] : undefined;
+  const openTripPath = openedPhoto?.kind === 'trip' ? openedPhoto.path : '';
+  const tripFull = useQuery(`trip-photo-full:${openTripPath}`, () => signedTripPhotoUrls([openTripPath]), Boolean(openTripPath));
+  const tripUrls = useMemo(
+    () => new Map([...(tripThumbs.data ?? []), ...(tripFull.data ?? [])]),
+    [tripThumbs.data, tripFull.data],
+  );
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [shareNote, setShareNote] = useState<string | null>(null);
 
@@ -287,7 +320,7 @@ function ProfileScreen({ userId }: { userId: string }) {
             <UserAvatar name={person.display_name} path={person.avatar_path} size={88} />
           </Pressable>
           <View style={styles.stats}>
-            <Stat value={person.photo_count} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
+            <Stat value={person.photo_count + tripPhotoCount} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
             <Stat value={followInfo.follower_count} label={strings.follow.followers} onPress={() => setFollowList('followers')} />
             <Stat value={followInfo.following_count} label={strings.follow.followingStat} onPress={() => setFollowList('following')} />
             <Stat value={person.country_count} label={strings.profile.statCountries} onPress={() => setTab('travels')} />
@@ -454,13 +487,20 @@ function ProfileScreen({ userId }: { userId: string }) {
       {tab === 'photos' ? (
         photos.loading && !photos.data ? (
           <Skeleton height={240} />
-        ) : photoRows.length === 0 ? (
+        ) : gridPhotos.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="camera" size={22} color={colors.textMuted} />
             <Text tone="muted">{strings.profile.emptyPhotos}</Text>
           </View>
         ) : (
-          <PhotoGrid photos={photoRows} fullUrls={fullPhotos.data} likes={likes} own={own} onOpen={setOpenPhoto} />
+          <PhotoGrid
+            photos={gridPhotos}
+            fullUrls={fullPhotos.data}
+            tripThumbs={tripThumbs.data}
+            likes={likes}
+            own={own}
+            onOpen={setOpenPhoto}
+          />
         )
       ) : null}
 
@@ -579,9 +619,10 @@ function ProfileScreen({ userId }: { userId: string }) {
       ) : null}
 
       <PhotoPostViewer
-        photos={photoRows}
+        photos={gridPhotos}
         index={openPhoto}
         fullUrls={fullPhotos.data}
+        tripUrls={tripUrls}
         likes={likes}
         onLike={(photo, liked) => void like(photo, liked)}
         onIndex={setOpenPhoto}
@@ -589,6 +630,10 @@ function ProfileScreen({ userId }: { userId: string }) {
         onOpenPlace={(photo) => {
           setOpenPhoto(null);
           router.push(`/place/${photo.place_slug}`);
+        }}
+        onOpenTrip={(tripId) => {
+          setOpenPhoto(null);
+          router.push(`/trip/${tripId}`);
         }}
       />
     </Screen>
