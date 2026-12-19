@@ -666,6 +666,8 @@ export interface TripPhoto {
   id: string;
   path: string;
   thumb_path: string;
+  /** Missing on older responses (get_trip). */
+  created_at?: string;
 }
 
 export interface TripInput {
@@ -736,6 +738,19 @@ export interface ProfilePhotoRow {
   /** The signed-in visitor liked this photo. */
   liked: boolean;
 }
+
+/** A photo from one of the member's trips, shown in the profile Photos grid next to place photos. */
+export interface ProfileTripPhoto {
+  id: string;
+  trip_id: string;
+  trip_label: string;
+  trip_dates: string;
+  path: string;
+  thumb_path: string;
+  created_at: string;
+}
+
+export type ProfileGridPhoto = ({ kind: 'place' } & ProfilePhotoRow) | ({ kind: 'trip' } & ProfileTripPhoto);
 
 export interface PendingContribution {
   kind: 'review' | 'photo' | 'suggestion' | 'fact' | 'menu' | 'offer';

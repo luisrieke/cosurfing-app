@@ -1855,6 +1855,7 @@ export const strings = {
     openCity: (city: string) => `Places to work in ${city}`,
     openTrip: (place: string) => `Open the trip to ${place}`,
     tripPhoto: (place: string, n: number) => `Photo ${n} of the trip to ${place}`,
+    tripPhotoOf: (place: string) => `Photo from the trip to ${place}`,
     // Collections
     emptyCollections: 'No collections yet.',
     emptyCollectionsOwn: 'Save places into collections, like "Best cafés in New York", and share them with one link.',
