@@ -20,14 +20,14 @@ export function ActivityHeart({ onLayout }: { onLayout?: (e: LayoutChangeEvent) 
   const router = useRouter();
   const pathname = usePathname();
   const { counts } = useActivity();
-  const total = counts.likes + counts.follows;
+  const total = counts.likes + counts.follows + counts.trips;
   const active = pathname === '/activity';
   return (
     <Pressable
       onLayout={onLayout}
       onPress={() => router.push('/activity')}
       accessibilityRole="link"
-      accessibilityLabel={strings.nav.activityLabel(counts.likes, counts.follows)}
+      accessibilityLabel={strings.nav.activityLabel(counts.likes, counts.follows, counts.trips)}
       style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.glass }]}
     >
       <Heart filled={active} size={22} color={colors.text} />
@@ -37,7 +37,7 @@ export function ActivityHeart({ onLayout }: { onLayout?: (e: LayoutChangeEvent) 
 }
 
 /**
- * Pops up under the heart when new likes or followers came in, like Instagram's
+ * Pops up under the heart when new likes, followers or trip invites came in, like Instagram's
  * "♥ 4  👤 1" bubble, and fades out after a few seconds. `centerX` is the heart's center.
  */
 export function ActivityBubble({ centerX, top }: { centerX: number | null; top: number }) {
@@ -47,8 +47,8 @@ export function ActivityBubble({ centerX, top }: { centerX: number | null; top: 
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const [fade] = useState(() => new Animated.Value(0));
-  const key = `${counts.likes}:${counts.follows}`;
-  const total = counts.likes + counts.follows;
+  const key = `${counts.likes}:${counts.follows}:${counts.trips}`;
+  const total = counts.likes + counts.follows + counts.trips;
   const eligible = focused && total > 0 && pathname !== '/activity';
 
   useFocusEffect(
@@ -84,7 +84,7 @@ export function ActivityBubble({ centerX, top }: { centerX: number | null; top: 
       <Pressable
         onPress={() => router.push('/activity')}
         accessibilityRole="link"
-        accessibilityLabel={strings.nav.activityLabel(counts.likes, counts.follows)}
+        accessibilityLabel={strings.nav.activityLabel(counts.likes, counts.follows, counts.trips)}
         style={styles.bubble}
       >
         {counts.likes > 0 ? (
@@ -100,6 +100,14 @@ export function ActivityBubble({ centerX, top }: { centerX: number | null; top: 
             <Icon name="user" size={14} color={colors.onAccent} />
             <Text variant="smallStrong" style={styles.countText}>
               {badgeCount(counts.follows)}
+            </Text>
+          </View>
+        ) : null}
+        {counts.trips > 0 ? (
+          <View style={styles.count}>
+            <Icon name="map" size={14} color={colors.onAccent} />
+            <Text variant="smallStrong" style={styles.countText}>
+              {badgeCount(counts.trips)}
             </Text>
           </View>
         ) : null}

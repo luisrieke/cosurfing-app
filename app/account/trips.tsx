@@ -93,7 +93,8 @@ function TripsEditor({
     }
   };
 
-  const ordered = [...(trips.data ?? [])].sort(
+  // Trips you joined are edited by whoever created them; you can leave them on the trip page.
+  const ordered = (trips.data ?? []).filter((t) => t.user_id === userId).sort(
     (a, b) => a.starts_on.localeCompare(b.starts_on) || (a.ends_on ?? '9999').localeCompare(b.ends_on ?? '9999'),
   );
 

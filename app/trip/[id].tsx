@@ -7,27 +7,28 @@ import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ImageViewer } from '@/components/ImageViewer';
 import { TripLinks } from '@/components/profile/TravelsTab';
 import { TripForm } from '@/components/profile/TripForm';
+import { TripInvitePanel, TripPeople } from '@/components/profile/TripPeople';
 import { RequireAuth } from '@/components/RequireAuth';
 import { UserAvatar } from '@/components/UserBadge';
 import { Badge, Button, EmptyState, ErrorState, Icon, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { deleteTripPhotoFiles, MAX_TRIP_PHOTOS, pickImages, releasePickedImage, TripPhotoLimitError, uploadTripPhoto } from '@/lib/photoUpload';
-import { deleteTrip, getTrip } from '@/lib/queries';
+import { deleteTrip, getTrip, removeTripMember, respondToTripInvite } from '@/lib/queries';
 import { flagEmoji, formatTripDates, splitTrips, todayIso, tripPlace } from '@/lib/social';
 import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { TripDetail, TripPhoto } from '@/lib/types';
+import type { TripDetail, TripMember, TripPhoto } from '@/lib/types';
 
-function confirm(message: string, onYes: () => void) {
+function confirm(message: string, onYes: () => void, yesLabel: string = strings.common.delete) {
   if (Platform.OS === 'web') {
     if (window.confirm(message)) onYes();
     return;
   }
   Alert.alert(message, undefined, [
     { text: strings.common.cancel, style: 'cancel' },
-    { text: strings.common.delete, style: 'destructive', onPress: onYes },
+    { text: yesLabel, style: 'destructive', onPress: onYes },
   ]);
 }
 
@@ -69,9 +70,10 @@ function TripScreen({ id }: { id: string }) {
       ) : (
         <TripContent
           trip={t}
-          own={user?.id === t.user_id}
+          viewerId={user?.id ?? null}
           onChanged={() => void trip.refetch(true)}
           onDeleted={() => router.replace(`/u/${t.user_id}?tab=travels`)}
+          onLeft={() => router.replace(user ? `/u/${user.id}?tab=travels` : '/')}
         />
       )}
     </Screen>
@@ -80,18 +82,27 @@ function TripScreen({ id }: { id: string }) {
 
 function TripContent({
   trip,
-  own,
+  viewerId,
   onChanged,
   onDeleted,
+  onLeft,
 }: {
   trip: TripDetail;
-  own: boolean;
+  viewerId: string | null;
   onChanged: () => void;
   onDeleted: () => void;
+  onLeft: () => void;
 }) {
   const router = useRouter();
   const s = strings.trip;
+  const own = viewerId === trip.user_id;
+  const me = trip.members.find((m) => m.id === viewerId);
+  const member = own || me?.status === 'accepted';
+  const invitedMe = me?.status === 'invited';
   const [editing, setEditing] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [busyMember, setBusyMember] = useState<string | null>(null);
+  const [responding, setResponding] = useState<'accept' | 'decline' | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +144,7 @@ function TripContent({
     for (const [i, uri] of uris.entries()) {
       setUploading(strings.editProfile.uploadingTripPhotos(i + 1, uris.length));
       try {
-        await uploadTripPhoto(trip.id, trip.user_id, uri);
+        await uploadTripPhoto(trip.id, viewerId!, uri);
       } catch (err) {
         failed = true;
         if (err instanceof TripPhotoLimitError) break;
@@ -143,6 +154,39 @@ function TripContent({
     setUploading(null);
     if (failed) setError(s.photosFailed);
     if (uris.length > 0) onChanged();
+  };
+
+  const respond = async (accept: boolean) => {
+    setResponding(accept ? 'accept' : 'decline');
+    setError(null);
+    try {
+      await respondToTripInvite(trip.id, accept);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : strings.common.somethingWentWrong);
+    } finally {
+      setResponding(null);
+    }
+  };
+
+  const removeMember = (m: TripMember) => {
+    const leaving = m.id === viewerId;
+    const run = async () => {
+      setBusyMember(m.id);
+      setError(null);
+      try {
+        const files = await removeTripMember(trip.id, m.id);
+        await deleteTripPhotoFiles(files).catch(() => undefined);
+        if (leaving) onLeft();
+        else onChanged();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : strings.common.somethingWentWrong);
+      } finally {
+        setBusyMember(null);
+      }
+    };
+    if (m.status === 'invited') void run();
+    else confirm(leaving ? s.confirmLeave : s.confirmRemoveMember(m.name), () => void run(), leaving ? s.leaveLabel : strings.common.delete);
   };
 
   const remove = () =>
@@ -191,7 +235,39 @@ function TripContent({
       {trip.note ? <Text>{trip.note}</Text> : null}
       <TripLinks trip={trip} style={styles.links} />
 
-      {own ? null : (
+      {invitedMe ? (
+        <View style={styles.invite}>
+          <View style={styles.inviteText}>
+            <UserAvatar name={trip.owner_name} path={trip.owner_avatar_path} size={36} />
+            <View style={styles.flex}>
+              <Text variant="bodyStrong">{s.invitedYou(trip.owner_name)}</Text>
+              <Text variant="small" tone="muted">
+                {s.invitedYouHint}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.inviteActions}>
+            <Button
+              title={s.accept}
+              icon="check"
+              size="sm"
+              loading={responding === 'accept'}
+              disabled={responding !== null}
+              onPress={() => void respond(true)}
+            />
+            <Button
+              title={s.decline}
+              variant="ghost"
+              size="sm"
+              loading={responding === 'decline'}
+              disabled={responding !== null}
+              onPress={() => void respond(false)}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {own || trip.members.length > 1 ? null : (
         <Pressable
           onPress={() => router.push(`/u/${trip.user_id}?tab=travels`)}
           accessibilityRole="link"
@@ -207,18 +283,21 @@ function TripContent({
       )}
 
       <View style={styles.actions}>
+        {member ? (
+          <Button
+            title={s.addPhotos}
+            icon="camera"
+            size="sm"
+            loading={uploading !== null}
+            disabled={photos.length >= MAX_TRIP_PHOTOS || deleting}
+            onPress={() => void addPhotos()}
+          />
+        ) : null}
+        {member ? (
+          <Button title={s.invite} icon="user-plus" variant="secondary" size="sm" disabled={inviting} onPress={() => setInviting(true)} />
+        ) : null}
         {own ? (
-          <>
-            <Button
-              title={s.addPhotos}
-              icon="camera"
-              size="sm"
-              loading={uploading !== null}
-              disabled={photos.length >= MAX_TRIP_PHOTOS || deleting}
-              onPress={() => void addPhotos()}
-            />
-            <Button title={s.editTrip} icon="edit-2" variant="secondary" size="sm" disabled={uploading !== null || deleting} onPress={() => setEditing(true)} />
-          </>
+          <Button title={s.editTrip} icon="edit-2" variant="secondary" size="sm" disabled={uploading !== null || deleting} onPress={() => setEditing(true)} />
         ) : null}
         {trip.city_slug ? (
           <Button
@@ -237,13 +316,25 @@ function TripContent({
       ) : null}
       {error ? <Notice tone="warning" body={error} /> : null}
 
+      {inviting ? <TripInvitePanel tripId={trip.id} onInvited={onChanged} onClose={() => setInviting(false)} /> : null}
+
+      {trip.members.length > 1 ? (
+        <View style={styles.section}>
+          <Text variant="heading">
+            {s.people}
+            <Text tone="muted"> · {trip.members.filter((m) => m.status !== 'invited').length}</Text>
+          </Text>
+          <TripPeople members={trip.members} viewerId={viewerId} onRemove={own ? removeMember : undefined} busyId={busyMember} />
+        </View>
+      ) : null}
+
       <View style={styles.section}>
         <Text variant="heading">
           {s.photos}
           {photos.length > 0 ? <Text tone="muted"> · {photos.length}</Text> : null}
         </Text>
         {photos.length === 0 ? (
-          <Text tone="muted">{own ? s.noPhotosOwn : s.noPhotos}</Text>
+          <Text tone="muted">{member ? s.noPhotosOwn : s.noPhotos}</Text>
         ) : (
           <View style={styles.grid}>
             {photos.map((p, i) => (
@@ -272,6 +363,17 @@ function TripContent({
           loading={deleting}
           disabled={uploading !== null}
           onPress={remove}
+          style={styles.delete}
+        />
+      ) : me?.status === 'accepted' ? (
+        <Button
+          title={s.leave}
+          icon="log-out"
+          variant="ghost"
+          size="sm"
+          loading={busyMember === me.id}
+          disabled={uploading !== null}
+          onPress={() => removeMember(me)}
           style={styles.delete}
         />
       ) : null}
@@ -369,5 +471,23 @@ const styles = StyleSheet.create({
   },
   delete: {
     alignSelf: 'flex-start',
+  },
+  invite: {
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+  },
+  inviteText: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  inviteActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingLeft: 36 + spacing.md,
   },
 });
