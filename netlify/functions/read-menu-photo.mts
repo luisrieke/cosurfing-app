@@ -122,7 +122,6 @@ export default async (req: Request) => {
       model: MODEL,
       max_tokens: 16000,
       tools: [TOOL],
-      tool_choice: { type: 'tool', name: 'save_menu' },
       messages: [
         {
           role: 'user',
