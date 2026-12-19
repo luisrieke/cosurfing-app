@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, StyleSheet, View } from 'react-native';
 
 import { FeedCard } from '@/components/feed/FeedCard';
+import { TripJoinCard } from '@/components/feed/TripJoinCard';
 import { FollowSuggestions } from '@/components/follow/FollowSuggestions';
 import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -26,8 +27,8 @@ export default function FeedScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const slow = useSlowConnection();
-  // Signed-in members land on their own timeline: the places the people they follow discover,
-  // plus their own posts. "Everyone" is the whole community; signed-out visitors only see that.
+  // Signed-in members land on their own timeline: the places the people they follow discover and
+  // the trips they join, plus their own posts. "Everyone" is the whole community; signed-out visitors only see that.
   const scope: FeedScope = user && params.tab !== 'everyone' ? 'following' : 'all';
   const setScope = (next: FeedScope) => router.setParams({ tab: next === 'all' ? 'everyone' : undefined });
   // The feed differs for signed-in members (names, texts, speed tests), so the list reloads on sign-in.
@@ -47,7 +48,7 @@ export default function FeedScreen() {
   // Full photos live in a private bucket: sign every photo of the loaded posts at once (signatures are cached).
   const paths = feed.items.flatMap((p) => p.photos.map((ph) => ph.full_path));
   const full = useQuery(`feed-photos:${paths.join(',')}`, () => signedPhotoUrls(paths), paths.length > 0 && !slow);
-  const keys = feed.items.map((p) => p.id);
+  const keys = feed.items.filter((p) => p.kind === 'post').map((p) => p.id);
   const commentCounts = useQuery(`feed-comments:${keys.join(',')}`, () => getPostCommentCounts(keys), keys.length > 0);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -94,17 +95,21 @@ export default function FeedScreen() {
           ) : feed.items.length === 0 ? (
             scope === 'following' ? <FollowingEmpty onBrowse={() => setScope('all')} /> : <FeedEmpty />
           ) : (
-            feed.items.map((post) => (
-              <FeedCard
-                key={post.id}
-                post={post}
-                fullUrls={full.data ?? null}
-                followed={post.author_id ? follows[post.author_id] : undefined}
-                onFollowChange={onFollowChange}
-                ownId={user?.id ?? null}
-                commentCount={commentCounts.data?.get(post.id) ?? 0}
-              />
-            ))
+            feed.items.map((post) =>
+              post.kind === 'trip_join' ? (
+                <TripJoinCard key={post.id} post={post} ownId={user?.id ?? null} />
+              ) : (
+                <FeedCard
+                  key={post.id}
+                  post={post}
+                  fullUrls={full.data ?? null}
+                  followed={post.author_id ? follows[post.author_id] : undefined}
+                  onFollowChange={onFollowChange}
+                  ownId={user?.id ?? null}
+                  commentCount={commentCounts.data?.get(post.id) ?? 0}
+                />
+              ),
+            )
           )}
 
           {feed.loadingMore ? <ActivityIndicator color={colors.accent} style={styles.more} /> : null}
