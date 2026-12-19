@@ -23,6 +23,7 @@ import {
   FactTable,
   MeetingRoomsCard,
   MenuGallery,
+  MenuPriceList,
   OfferList,
   RatingDistribution,
   ScoreBreakdownCard,
@@ -80,6 +81,7 @@ import {
   getPlaceBySlug,
   getPlaceEvidence,
   getPlaceFacts,
+  getMenuPrices,
   getPlaceMenus,
   getPlaceOffers,
   getPlacePhotos,
@@ -170,6 +172,7 @@ export default function PlaceScreen() {
   const [voteSection, setVoteSection] = useState<'hard' | 'venue'>('hard');
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
+  const menuPricesQuery = useQuery(`menu-prices:${place?.id}`, () => getMenuPrices(place!.id), enabled);
   const wifiNotesQuery = useQuery(`wifi-notes:${place?.id}:${gateKey}`, () => getPlaceWifiNotes(place!.id), enabled);
   const statsQuery = useQuery(`stats:${place?.id}:${gateKey}`, () => getPlaceRatingStats(place!.id), enabled && Boolean(user));
   const testsQuery = useQuery(`tests:${place?.id}:${gateKey}`, () => getPlaceSpeedTests(place!.id), enabled && Boolean(user));
@@ -939,6 +942,7 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
+                      {menuPricesQuery.data?.length ? <MenuPriceList reads={menuPricesQuery.data} /> : null}
                       {menus.length > 0 ? (
                         <MenuGallery menus={menus} onDelete={removeMenu} canDelete={(m) => m.is_own || isAdmin} />
                       ) : (

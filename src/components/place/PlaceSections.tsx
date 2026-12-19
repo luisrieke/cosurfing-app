@@ -25,7 +25,7 @@ import {
   type FactSummary,
 } from '@/lib/facts';
 import { factVotes, leadingVote, voteId } from '@/lib/factVotes';
-import { dayPassLabel, formatDate, formatMbps, hostFromUrl } from '@/lib/format';
+import { dayPassLabel, formatDate, formatMbps, formatMoney, hostFromUrl } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, scoreColor, spacing } from '@/lib/theme';
@@ -33,6 +33,8 @@ import type {
   FactKey,
   FactValue,
   MenuKind,
+  MenuPriceItem,
+  MenuPrices,
   Place,
   PlaceMenu,
   PlaceOffer,
@@ -1059,6 +1061,60 @@ export function MenuGallery({
   );
 }
 
+const PRICES_COLLAPSED = 8;
+
+/** Prices from all read menu photos, grouped by menu section; the newest photo wins for repeated items. */
+export function MenuPriceList({ reads }: { reads: MenuPrices[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const c = strings.costs;
+  const seen = new Set<string>();
+  const rows: (MenuPriceItem & { currency: string })[] = [];
+  for (const r of reads) {
+    for (const item of r.items) {
+      const key = `${item.section ?? ''}|${item.name}|${item.note ?? ''}`.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push({ ...item, currency: r.currency });
+    }
+  }
+  if (rows.length === 0) return null;
+  const shown = expanded ? rows : rows.slice(0, PRICES_COLLAPSED);
+  const sections: { title: string; items: typeof rows }[] = [];
+  for (const row of shown) {
+    const title = row.section ?? c.pricesOther;
+    const last = sections.find((s) => s.title === title);
+    if (last) last.items.push(row);
+    else sections.push({ title, items: [row] });
+  }
+  return (
+    <View style={styles.box}>
+      <Text variant="caption" tone="muted">
+        {c.pricesHint}
+      </Text>
+      {sections.map((s) => (
+        <View key={s.title} style={styles.priceSection}>
+          <Text variant="smallStrong">{s.title}</Text>
+          {s.items.map((item, i) => (
+            <View key={`${item.name}-${item.note ?? ''}-${i}`} style={styles.priceRow}>
+              <Text variant="small" style={styles.priceName}>
+                {item.note ? `${item.name} · ${item.note}` : item.name}
+              </Text>
+              <Text variant="small">{formatMoney(item.price, item.currency)}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+      {rows.length > PRICES_COLLAPSED ? (
+        <Pressable onPress={() => setExpanded(!expanded)} accessibilityRole="button" hitSlop={6}>
+          <Text variant="smallStrong" tone="accent">
+            {expanded ? c.pricesShowLess : c.pricesShowAll(rows.length)}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Wi-Fi notes (members only)
 // ---------------------------------------------------------------------------
@@ -1276,6 +1332,17 @@ export function SpeedTestHistory({
 const styles = StyleSheet.create({
   box: {
     gap: spacing.md,
+  },
+  priceSection: {
+    gap: spacing.xs,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  priceName: {
+    flexShrink: 1,
   },
   voteStatus: {
     flexDirection: 'row',

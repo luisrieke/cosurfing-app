@@ -55,6 +55,7 @@ import type {
   PlaceContacts,
   PlaceEvidence,
   PlaceFactEntry,
+  MenuPrices,
   PlaceMenu,
   PlaceOffer,
   PlaceStatus,
@@ -716,6 +717,13 @@ export async function getPlaceMenus(placeId: string): Promise<PlaceMenu[]> {
   const { data, error } = await requireSupabase().rpc('get_place_menus', { p_place_id: placeId });
   throwIf(error);
   return (data ?? []) as PlaceMenu[];
+}
+
+/** Prices read from the place's menu photos, newest photo first. */
+export async function getMenuPrices(placeId: string): Promise<MenuPrices[]> {
+  const { data, error } = await requireSupabase().rpc('place_menu_prices', { p_place: placeId });
+  throwIf(error);
+  return (data ?? []) as MenuPrices[];
 }
 
 /** Wi-Fi notes, newest first; content stays hidden from visitors without an account. */

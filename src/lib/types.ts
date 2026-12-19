@@ -158,6 +158,21 @@ export interface PlaceMenu {
   status: 'pending' | 'approved' | 'rejected';
 }
 
+export interface MenuPriceItem {
+  section: string | null;
+  name: string;
+  price: number;
+  note: string | null;
+}
+
+/** Row of `place_menu_prices`: the prices read from one menu photo. */
+export interface MenuPrices {
+  menu_id: string;
+  currency: string;
+  items: MenuPriceItem[];
+  read_at: string;
+}
+
 /** Row of `get_place_wifi_notes`; content and author are `null` for visitors without an account. */
 export interface PlaceWifiNote {
   id: string;

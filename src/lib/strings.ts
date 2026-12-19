@@ -651,7 +651,7 @@ export const strings = {
     hoursSavedPending: (n: number) =>
       n === 1 ? 'Thanks, your photo is in. It goes live after a quick check.' : `Thanks, your ${n} photos are in. They go live after a quick check.`,
     hoursLimit: 'You can upload up to 10 opening hours photos per place. Remove an older one first.',
-    menuPhotosHint: 'Or upload a photo of the menu or price list.',
+    menuPhotosHint: 'Or upload a photo of the menu or price list. We read the prices from it.',
     addMenuPhotos: 'Upload photo of the menu',
     menuUploading: (n: number, total: number) => `Uploading ${n} of ${total}…`,
     menuSaved: (n: number) => (n === 1 ? 'Thanks, your menu photo is live.' : `Thanks, your ${n} menu photos are live.`),
@@ -1088,12 +1088,17 @@ export const strings = {
     // Costs screen
     screenTitle: 'Menu & price list',
     signIn: 'Sign in to share menu photos',
-    intro: 'Share a photo of the menu or price list so others know what things cost.',
+    intro: 'Share a photo of the menu or price list. We read the prices from it and list them on the place page.',
     yourOffers: 'Your offers',
     // Menu photos
     menu: 'Menu & price list',
     menuHint: 'Photos of the current menu or price list, shared by members. Tap a photo to read it.',
     noMenu: 'No menu yet. Been here? Upload a photo of the menu or price list.',
+    prices: 'Prices',
+    pricesHint: 'Read from members’ menu photos. Prices may have changed since.',
+    pricesShowAll: (n: number) => `Show all ${n} prices`,
+    pricesShowLess: 'Show fewer prices',
+    pricesOther: 'Other',
     addMenu: 'Upload menu',
     menuTitle: 'Menu & price list',
     menuIntro: 'Upload photos of the current menu, drinks card or price list. Make sure the prices are readable. Only photos you took yourself.',
