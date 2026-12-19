@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { PhotoThumb } from '@/components/PhotoThumb';
 import { ReportButton } from '@/components/ReportButton';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -305,8 +305,14 @@ function PlaceItem({
   return (
     <View style={styles.item}>
       <Pressable style={styles.itemMain} onPress={onOpen} accessibilityRole="link" accessibilityLabel={place.name}>
-        {place.cover_preview_path ? (
-          <Image source={{ uri: previewUrl(place.cover_preview_path) }} style={styles.thumb} contentFit="cover" accessibilityIgnoresInvertColors />
+        {place.cover_preview_path || place.cover_full_url ? (
+          <View style={styles.thumb}>
+            <PhotoThumb
+              previewUrl={place.cover_preview_path ? previewUrl(place.cover_preview_path) : null}
+              fullUrl={place.cover_full_url}
+              recyclingKey={place.id}
+            />
+          </View>
         ) : (
           <View style={[styles.thumb, styles.thumbEmpty]}>
             <Icon name={categoryIcon(place.category)} size={22} color={colors.textMuted} />
@@ -391,7 +397,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   itemMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  thumb: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.bgMuted },
+  thumb: { width: 72, height: 72, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.bgMuted },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   itemText: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
