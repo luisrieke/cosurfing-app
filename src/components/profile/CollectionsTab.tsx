@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PhotoThumb } from '@/components/PhotoThumb';
 import { Badge, Icon, Text } from '@/components/ui';
 import { shareLink, siteLink } from '@/lib/share';
 import { previewUrl } from '@/lib/storage';
@@ -26,11 +26,12 @@ function useShareCollection(ownerName: string) {
   return { copied, share };
 }
 
-function Cover({ path, size }: { path: string | null; size: number }) {
+function Cover({ collection, size }: { collection: UserCollection; size: number }) {
+  const path = collection.cover_preview_path;
   return (
     <View style={[styles.cover, { width: size, height: size, borderRadius: size / 2 }]}>
-      {path ? (
-        <Image source={{ uri: previewUrl(path) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {path || collection.cover_full_url ? (
+        <PhotoThumb previewUrl={path ? previewUrl(path) : null} fullUrl={collection.cover_full_url} recyclingKey={collection.id} />
       ) : (
         <Icon name="bookmark" size={Math.round(size * 0.38)} color={colors.accent} />
       )}
@@ -53,7 +54,7 @@ export function CollectionHighlights({ collections }: { collections: UserCollect
           accessibilityLabel={c.title}
         >
           <View style={styles.ring}>
-            <Cover path={c.cover_preview_path} size={64} />
+            <Cover collection={c} size={64} />
           </View>
           <Text variant="caption" numberOfLines={1} align="center" style={styles.highlightLabel}>
             {c.title}
@@ -87,7 +88,7 @@ export function CollectionsTab({ collections, own, ownerName }: { collections: U
             onPress={() => router.push(collectionPath(c.slug) as never)}
             accessibilityRole="link"
           >
-            <Cover path={c.cover_preview_path} size={56} />
+            <Cover collection={c} size={56} />
             <View style={styles.rowText}>
               <Text variant="bodyStrong" numberOfLines={1}>
                 {c.title}

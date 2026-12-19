@@ -690,6 +690,8 @@ export interface UserCollection {
   hidden: boolean;
   updated_at: string;
   cover_preview_path: string | null;
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
+  cover_full_url: string | null;
 }
 
 export interface ProfilePlace {
@@ -1148,6 +1150,8 @@ export interface CollectionPlace {
   review_count: number;
   download_median_mbps: number | null;
   cover_preview_path: string | null;
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
+  cover_full_url: string | null;
   note: string | null;
   added_at: string;
 }
