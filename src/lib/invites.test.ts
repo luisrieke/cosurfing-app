@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { firstName, inviterFromSegment, reviewInvitePath, whatsAppShareUrl } from './invites.ts';
+import { firstName, inviterFromSegment, looksLikeEmail, reviewInvitePath, tokenFromSegment, tripJoinPath, whatsAppShareUrl } from './invites.ts';
 
 const USER = '45a865e4-3bae-404b-968d-9a50cad3a232';
 
@@ -34,5 +34,31 @@ describe('firstName', () => {
   it('keeps only the first word', () => {
     assert.equal(firstName(' Luis  Rieke '), 'Luis');
     assert.equal(firstName('Anna'), 'Anna');
+  });
+});
+
+describe('trip join links', () => {
+  it('round-trips the token through the path', () => {
+    const path = tripJoinPath(USER);
+    assert.equal(path, `/trip/join/${USER}`);
+    assert.equal(tokenFromSegment(path.split('/').pop()), USER);
+  });
+
+  it('rejects segments that are not tokens', () => {
+    assert.equal(tokenFromSegment('abc'), null);
+    assert.equal(tokenFromSegment(undefined), null);
+  });
+});
+
+describe('looksLikeEmail', () => {
+  it('accepts plain addresses', () => {
+    assert.equal(looksLikeEmail(' anna@example.com '), true);
+    assert.equal(looksLikeEmail('a.b+trip@mail.co.uk'), true);
+  });
+
+  it('rejects names and broken addresses', () => {
+    assert.equal(looksLikeEmail('Anna'), false);
+    assert.equal(looksLikeEmail('anna@example'), false);
+    assert.equal(looksLikeEmail('anna @example.com'), false);
   });
 });

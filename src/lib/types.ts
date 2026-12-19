@@ -687,6 +687,39 @@ export interface TripInvite {
   invited_at: string;
 }
 
+/** An invite sent to an email address that nobody joined with yet. */
+export interface TripEmailInvite {
+  id: string;
+  email: string;
+  invited_by: string | null;
+  created_at: string;
+}
+
+/** The trip behind a join link (/trip/join/<token>). */
+export interface TripJoinPreview {
+  trip_id: string;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  owner_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+  /** Who sent the email invite; the owner for the trip's shared link. */
+  inviter_name: string;
+  inviter_avatar_path: string | null;
+  /** The owner and everyone who joined. */
+  member_count: number;
+  via: 'link' | 'email';
+  /** Null when signed out or not on the trip. */
+  viewer_status: 'owner' | 'accepted' | 'invited' | null;
+  /** A personal email invite someone else already joined with. */
+  used: boolean;
+}
+
 export interface TripInvitee {
   id: string;
   display_name: string;

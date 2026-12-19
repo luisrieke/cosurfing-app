@@ -21,8 +21,9 @@ import {
   collectionSeoTitle,
   collectionWhere,
 } from '../../src/lib/collections.ts';
-import { firstName, inviterFromSegment } from '../../src/lib/invites.ts';
+import { firstName, inviterFromSegment, tokenFromSegment } from '../../src/lib/invites.ts';
 import { postKeyFromSegment } from '../../src/lib/posts.ts';
+import { formatTripDates, tripPlace } from '../../src/lib/social.ts';
 
 // The site is a client-rendered SPA, so crawlers and link-preview bots (Google, Instagram, WhatsApp,
 // iMessage, Slack, ...) first see the static index.html. This swaps its default title, description and
@@ -135,6 +136,7 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
   if (segments.length === 4 && first === 'place' && segments[2] === 'invite') return (api) => inviteMeta(api, second!, segments[3]!);
+  if (segments.length === 3 && first === 'trip' && second === 'join') return (api) => tripJoinMeta(api, segments[2]!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
   if (segments.length === 2 && first === 'organizers') return (api, origin) => organizerMeta(api, origin, second!);
   if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
@@ -440,6 +442,24 @@ async function inviteMeta(api: Api, slug: string, segment: string): Promise<Meta
     ...placeRowMeta(place),
     title: name ? `${name} invited you to review ${place.name}` : `You’re invited to review ${place.name}`,
     description: `Worked from ${place.name}? Add your rating on Cosurfing and help other remote workers find a good place to work. Takes a minute.`,
+    noindex: true,
+  };
+}
+
+// Link previews of trip invite links: "<name> invited you on a trip to <place>" in the group chat.
+async function tripJoinMeta(api: Api, segment: string): Promise<Meta | null> {
+  const token = tokenFromSegment(segment);
+  if (!token) return notFound();
+  type Row = { name: string; country_name: string | null; starts_on: string; ends_on: string | null; note: string | null; inviter_name: string; member_count: number };
+  const [trip] = await api.rpc<Row[]>('get_trip_invite', { p_token: token }).catch(() => []);
+  if (!trip) return notFound();
+  const place = tripPlace(trip);
+  const going = trip.member_count === 1 ? '1 person is going' : `${trip.member_count} people are going`;
+  return {
+    title: `${firstName(trip.inviter_name)} invited you on a trip to ${place}`,
+    description: `${formatTripDates(trip.starts_on, trip.ends_on)} · ${going}. ${trip.note ? `${trip.note} · ` : ''}Join the trip on Cosurfing.`,
+    image: null,
+    imageAlt: '',
     noindex: true,
   };
 }
@@ -845,7 +865,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/place/:slug/invite/:user', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/place/:slug/invite/:user', '/trip/join/:token', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',
