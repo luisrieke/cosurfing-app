@@ -102,6 +102,7 @@ const SIGN = 'Thanks,\nLuis from Cosurfing';
 export const EMAIL_TYPE_LABELS = {
   all: 'all',
   new_follower: '“New followers”',
+  trip_invite: '“Trip invites”',
   review_live: '“Your review is live”',
   visit_prompt: '“How was it?”',
   impact_digest: '“Your monthly impact”',
@@ -310,6 +311,100 @@ export function newFollowerEmail(input: { site: string; name: string; followers:
       : `${followers.length} people started following you on Cosurfing. They will see the places you discover in their timeline.`,
     '',
     ...followers.map((f) => `- ${f.name} (${f.followedBack ? 'view profile' : 'follow back'}): ${profileUrl(f)}`),
+    '',
+    SIGN,
+    '',
+    footer.text,
+    operatorFooterText(site),
+  ].join('\n');
+  return { subject, html, text };
+}
+
+export interface TripInviteTrip {
+  /** "Horsens, Denmark" */
+  place: string;
+  startsOn: string;
+  endsOn: string | null;
+  note: string | null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function tripDay(iso: string, withYear: boolean): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
+}
+
+/** "30 Dec 2026 – 4 Jan 2027", "2 – 9 May 2027" style, from ISO dates. */
+export function tripDates(startsOn: string, endsOn: string | null): string {
+  if (!endsOn) return `from ${tripDay(startsOn, true)}`;
+  if (endsOn === startsOn) return tripDay(startsOn, true);
+  const sameYear = startsOn.slice(0, 4) === endsOn.slice(0, 4);
+  return `${tripDay(startsOn, !sameYear)} – ${tripDay(endsOn, true)}`;
+}
+
+/**
+ * "<inviter> invited you on their trip to <place>". Members get it when they are invited by name
+ * (the button opens the trip page to join or decline); people invited by address get a personal
+ * join link that also works before they have an account.
+ */
+export function tripInviteEmail(input: {
+  site: string;
+  /** Recipient's name; empty for invites to an address. */
+  name: string;
+  inviterName: string;
+  inviterAvatarUrl: string | null;
+  trip: TripInviteTrip;
+  url: string;
+  /** Members can turn these emails off; people without an account only got this one. */
+  unsubscribe: Unsubscribe | null;
+}): Email {
+  const { site, trip, inviterName } = input;
+  const dates = tripDates(trip.startsOn, trip.endsOn);
+  const subject = `${inviterName} invited you on a trip to ${trip.place}`;
+  const avatar = input.inviterAvatarUrl
+    ? `<img src="${escapeHtml(input.inviterAvatarUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;object-fit:cover;" />`
+    : `<div style="width:44px;height:44px;border-radius:22px;background:#E9DFCF;color:#2A211A;font-size:18px;font-weight:600;line-height:44px;text-align:center;">${escapeHtml((inviterName.trim()[0] ?? 'C').toUpperCase())}</div>`;
+  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px 0;"><tr><td style="padding:16px 20px;background:#FBF1DC;border-radius:12px;border:1px solid #EED9AE;">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td width="56" style="vertical-align:middle;">${avatar}</td>
+      <td style="vertical-align:middle;">
+        <p style="margin:0;font-size:18px;font-weight:600;">${escapeHtml(trip.place)}</p>
+        <p style="margin:0;color:#76695B;">${escapeHtml(dates)}</p>
+      </td>
+    </tr></table>
+    ${trip.note ? `<p style="margin:12px 0 0 0;">${escapeHtml(trip.note)}</p>` : ''}
+  </td></tr></table>`;
+  const intro = `<strong>${escapeHtml(inviterName)}</strong> invited you on their trip to <strong>${escapeHtml(trip.place)}</strong> on Cosurfing.`;
+  const what = input.unsubscribe
+    ? 'Join it to have the trip on your profile too and add your photos. You are only on the trip once you join.'
+    : 'Join it to have the trip on your profile and share photos with everyone on it. Creating an account is free and takes a minute.';
+  const footer = input.unsubscribe
+    ? unsubscribeFooter('You get this email when someone invites you on a trip.', 'trip_invite', input.unsubscribe)
+    : {
+        html: escapeHtml(`${inviterName} invited this address on Cosurfing. If you do not know them, you can ignore this email.`),
+        text: `${inviterName} invited this address on Cosurfing. If you do not know them, you can ignore this email.`,
+      };
+  const html = layout(
+    site,
+    p(escapeHtml(hello(input.name))) +
+      p(intro) +
+      card +
+      p(escapeHtml(what)) +
+      button('Join the trip', input.url) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
+    footer.html,
+  );
+  const text = [
+    hello(input.name),
+    '',
+    `${inviterName} invited you on their trip to ${trip.place} on Cosurfing.`,
+    '',
+    `${trip.place} · ${dates}`,
+    trip.note ? trip.note : '',
+    '',
+    what,
+    `Join the trip: ${input.url}`,
     '',
     SIGN,
     '',

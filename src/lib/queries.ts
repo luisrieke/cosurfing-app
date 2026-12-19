@@ -78,9 +78,11 @@ import type {
   PublicProfile,
   RelationshipStatus,
   TripDetail,
+  TripEmailInvite,
   TripInput,
   TripInvite,
   TripInvitee,
+  TripJoinPreview,
   TripOrganizer,
   UserCollection,
   PendingContribution,
@@ -800,6 +802,45 @@ export async function removeTripMember(tripId: string, userId: string): Promise<
   return Array.isArray(data) ? (data as { path: string; thumb_path: string }[]) : [];
 }
 
+/** Invites someone by email address; they get a personal link to join, with or without an account. */
+export async function inviteToTripByEmail(tripId: string, email: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('invite_to_trip_by_email', { p_trip: tripId, p_email: email });
+  throwIf(error);
+}
+
+/** Pending email invites of a trip; only the owner and whoever sent them see them. */
+export async function getTripEmailInvites(tripId: string): Promise<TripEmailInvite[]> {
+  const { data, error } = await requireSupabase().rpc('get_trip_email_invites', { p_trip: tripId });
+  throwIf(error);
+  return (data ?? []) as TripEmailInvite[];
+}
+
+export async function cancelTripEmailInvite(inviteId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('cancel_trip_email_invite', { p_invite: inviteId });
+  throwIf(error);
+}
+
+/** The token of the trip's join link; `reset` (owner only) replaces it so the old link stops working. */
+export async function getTripInviteLink(tripId: string, reset = false): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('get_trip_invite_link', { p_trip: tripId, p_reset: reset });
+  throwIf(error);
+  return data as string;
+}
+
+/** The trip behind a join link; null when the link is not valid (anymore). Works signed out. */
+export async function getTripJoinPreview(token: string): Promise<TripJoinPreview | null> {
+  const { data, error } = await requireSupabase().rpc('get_trip_invite', { p_token: token });
+  throwIf(error);
+  return ((data ?? []) as TripJoinPreview[])[0] ?? null;
+}
+
+/** Joins the trip behind a join link and returns its id. */
+export async function joinTrip(token: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('join_trip', { p_token: token });
+  throwIf(error);
+  return data as string;
+}
+
 export async function getMyTripInvites(): Promise<TripInvite[]> {
   const { data, error } = await requireSupabase().rpc('get_my_trip_invites');
   throwIf(error);
@@ -956,6 +997,20 @@ export interface FeedPost {
   reposted_by_id: string | null;
   reposted_by_name: string | null;
   reposted_at: string | null;
+  /**
+   * 'trip_join': in the "following" timeline, the author joined the trip of trip_owner_id (key
+   * `trip_join:${trip}:${member}`). It has no place, photos, likes, reposts or comments.
+   */
+  kind: 'post' | 'trip_join';
+  trip_id: string | null;
+  trip_name: string | null;
+  trip_country_code: string | null;
+  trip_country_name: string | null;
+  trip_starts_on: string | null;
+  trip_ends_on: string | null;
+  trip_owner_id: string | null;
+  trip_owner_name: string | null;
+  trip_owner_avatar_path: string | null;
 }
 
 /** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
@@ -978,6 +1033,16 @@ function feedPost({ post_key, total_count: _total, ...row }: FeedRow): FeedPost 
     reposted_by_id: row.reposted_by_id ?? null,
     reposted_by_name: row.reposted_by_name ?? null,
     reposted_at: row.reposted_at ?? null,
+    kind: row.kind === 'trip_join' ? 'trip_join' : 'post',
+    trip_id: row.trip_id ?? null,
+    trip_name: row.trip_name ?? null,
+    trip_country_code: row.trip_country_code ?? null,
+    trip_country_name: row.trip_country_name ?? null,
+    trip_starts_on: row.trip_starts_on ?? null,
+    trip_ends_on: row.trip_ends_on ?? null,
+    trip_owner_id: row.trip_owner_id ?? null,
+    trip_owner_name: row.trip_owner_name ?? null,
+    trip_owner_avatar_path: row.trip_owner_avatar_path ?? null,
     speed_tests: (row.speed_tests ?? []).map((t) => ({
       ...t,
       download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
@@ -1524,12 +1589,19 @@ export async function updateProfile(
 }
 
 /** Email types a member can turn off one by one; 'all' is off while every email is paused. */
-export type EmailPreferenceKind = 'all' | 'new_follower' | 'review_live' | 'visit_prompt' | 'impact_digest';
+export type EmailPreferenceKind = 'all' | 'new_follower' | 'trip_invite' | 'review_live' | 'visit_prompt' | 'impact_digest';
 
 export async function getEmailPreferences(): Promise<Record<EmailPreferenceKind, boolean>> {
   const { data, error } = await requireSupabase().rpc('get_email_preferences');
   throwIf(error);
-  const prefs: Record<EmailPreferenceKind, boolean> = { all: true, new_follower: true, review_live: true, visit_prompt: false, impact_digest: false };
+  const prefs: Record<EmailPreferenceKind, boolean> = {
+    all: true,
+    new_follower: true,
+    trip_invite: true,
+    review_live: true,
+    visit_prompt: false,
+    impact_digest: false,
+  };
   for (const row of (data ?? []) as { kind: EmailPreferenceKind; enabled: boolean }[]) prefs[row.kind] = Boolean(row.enabled);
   return prefs;
 }

@@ -14,12 +14,12 @@ import { Badge, Button, EmptyState, ErrorState, Icon, Notice, Screen, Skeleton, 
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { deleteTripPhotoFiles, MAX_TRIP_PHOTOS, pickImages, releasePickedImage, TripPhotoLimitError, uploadTripPhoto } from '@/lib/photoUpload';
-import { deleteTrip, getTrip, removeTripMember, respondToTripInvite } from '@/lib/queries';
+import { cancelTripEmailInvite, deleteTrip, getTrip, getTripEmailInvites, removeTripMember, respondToTripInvite } from '@/lib/queries';
 import { flagEmoji, formatTripDates, splitTrips, todayIso, tripPlace } from '@/lib/social';
 import { signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { TripDetail, TripMember, TripPhoto } from '@/lib/types';
+import type { TripDetail, TripEmailInvite, TripMember, TripPhoto } from '@/lib/types';
 
 function confirm(message: string, onYes: () => void, yesLabel: string = strings.common.delete) {
   if (Platform.OS === 'web') {
@@ -108,6 +108,9 @@ function TripContent({
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  const emailInvitesQuery = useQuery(`trip-email-invites:${trip.id}`, () => getTripEmailInvites(trip.id), member);
+  const emailInvites = emailInvitesQuery.data ?? [];
+
   const photos = trip.photos ?? [];
   const thumbPaths = photos.map((p) => p.thumb_path);
   const thumbs = useQuery(`trip-thumbs:${thumbPaths.join(',')}`, () => signedTripPhotoUrls(thumbPaths), thumbPaths.length > 0);
@@ -187,6 +190,24 @@ function TripContent({
     };
     if (m.status === 'invited') void run();
     else confirm(leaving ? s.confirmLeave : s.confirmRemoveMember(m.name), () => void run(), leaving ? s.leaveLabel : strings.common.delete);
+  };
+
+  const cancelEmailInvite = async (inv: TripEmailInvite) => {
+    setBusyMember(inv.id);
+    setError(null);
+    try {
+      await cancelTripEmailInvite(inv.id);
+      await emailInvitesQuery.refetch(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : strings.common.somethingWentWrong);
+    } finally {
+      setBusyMember(null);
+    }
+  };
+
+  const invited = () => {
+    onChanged();
+    void emailInvitesQuery.refetch(true);
   };
 
   const remove = () =>
@@ -316,15 +337,24 @@ function TripContent({
       ) : null}
       {error ? <Notice tone="warning" body={error} /> : null}
 
-      {inviting ? <TripInvitePanel tripId={trip.id} onInvited={onChanged} onClose={() => setInviting(false)} /> : null}
+      {inviting ? (
+        <TripInvitePanel tripId={trip.id} place={tripPlace(trip)} isOwner={own} onInvited={invited} onClose={() => setInviting(false)} />
+      ) : null}
 
-      {trip.members.length > 1 ? (
+      {trip.members.length > 1 || emailInvites.length > 0 ? (
         <View style={styles.section}>
           <Text variant="heading">
             {s.people}
             <Text tone="muted"> · {trip.members.filter((m) => m.status !== 'invited').length}</Text>
           </Text>
-          <TripPeople members={trip.members} viewerId={viewerId} onRemove={own ? removeMember : undefined} busyId={busyMember} />
+          <TripPeople
+            members={trip.members}
+            emailInvites={emailInvites}
+            viewerId={viewerId}
+            onRemove={own ? removeMember : undefined}
+            onCancelEmail={(inv) => void cancelEmailInvite(inv)}
+            busyId={busyMember}
+          />
         </View>
       ) : null}
 

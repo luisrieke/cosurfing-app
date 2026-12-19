@@ -205,6 +205,8 @@ interface FactLine {
   onPress?: () => void;
   /** Members answer this one with a tap; `value` and `tone` then describe `fallback`. */
   vote?: { key: FactKey; options: VoteOption[]; fallback: FactValue | null };
+  /** A second question answered in the same row; hidden while the first one's answer is `hideWhen`. */
+  followUp?: { key: FactKey; label: string; options: VoteOption[]; fallback: FactValue | null; hideWhen: FactValue };
 }
 
 interface VoteOption {
@@ -525,7 +527,9 @@ function VoteRow({
   voting: FactVoting;
   last: boolean;
 }) {
-  const { leadId } = voteState(voting, vote.key, vote.options, vote.fallback);
+  const { leadId, mineId } = voteState(voting, vote.key, vote.options, vote.fallback);
+  const followUp = line.followUp;
+  const hideFollowUp = followUp && (mineId ?? leadId) === voteId(followUp.hideWhen);
   return (
     <View style={[styles.voteRow, last && styles.factRowLast]}>
       <View style={styles.factLabel}>
@@ -539,6 +543,20 @@ function VoteRow({
         <Text variant="caption" tone="faint">
           {line.hint}
         </Text>
+      ) : null}
+      {followUp && !hideFollowUp ? (
+        <>
+          <Text variant="caption" tone="muted">
+            {followUp.label}
+          </Text>
+          <VoteChips
+            factKey={followUp.key}
+            label={`${line.label} ${followUp.label}`}
+            options={followUp.options}
+            fallback={followUp.fallback}
+            voting={voting}
+          />
+        </>
       ) : null}
     </View>
   );
@@ -638,6 +656,17 @@ export function voteFactLines(place: Place, entries: PlaceFactEntry[]): FactLine
     if (choices.length === 0) continue;
     const summary = facts.find((f) => f.key === key) ?? null;
     if (!factAppliesTo(key, place.category) && !summary && !entries.some((e) => e.is_own && e.key === key)) continue;
+    const wifiLine = key === 'internet_fee' ? lines.find((l) => l.vote?.key === 'wifi') : undefined;
+    if (wifiLine) {
+      wifiLine.followUp = {
+        key,
+        label: strings.place.internetFeeShort,
+        options: choices.map((c) => ({ ...c, tone: 'neutral' })),
+        fallback: voteFallback(summary),
+        hideWhen: false,
+      };
+      continue;
+    }
     lines.push({
       icon: VOTE_ICONS[key] ?? 'info',
       label: strings.place.factLabels[key],
@@ -655,7 +684,9 @@ export function voteFactLines(place: Place, entries: PlaceFactEntry[]): FactLine
  */
 export function FactVotePanel({ place, voting, status }: { place: Place; voting: FactVoting; status: FactVoteStatus }) {
   const lines = voteFactLines(place, voting.entries);
-  const pending = lines.some((l) => l.vote && factVotes(voting.entries, l.vote.key).minePending);
+  const pending = lines.some((l) =>
+    [l.vote?.key, l.followUp?.key].some((key) => key && factVotes(voting.entries, key).minePending),
+  );
   return (
     <View style={styles.box}>
       <FactTable lines={lines} voting={voting} />
