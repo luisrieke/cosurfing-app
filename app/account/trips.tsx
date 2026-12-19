@@ -37,16 +37,25 @@ export default function EditTripsRoute() {
 function EditTripsScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { new: startNew } = useLocalSearchParams<{ new?: string }>();
+  const { new: startNew, edit: editId } = useLocalSearchParams<{ new?: string; edit?: string }>();
   const e = strings.editProfile;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace(user ? `/u/${user.id}` : '/account'));
 
   return (
     <Screen>
       <Head>
         <title>{`${e.trips} · Cosurfing`}</title>
       </Head>
-      <TopBar title={e.trips} onBack={() => (router.canGoBack() ? router.back() : router.replace(user ? `/u/${user.id}` : '/account'))} />
-      {user ? <TripsEditor userId={user.id} startAdding={startNew === '1'} /> : null}
+      <TopBar title={e.trips} onBack={goBack} />
+      {user ? (
+        <TripsEditor
+          userId={user.id}
+          startAdding={startNew === '1'}
+          editId={editId}
+          // Opened from a trip on the profile: once that trip is saved or the edit is cancelled, return there.
+          onDone={editId ? goBack : undefined}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -103,10 +112,26 @@ function releaseDraft(draft: TripDraft | null) {
   for (const uri of draft?.added ?? []) releasePickedImage(uri);
 }
 
-function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boolean }) {
+function TripsEditor({
+  userId,
+  startAdding,
+  editId,
+  onDone,
+}: {
+  userId: string;
+  startAdding: boolean;
+  editId?: string;
+  onDone?: () => void;
+}) {
   const e = strings.editProfile;
   const trips = useQuery(`profile-trips:${userId}:${userId}`, () => getProfileTrips(userId), true);
   const [draft, setDraft] = useState<TripDraft | null>(startAdding ? { ...emptyDraft } : null);
+  const [pendingEdit, setPendingEdit] = useState(editId);
+  if (pendingEdit && trips.data) {
+    const trip = trips.data.find((t) => t.id === pendingEdit);
+    setPendingEdit(undefined);
+    if (trip) setDraft(draftFromTrip(trip));
+  }
   const [errors, setErrors] = useState<{ destination?: string; from?: string; to?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -144,6 +169,7 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     setDraft(null);
     setErrors({});
     setPhotoError(null);
+    onDone?.();
   };
 
   const submit = async () => {
@@ -222,6 +248,7 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     if (linksFailed) setNotice(e.tripLinksFailed);
     else if (failed) setNotice(e.tripPhotosFailed);
     await trips.refetch();
+    if (!linksFailed && !failed) onDone?.();
   };
 
   const remove = async (trip: ProfileTrip) => {
