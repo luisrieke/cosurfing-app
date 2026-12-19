@@ -511,6 +511,9 @@ export const strings = {
     factsPending: 'Your change is under review. The current answer stays up until it is accepted.',
     venueFactsHint:
       'From the venue’s website and people who worked here. Prices show the average, everything else what most people say. Tap a fact to see who added it.',
+    venueFactsVoteHint:
+      'From the venue’s website and people who worked here. Tap what you saw to add it, tap again to undo. Prices show the average; tap a fact to see who added it.',
+    factNoAnswer: 'No answer yet',
     noVenueFacts: 'No facts yet. Worked here? Add what you know.',
     editFacts: 'Add or correct',
     factLabels: {

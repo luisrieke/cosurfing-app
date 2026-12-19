@@ -31,14 +31,10 @@ import {
 } from '@/lib/hours';
 import { noWorkNotice } from '@/lib/placeReports';
 import {
-  ACCESS_VALUES,
-  accessLabel,
-  CHOICE_FACT_VALUES,
-  choiceFactLabel,
   FACT_KEYS,
   dayPassCurrency,
   factAppliesTo,
-  formatFactValue,
+  factChoices,
   meetingRoomCurrency,
   summarizeFacts,
   type FactSummary,
@@ -104,43 +100,6 @@ const EMPTY: ReviewInput = {
   welcome_rating: null,
   calls_ok: null,
 };
-
-/** Facts answered with chips; opening hours and the day pass price are typed. */
-function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: string }[] {
-  const yesNo = [
-    { value: true, label: strings.common.yes },
-    { value: false, label: strings.common.no },
-  ];
-  switch (key) {
-    case 'wifi':
-      return [yesNo[0]!, { value: 'unreliable', label: strings.review.wifiUnreliable }, yesNo[1]!];
-    case 'access':
-      return ACCESS_VALUES.map((value) => ({ value, label: accessLabel(value) }));
-    case 'laptops':
-      return [
-        { value: 'welcome', label: strings.place.laptopsWelcome },
-        { value: 'not_allowed', label: strings.place.laptopsNotAllowed },
-      ];
-    case 'price_range':
-      return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
-    case 'internet_fee':
-    case 'power_outlets':
-    case 'focus':
-    case 'calls':
-    case 'wheelchair':
-      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
-    case 'opening_hours':
-    case 'laptop_hours':
-    case 'day_pass':
-    case 'week_pass':
-    case 'month_pass':
-    case 'meeting_room_hour':
-    case 'meeting_room_details':
-      return [];
-    default:
-      return yesNo;
-  }
-}
 
 interface FactDraft {
   choices: FactInput;
