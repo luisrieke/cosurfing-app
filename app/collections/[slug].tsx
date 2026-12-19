@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { PhotoThumb } from '@/components/PhotoThumb';
+import { CollectionStory } from '@/components/profile/CollectionStory';
 import { ReportButton } from '@/components/ReportButton';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
@@ -46,6 +47,7 @@ export default function CollectionScreen() {
   const query = useQuery(`collection:${slug}:${user?.id ?? ''}`, () => getCollection(slug!), Boolean(slug) && isSupabaseConfigured);
   const [flash, setFlash] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [story, setStory] = useState(false);
 
   const collection = query.data ?? null;
   const pageUrl = `${env.siteUrl}/collections/${slug}`;
@@ -158,6 +160,9 @@ export default function CollectionScreen() {
                 <Text variant="title" style={styles.flex} accessibilityRole="header">
                   {collection.title}
                 </Text>
+                {collection.places.length > 0 ? (
+                  <IconButton icon="play" accessibilityLabel={strings.collections.playStory} onPress={() => setStory(true)} />
+                ) : null}
                 <IconButton icon="share" accessibilityLabel={strings.common.share} onPress={() => void share()} />
                 {own ? <IconButton icon="edit-3" accessibilityLabel={strings.collections.edit} onPress={() => setEditing(true)} /> : null}
               </View>
@@ -217,6 +222,14 @@ export default function CollectionScreen() {
           </View>
         </View>
       </ScrollView>
+      <CollectionStory
+        slug={story ? collection.slug : null}
+        onClose={() => setStory(false)}
+        onOpenPlace={(placeSlug) => {
+          setStory(false);
+          router.push(`/place/${placeSlug}`);
+        }}
+      />
     </View>
   );
 }

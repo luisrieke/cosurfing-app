@@ -44,6 +44,7 @@ const NO_WORK_ICONS: Record<NoWorkReason, IconName> = {
   no_wifi_power: 'wifi-off',
   bar: 'wine',
   restaurant: 'utensils',
+  bakery: 'croissant',
   unsuitable: 'thumbs-down',
 };
 

@@ -196,6 +196,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
             <PinPickerMap
               position={pin ?? { lat: place.lat, lng: place.lng }}
               category={place.category}
+              excludeId={place.id}
               moved={pinMoved}
               onChange={(next) => {
                 setPin(next);
