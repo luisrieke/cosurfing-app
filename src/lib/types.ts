@@ -556,9 +556,9 @@ export interface ReviewInput {
 }
 
 /** Where a review was started, to see which prompts lead to reviews. */
-export type ReviewSource = 'form' | 'quick' | 'welcome' | 'email_prompt' | 'email_live' | 'venue';
+export type ReviewSource = 'form' | 'quick' | 'welcome' | 'email_prompt' | 'email_live' | 'venue' | 'invite';
 
-const REVIEW_SOURCES: readonly string[] = ['form', 'quick', 'welcome', 'email_prompt', 'email_live', 'venue'];
+const REVIEW_SOURCES: readonly string[] = ['form', 'quick', 'welcome', 'email_prompt', 'email_live', 'venue', 'invite'];
 
 export function isReviewSource(value: unknown): value is ReviewSource {
   return typeof value === 'string' && REVIEW_SOURCES.includes(value);

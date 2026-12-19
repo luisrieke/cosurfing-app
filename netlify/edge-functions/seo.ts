@@ -21,6 +21,7 @@ import {
   collectionSeoTitle,
   collectionWhere,
 } from '../../src/lib/collections.ts';
+import { firstName, inviterFromSegment } from '../../src/lib/invites.ts';
 import { postKeyFromSegment } from '../../src/lib/posts.ts';
 
 // The site is a client-rendered SPA, so crawlers and link-preview bots (Google, Instagram, WhatsApp,
@@ -133,6 +134,7 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 1 && first === 'rankings') return rankingsHubMeta;
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
+  if (segments.length === 4 && first === 'place' && segments[2] === 'invite') return (api) => inviteMeta(api, second!, segments[3]!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
   if (segments.length === 2 && first === 'organizers') return (api, origin) => organizerMeta(api, origin, second!);
   if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
@@ -391,13 +393,22 @@ async function areaMeta(api: Api, origin: string, slug: string, category: Ranked
   };
 }
 
-async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+async function publishedPlace(api: Api, slug: string): Promise<PlaceRow | null> {
   const [place] = await api.rest<PlaceRow>(
     'places?select=name,description,city:cities(name,cover_url),place_photos(preview_path)' +
       `&slug=eq.${encodeURIComponent(slug)}&status=eq.published` +
       '&place_photos.status=eq.approved&place_photos.order=sort_order.asc&place_photos.limit=1&limit=1',
   );
+  return place ?? null;
+}
+
+async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+  const place = await publishedPlace(api, slug);
   if (!place) return null;
+  return placeRowMeta(place);
+}
+
+function placeRowMeta(place: PlaceRow): Meta {
   const cityName = place.city?.name ?? '';
   const photo = place.place_photos[0]?.preview_path;
   const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
@@ -410,6 +421,26 @@ async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
       ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}`
       : (place.city?.cover_url ?? null),
     imageAlt: place.name,
+  };
+}
+
+// Link previews of invite links: "<name> invited you to review <place>" in the WhatsApp group.
+async function inviteMeta(api: Api, slug: string, segment: string): Promise<Meta | null> {
+  const inviterId = inviterFromSegment(segment);
+  const [place, inviter] = await Promise.all([
+    publishedPlace(api, slug),
+    inviterId
+      ? api.rpc<{ display_name: string | null }[]>('get_public_profile', { p_user: inviterId }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+  if (!place) return notFound();
+  const fullName = inviter[0]?.display_name?.trim();
+  const name = fullName ? firstName(fullName) : null;
+  return {
+    ...placeRowMeta(place),
+    title: name ? `${name} invited you to review ${place.name}` : `You’re invited to review ${place.name}`,
+    description: `Worked from ${place.name}? Add your rating on Cosurfing and help other remote workers find a good place to work. Takes a minute.`,
+    noindex: true,
   };
 }
 
@@ -814,7 +845,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/place/:slug/invite/:user', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',

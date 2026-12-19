@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
 import { RequireAuth } from '@/components/RequireAuth';
 import { RewardSummary } from '@/components/RewardSummary';
+import { InviteToReview } from '@/components/place/InviteToReview';
 import { MenuGallery } from '@/components/place/PlaceSections';
 import { Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
@@ -799,6 +800,7 @@ function ReviewScreen({
             body={done.photoFailReason ? `${strings.review.photosFailed(done.photosFailed)} ${done.photoFailReason}` : strings.review.photosFailed(done.photosFailed)}
           />
         ) : null}
+        {user && !focused ? <InviteToReview slug={slug} placeName={place.name} inviterId={user.id} /> : null}
 
         {nextSlug ? (
           <>

@@ -9,6 +9,7 @@ import { HoursCard } from '@/components/hours';
 import { InquiryButton } from '@/components/Inquiry';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { AddPhotos } from '@/components/place/AddPhotos';
+import { InviteToReview } from '@/components/place/InviteToReview';
 import { OwnerCta } from '@/components/place/OwnerCta';
 import { VenueOffersSection } from '@/components/place/VenueOffers';
 import { PlaceContact } from '@/components/place/PlaceContact';
@@ -1026,6 +1027,9 @@ export default function PlaceScreen() {
                             />
                           ))}
                         </View>
+                        {user && ownReview && canReview ? (
+                          <InviteToReview slug={place.slug} placeName={place.name} inviterId={user.id} compact />
+                        ) : null}
                         <TransparencyLink label={strings.legal.reviewChecks} />
                       </View>
                     )}

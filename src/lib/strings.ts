@@ -694,6 +694,17 @@ export const strings = {
     pointsEarned: (n: number) => `+${n} points`,
     nextTitle: 'Rate another place you know',
     nextBody: 'Stars take 5 seconds. A sentence earns 10 points, the first review of a place 5 more.',
+    inviteTitle: 'Who else works from here?',
+    inviteBody: (place: string) =>
+      `Know people who work here too? Share your link with your coworkers, your coliving or your nomad group chat. Whoever opens it sees that you invited them to review ${place}.`,
+    inviteShare: 'Share invite link',
+    inviteWhatsApp: 'Send via WhatsApp',
+    inviteCompact: 'Ask others to review it too',
+    inviteShareTitle: (place: string) => `Review ${place} on Cosurfing`,
+    inviteShareText: (place: string) =>
+      `Anyone else working from ${place}? I just reviewed it on Cosurfing. Add your review too, so the next people know what to expect. Takes a minute:`,
+    inviteCopied: 'Link copied. Paste it into your group chat.',
+    inviteFailed: 'Could not share the link.',
     pointsHintRating: '+3 points',
     pointsHintText: (chars: number, longChars: number) =>
       chars === 0 ? '+7 points with a sentence' : chars < longChars ? `+10 bonus points from ${longChars} characters (${longChars - chars} to go)` : 'Bonus earned: +10 points',
@@ -868,6 +879,19 @@ export const strings = {
       no_location: 'Saved, but without your location we cannot confirm you are here, so it does not count for this place.',
       cellular: 'Saved. Thanks!',
     },
+  },
+  invite: {
+    title: (name: string | null, place: string) => (name ? `${name} invited you to review ${place}` : `You’re invited to review ${place}`),
+    body: (name: string | null) =>
+      `${name ?? 'A fellow remote worker'} already shared what it’s like to work here and would love to hear your take. Stars and a sentence take a minute and help others find a good place to work.`,
+    points: 'You earn points for it too: 3 for the stars, 10 with a sentence.',
+    cta: 'Write my review',
+    seePlace: 'See the place first',
+    alreadyReviewed: 'You already reviewed this place. Thanks!',
+    editReview: 'Edit my review',
+    ownLinkTitle: 'This is your invite link',
+    ownLinkBody: 'Send it to people who work here. They see this page with your name on it.',
+    notFound: 'This place is no longer listed.',
   },
   funnel: {
     gateTitle: 'Create your free account to see everything',
@@ -2086,6 +2110,7 @@ export const strings = {
       email_prompt: '"How was it?" email',
       email_live: '"Review is live" or monthly email',
       venue: 'Venue QR code',
+      invite: 'Invite link from a member',
       unknown: 'Before tracking',
     } as Record<string, string>,
     emailKinds: {
