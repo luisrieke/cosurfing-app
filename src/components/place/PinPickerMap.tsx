@@ -8,6 +8,7 @@ import { Button, Text } from '@/components/ui';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { PLACE_CATEGORIES } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
+import { distanceKm } from '@/lib/geo';
 import { workForbidden } from '@/lib/hours';
 import { getPlacesInBounds } from '@/lib/queries';
 import { strings } from '@/lib/strings';
@@ -18,6 +19,30 @@ const PICKER_ZOOM = 17;
 /** Below this zoom the view spans too much of a city for neighbour pins to help. */
 const NEARBY_MIN_ZOOM = 13;
 const NEARBY_LIMIT = 150;
+/** Places closer than this are drawn as one pin with a count; at zoom 17 they would cover each other. */
+const STACK_KM = 0.01;
+/** Places this close to the pin are named under the map, since the pin itself hides them. */
+const AT_PIN_KM = 0.02;
+
+interface NearbyPin extends MapMarker {
+  names: string[];
+}
+
+function stackPins(markers: MapMarker[]): NearbyPin[] {
+  const stacks: NearbyPin[] = [];
+  for (const m of markers) {
+    const stack = stacks.find((s) => distanceKm(s, m) < STACK_KM);
+    if (!stack) {
+      stacks.push({ ...m, names: [m.name] });
+      continue;
+    }
+    stack.names.push(m.name);
+    stack.name = stack.names.join(', ');
+    stack.count = stack.names.length;
+    stack.forbidden = stack.forbidden && m.forbidden;
+  }
+  return stacks;
+}
 
 interface PinPickerMapProps {
   position: LatLng;
@@ -62,8 +87,9 @@ export function PinPickerMap({
   const mapRef = useRef<MapHandle | null>(null);
   const location = useUserLocation();
   const [bounds, setBounds] = useState<MapBounds | null>(null);
-  const [nearby, setNearby] = useState<MapMarker[]>([]);
+  const [nearby, setNearby] = useState<NearbyPin[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [center, setCenter] = useState<LatLng>(position);
 
   useEffect(() => {
     if (!bounds || !isSupabaseConfigured) return;
@@ -73,16 +99,18 @@ export function PinPickerMap({
         const places = await getPlacesInBounds(bounds, PLACE_CATEGORIES, NEARBY_LIMIT);
         if (!active) return;
         setNearby(
-          places
-            .filter((p) => p.id !== excludeId)
-            .map((p) => ({
-              id: p.id,
-              lat: p.lat,
-              lng: p.lng,
-              category: p.category,
-              name: p.name,
-              forbidden: workForbidden(p.laptop_hours, p.laptop_source),
-            })),
+          stackPins(
+            places
+              .filter((p) => p.id !== excludeId)
+              .map((p) => ({
+                id: p.id,
+                lat: p.lat,
+                lng: p.lng,
+                category: p.category,
+                name: p.name,
+                forbidden: workForbidden(p.laptop_hours, p.laptop_source),
+              })),
+          ),
         );
       } catch {
         // Neighbour pins are a help, not required: the picker works without them.
@@ -97,11 +125,16 @@ export function PinPickerMap({
   const onMoveEnd = useCallback(
     (v: MapViewport) => {
       if (editing) draft.current = v.center;
+      setCenter(v.center);
       if (v.zoom >= NEARBY_MIN_ZOOM) setBounds(v.bounds);
     },
     [editing],
   );
   const selected = useMemo(() => nearby.find((m) => m.id === selectedId) ?? null, [nearby, selectedId]);
+  const atPin = useMemo(
+    () => nearby.filter((m) => distanceKm(center, m) < AT_PIN_KM).flatMap((m) => m.names),
+    [nearby, center],
+  );
 
   const startEditing = () => {
     draft.current = position;
@@ -137,9 +170,11 @@ export function PinPickerMap({
           onMoveEnd={onMoveEnd}
           style={StyleSheet.absoluteFill}
         />
-        <View pointerEvents="none" style={styles.pin}>
+        {/* While moving, the pin is see-through so places right under it stay visible; the dot marks its tip. */}
+        <View pointerEvents="none" style={[styles.pin, editing && styles.pinEditing]}>
           <Pin category={category} selected />
         </View>
+        {editing ? <View pointerEvents="none" style={styles.tip} /> : null}
         {editing ? (
           <View style={styles.nearMe}>
             <Button
@@ -164,7 +199,10 @@ export function PinPickerMap({
         <Text variant="small" tone="muted">
           {editing ? strings.suggest.movePinHint : moved ? movedHint : idleHint}
         </Text>
-        {editing && selected ? <Text variant="smallStrong">{strings.suggest.nearbyPlace(selected.name)}</Text> : null}
+        {atPin.length > 0 ? <Text variant="smallStrong">{strings.suggest.atPin(atPin.join(', '))}</Text> : null}
+        {editing && selected && !selected.names.every((n) => atPin.includes(n)) ? (
+          <Text variant="smallStrong">{strings.suggest.nearbyPlace(selected.name)}</Text>
+        ) : null}
         {editing && location.message ? (
           <Text variant="small" tone="danger">
             {location.message}
@@ -211,6 +249,22 @@ const styles = StyleSheet.create({
     top: '50%',
     marginLeft: -18,
     marginTop: -42,
+  },
+  pinEditing: {
+    opacity: 0.55,
+  },
+  tip: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    width: 10,
+    height: 10,
+    marginLeft: -5,
+    marginTop: -5,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: '#fff',
+    backgroundColor: colors.text,
   },
   nearMe: {
     position: 'absolute',
