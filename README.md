@@ -31,6 +31,10 @@ app/                     Expo Router routes
                          (get_area, get_area_ranking, get_area_cities, list_areas)
   place/[slug]/          Place profile (score, hard facts, website facts, reviews, speed test), review form, report
                          + "Who’s been here" check-ins (dates at a place or a pop-up: here now, going, been here)
+                         + invite links: after a review (and on the place page once reviewed) members share
+                         /place/<slug>/invite/<their id> to their group chat (share sheet or WhatsApp); it opens
+                         "<first name> invited you to review <place>" with a link preview to match (seo.ts) and
+                         reviews started there are saved with source 'invite'
   feed.tsx               Community feed: new photos, reviews, retreat reviews and speed tests from members, newest
                          first; one post per member, place (or retreat) and day (get_feed). Signed-out visitors see
                          anonymous posts without texts or speed tests, like on place pages. Signed-in members land
