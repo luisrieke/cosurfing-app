@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
 import { RequireAuth } from '@/components/RequireAuth';
@@ -10,9 +10,10 @@ import { RewardSummary } from '@/components/RewardSummary';
 import { MenuGallery } from '@/components/place/PlaceSections';
 import { Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
-import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
+import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, ProgressBar, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   compactLaptopWeek,
   dayError,
@@ -42,8 +43,9 @@ import {
 import { FROM_MAP, placeHref, withFrom } from '@/lib/mapReturn';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
-  MAX_USER_PHOTOS_PER_UPLOAD,
+  MAX_REVIEW_PHOTOS,
   MenuLimitError,
+  REVIEW_PHOTO_UPLOADS_IN_PARALLEL,
   deletePlaceMenu,
   pickImages,
   uploadPlaceMenu,
@@ -210,6 +212,21 @@ function sameFactValue(a: FactDraft, b: FactDraft, key: FactKey): boolean {
 
 type ConfirmState = { next: FactDraft } | 'confirmed' | null;
 
+type PhotoUpload = { status: 'queued' | 'uploading' | 'done' | 'failed'; error?: string };
+
+/** The review and facts went through; only photos may still be uploading or need a retry. */
+interface SavedReview {
+  isNew: boolean;
+  bodyText: string;
+  first: boolean;
+  newFacts: number;
+}
+
+const THUMB_GAP = spacing.sm;
+/** Four columns on phones keep 25 photos to seven rows while the remove and retry targets stay tappable. */
+const THUMB_MIN_COLUMNS = 4;
+const THUMB_TARGET = 80;
+
 function confirmState(draft: FactDraft, f: FactSummary | undefined, web: WebFacts): ConfirmState {
   const next = f ? withConfirmedFact(draft, f, web) : null;
   if (!f || !next) return null;
@@ -362,7 +379,11 @@ function ReviewScreen({
   const [hydrated, setHydrated] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  const [uploads, setUploads] = useState<Record<string, PhotoUpload>>({});
+  const [batch, setBatch] = useState<{ total: number; finished: number } | null>(null);
+  const [saved, setSaved] = useState<SavedReview | null>(null);
+  const [gridWidth, setGridWidth] = useState(0);
 
   const myFactsQuery = useQuery(`my-facts:${place?.id}:${user?.id}`, () => getMyFacts(user!.id, place!.id), Boolean(place && user));
   const factsQuery = useQuery(`facts:${place?.id}`, () => getPlaceFacts(place!.id), Boolean(place));
@@ -399,8 +420,79 @@ function ReviewScreen({
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
   const set = <K extends keyof ReviewInput>(key: K, value: ReviewInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
+  const pendingPhotos = photos.filter((uri) => uploads[uri]?.status !== 'done');
+  const failedPhotos = photos.filter((uri) => uploads[uri]?.status === 'failed');
+  const uploadedPhotos = photos.length - pendingPhotos.length;
+  const uploading = batch !== null;
+
+  const finish = async (info: SavedReview, sent: number, failed: string[], reasons: Record<string, PhotoUpload>) => {
+    // The thank-you screen shows the new level, so wait for the fresh points.
+    await refresh().catch(() => undefined);
+    setDone({
+      ...info,
+      photosSent: sent,
+      photosFailed: failed.length,
+      photoFailReason: failed.map((uri) => reasons[uri]?.error).find(Boolean) ?? null,
+    });
+  };
+
+  /** Uploads `uris` (a few at a time); goes on to the thank-you screen once every photo is through. */
+  const uploadPhotos = async (info: SavedReview, uris: string[]) => {
+    if (!user || !place) return;
+    const rightsAcceptedAt = new Date().toISOString();
+    const outcome: Record<string, PhotoUpload> = {};
+    setUploads((u) => ({ ...u, ...Object.fromEntries(uris.map((uri) => [uri, { status: 'queued' } as PhotoUpload])) }));
+    setBatch({ total: uris.length, finished: 0 });
+    await mapWithConcurrency(uris, REVIEW_PHOTO_UPLOADS_IN_PARALLEL, async (uri) => {
+      setUploads((u) => ({ ...u, [uri]: { status: 'uploading' } }));
+      try {
+        await uploadPlacePhoto(place.id, uri, 1000 + photos.indexOf(uri), { userId: user.id, rightsAcceptedAt });
+        outcome[uri] = { status: 'done' };
+      } catch (e) {
+        // The review is already saved; the photo stays on the form with a retry.
+        console.error('Photo upload failed', e);
+        outcome[uri] = { status: 'failed', error: e instanceof Error ? e.message : strings.common.somethingWentWrong };
+      }
+      setUploads((u) => ({ ...u, [uri]: outcome[uri]! }));
+      setBatch((b) => (b ? { ...b, finished: b.finished + 1 } : b));
+    });
+    setBatch(null);
+    const left = photos.filter((uri) => (outcome[uri] ?? uploads[uri])?.status !== 'done');
+    if (left.length === 0) await finish(info, photos.length, [], outcome);
+  };
+
+  const continueWithoutFailed = async () => {
+    if (!saved) return;
+    setBusy(true);
+    try {
+      await finish(saved, uploadedPhotos, pendingPhotos, uploads);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryPhoto = async (uri: string) => {
+    if (!saved || uploading) return;
+    setBusy(true);
+    try {
+      await uploadPhotos(saved, [uri]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async () => {
     if (!user || !place) return;
+    if (saved) {
+      setBusy(true);
+      try {
+        if (pendingPhotos.length > 0) await uploadPhotos(saved, pendingPhotos);
+        else await finish(saved, uploadedPhotos, [], uploads);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (form.rating < 1) {
       setError(strings.review.pickRating);
       return;
@@ -506,47 +598,31 @@ function ReviewScreen({
       const newFacts = factsHydrated
         ? (Object.keys(factInput) as FactKey[]).filter((k) => factInput[k] !== undefined && before[k] === undefined).length
         : 0;
-      const rightsAcceptedAt = new Date().toISOString();
-      let sent = 0;
-      let photoFailReason: string | null = null;
-      for (const [i, uri] of photos.entries()) {
-        setProgress(strings.photos.uploading(i + 1, photos.length));
-        try {
-          await uploadPlacePhoto(place.id, uri, 1000 + i, { userId: user.id, rightsAcceptedAt });
-          sent += 1;
-        } catch (e) {
-          // The review is already saved; report failed photos on the thanks screen instead.
-          console.error('Photo upload failed', e);
-          photoFailReason ??= e instanceof Error ? e.message : null;
-        }
-      }
-      // The thank-you screen shows the new level, so wait for the fresh points.
-      await refresh().catch(() => undefined);
-      setDone({
-        isNew: !own,
-        photosSent: sent,
-        photosFailed: photos.length - sent,
-        photoFailReason,
-        bodyText: form.body,
-        first,
-        newFacts,
-      });
+      const info: SavedReview = { isNew: !own, bodyText: form.body, first, newFacts };
+      setSaved(info);
+      if (photos.length > 0) await uploadPhotos(info, photos);
+      else await finish(info, 0, [], {});
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setBusy(false);
-      setProgress(null);
     }
   };
 
   const addPhotos = async () => {
     setPhotoError(null);
     try {
-      const { uris, skipped } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length);
-      if (uris.length > 0) setPhotos((p) => [...p, ...uris].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
-      if (skipped > 0) setPhotoError(strings.review.photosSkipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped));
+      const { uris, skipped } = await pickImages(
+        MAX_REVIEW_PHOTOS - photos.length,
+        (count) => setPreparing({ done: 0, total: count }),
+        (done, total) => setPreparing({ done, total }),
+      );
+      if (uris.length > 0) setPhotos((p) => [...p, ...uris].slice(0, MAX_REVIEW_PHOTOS));
+      if (skipped > 0) setPhotoError(strings.review.photosSkipped(MAX_REVIEW_PHOTOS, skipped));
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setPreparing(null);
     }
   };
 
@@ -829,6 +905,32 @@ function ReviewScreen({
       return { ...f, choices };
     });
 
+  const columns = gridWidth > 0 ? Math.max(THUMB_MIN_COLUMNS, Math.floor((gridWidth + THUMB_GAP) / (THUMB_TARGET + THUMB_GAP))) : 0;
+  const thumbSize = columns > 0 ? Math.floor((gridWidth - THUMB_GAP * (columns - 1)) / columns) : THUMB_TARGET;
+  const photoProgress = preparing ? (
+    <ProgressBar
+      value={preparing.total > 0 ? preparing.done / preparing.total : 0}
+      label={strings.photos.preparing(Math.min(preparing.done + 1, preparing.total), preparing.total)}
+    />
+  ) : batch ? (
+    <View style={styles.block}>
+      <ProgressBar
+        value={(photos.length - batch.total + batch.finished) / Math.max(1, photos.length)}
+        label={strings.review.photosUploaded(uploadedPhotos, photos.length)}
+      />
+      <Text variant="caption" tone="muted">
+        {strings.photos.keepOpen}
+      </Text>
+    </View>
+  ) : null;
+  const photoFailNotice =
+    saved && failedPhotos.length > 0 && !uploading ? (
+      <Notice
+        tone="danger"
+        body={[strings.review.photosFailed(failedPhotos.length), uploads[failedPhotos[0]!]?.error, strings.review.photosRetryHint].filter(Boolean).join(' ')}
+      />
+    ) : null;
+
   const photosCard = (
     <View style={styles.card}>
       <View style={styles.block}>
@@ -837,36 +939,66 @@ function ReviewScreen({
           {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
         </View>
         <Text variant="caption" tone="muted">
-          {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
+          {strings.review.photosHint} {strings.review.photosMax(MAX_REVIEW_PHOTOS)}
         </Text>
       </View>
       {photos.length > 0 ? (
-        <View style={styles.thumbs}>
-          {photos.map((uri) => (
-            <View key={uri} style={styles.thumb}>
-              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
-              <Pressable
-                onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
-                disabled={busy}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel={strings.review.removePhoto}
-                style={styles.thumbRemove}
-              >
-                <Icon name="x" size={14} color={colors.surface} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
+        <>
+          <Text variant="caption" tone="muted">
+            {strings.review.photosCount(photos.length, MAX_REVIEW_PHOTOS)}
+          </Text>
+          <View style={styles.thumbs} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+            {photos.map((uri) => {
+              const state = uploads[uri]?.status;
+              return (
+                <View key={uri} style={[styles.thumb, { width: thumbSize, height: thumbSize }]}>
+                  <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                  {state === 'queued' || state === 'uploading' ? (
+                    <View style={styles.thumbOverlay}>{state === 'uploading' ? <ActivityIndicator color={colors.surface} /> : null}</View>
+                  ) : null}
+                  {state === 'failed' ? (
+                    <Pressable
+                      onPress={() => void retryPhoto(uri)}
+                      disabled={uploading}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.review.retryPhoto}
+                      style={[styles.thumbOverlay, styles.thumbFailed]}
+                    >
+                      <Icon name="refresh-cw" size={18} color={colors.surface} />
+                    </Pressable>
+                  ) : null}
+                  {state === 'done' ? (
+                    <View style={styles.thumbDone}>
+                      <Icon name="check" size={12} color={colors.surface} />
+                    </View>
+                  ) : state === 'queued' || state === 'uploading' ? null : (
+                    <Pressable
+                      onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                      disabled={busy || uploading}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.review.removePhoto}
+                      style={styles.thumbRemove}
+                    >
+                      <Icon name="x" size={14} color={colors.surface} />
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </>
       ) : null}
-      {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+      {photoProgress}
+      {photos.length < MAX_REVIEW_PHOTOS ? (
         <Button
           title={strings.review.addPhotos}
           icon="camera"
           variant="secondary"
           size="sm"
           onPress={addPhotos}
-          disabled={busy}
+          loading={preparing !== null}
+          disabled={busy || uploading}
           style={styles.selfStart}
         />
       ) : null}
@@ -877,16 +1009,38 @@ function ReviewScreen({
         </Text>
       ) : null}
       {photoError ? <Notice tone="danger" body={photoError} /> : null}
+      {photoFailNotice}
     </View>
   );
+  const submitTitle = uploading
+    ? strings.review.photosUploadingButton(uploadedPhotos, photos.length)
+    : preparing
+      ? strings.review.photosPreparingButton
+      : saved
+        ? pendingPhotos.length > 0
+          ? strings.review.photosRetry(pendingPhotos.length)
+          : strings.review.photosDone
+        : focused
+          ? strings.review.moreSubmit
+          : own
+            ? strings.review.update
+            : strings.review.submit;
+  // While photos upload the button stays visible with its count instead of turning into a bare spinner.
   const submitButton = (
-    <Button
-      title={progress ?? (focused ? strings.review.moreSubmit : own ? strings.review.update : strings.review.submit)}
-      size="lg"
-      fullWidth
-      loading={busy}
-      onPress={submit}
-    />
+    <>
+      <Button
+        title={submitTitle}
+        icon={uploading ? undefined : saved && pendingPhotos.length > 0 ? 'refresh-cw' : undefined}
+        size="lg"
+        fullWidth
+        loading={busy && !uploading}
+        disabled={uploading || preparing !== null}
+        onPress={submit}
+      />
+      {saved && failedPhotos.length > 0 && !uploading ? (
+        <Button title={strings.review.photosContinue} variant="ghost" onPress={() => void continueWithoutFailed()} disabled={busy} />
+      ) : null}
+    </>
   );
 
   return (
@@ -1292,6 +1446,8 @@ function ReviewScreen({
       </View>
 
       {error ? <Notice tone="danger" body={error} /> : null}
+      {focused ? null : photoProgress}
+      {focused ? null : photoFailNotice}
       {submitButton}
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
@@ -1419,11 +1575,9 @@ const styles = StyleSheet.create({
   thumbs: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: THUMB_GAP,
   },
   thumb: {
-    width: 80,
-    height: 80,
     borderRadius: radius.md,
     overflow: 'hidden',
     backgroundColor: colors.bgMuted,
@@ -1431,6 +1585,26 @@ const styles = StyleSheet.create({
   thumbImage: {
     width: '100%',
     height: '100%',
+  },
+  thumbOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlay,
+  },
+  thumbFailed: {
+    backgroundColor: 'rgba(201, 71, 61, 0.7)',
+  },
+  thumbDone: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   thumbRemove: {
     position: 'absolute',
