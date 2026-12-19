@@ -487,6 +487,7 @@ export const strings = {
       `${Math.round(down)} Mbps down${up !== null ? ` · ${Math.round(up)} up` : ''} · median of ${n} ${n === 1 ? 'test' : 'tests'}`,
     wifiNotMeasured: 'Not measured yet',
     internetFee: 'Wi‑Fi cost',
+    internetFeeShort: 'Cost',
     internetFee_no: 'Free',
     internetFee_yes: 'Paid',
     internetFee_customers: 'Free for customers',
