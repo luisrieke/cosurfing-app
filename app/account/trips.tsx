@@ -26,26 +26,51 @@ export default function EditTripsRoute() {
 function EditTripsScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { new: startNew } = useLocalSearchParams<{ new?: string }>();
+  const { new: startNew, edit: editId } = useLocalSearchParams<{ new?: string; edit?: string }>();
   const e = strings.editProfile;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace(user ? `/u/${user.id}` : '/account'));
 
   return (
     <Screen>
       <Head>
         <title>{`${e.trips} · Cosurfing`}</title>
       </Head>
-      <TopBar title={e.trips} onBack={() => (router.canGoBack() ? router.back() : router.replace(user ? `/u/${user.id}` : '/account'))} />
-      {user ? <TripsEditor userId={user.id} startAdding={startNew === '1'} /> : null}
+      <TopBar title={e.trips} onBack={goBack} />
+      {user ? (
+        <TripsEditor
+          userId={user.id}
+          startAdding={startNew === '1'}
+          editId={editId}
+          // Opened for one trip (?edit=<id>): once that trip is saved or the edit is cancelled, return there.
+          onDone={editId ? goBack : undefined}
+        />
+      ) : null}
     </Screen>
   );
 }
 
-function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boolean }) {
+function TripsEditor({
+  userId,
+  startAdding,
+  editId,
+  onDone,
+}: {
+  userId: string;
+  startAdding: boolean;
+  editId?: string;
+  onDone?: () => void;
+}) {
   const e = strings.editProfile;
   const router = useRouter();
   const trips = useQuery(`profile-trips:${userId}:${userId}`, () => getProfileTrips(userId), true);
   /** `trip` is undefined while adding a new one. */
   const [editing, setEditing] = useState<{ trip?: ProfileTrip } | null>(startAdding ? {} : null);
+  const [pendingEdit, setPendingEdit] = useState(editId);
+  if (pendingEdit && trips.data) {
+    const trip = trips.data.find((t) => t.id === pendingEdit);
+    setPendingEdit(undefined);
+    if (trip) setEditing({ trip });
+  }
   const [deleting, setDeleting] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -53,6 +78,7 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     setEditing(null);
     setNotice(savedNotice);
     await trips.refetch();
+    if (!savedNotice) onDone?.();
   };
 
   const remove = async (trip: ProfileTrip) => {
@@ -75,7 +101,11 @@ function TripsEditor({ userId, startAdding }: { userId: string; startAdding: boo
     <>
       <Text tone="muted">{e.tripsHint}</Text>
       {editing ? (
-        <TripForm key={editing.trip?.id ?? 'new'} userId={userId} trip={editing.trip} onSaved={(id, savedNotice) => void saved(id, savedNotice)} onCancel={() => setEditing(null)} />
+        <TripForm key={editing.trip?.id ?? 'new'} userId={userId} trip={editing.trip} onSaved={(id, savedNotice) => void saved(id, savedNotice)} onCancel={() => {
+            setEditing(null);
+            onDone?.();
+          }}
+        />
       ) : (
         <Button
           title={e.addTrip}
