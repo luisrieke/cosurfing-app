@@ -38,8 +38,8 @@ export function BookmarkIcon({
 }
 
 /**
- * Bookmark that saves a place to the signed-in member's list and then asks which collections it
- * should go in as well (tapping it on a saved place opens the same sheet, where it can be unsaved).
+ * Bookmark that opens the collection sheet: a place only counts as saved once it is in at least one
+ * of the member's collections, so the bookmark fills when the first one is ticked.
  * Signed-out visitors go to sign up and come back to the page they were on.
  */
 export function SaveButton({
@@ -58,7 +58,7 @@ export function SaveButton({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const { user, favoriteIds } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   const saved = favoriteIds.has(placeId);
   const color = saved ? colors.accent : colors.text;
@@ -68,7 +68,6 @@ export function SaveButton({
       router.push(signUpHref(pathname));
       return;
     }
-    if (!saved) void toggleFavorite(placeId);
     setSheetOpen(true);
   };
 

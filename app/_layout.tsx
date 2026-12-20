@@ -1,13 +1,17 @@
 import { DefaultTheme, type ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { BottomNavFrame } from '@/components/BottomNav';
+import { FounderFollowPrompt } from '@/components/follow/FounderFollow';
+import { GestureRoot } from '@/components/GestureRoot';
 import { TermsUpdateBanner } from '@/components/TermsUpdateBanner';
 import { ErrorState } from '@/components/ui';
 import { WebSafeAreaInsets } from '@/components/WebSafeAreaInsets';
+import { ActivityProvider } from '@/lib/activityContext';
 import { AuthProvider } from '@/lib/auth';
 import { strings } from '@/lib/strings';
 import { colors } from '@/lib/theme';
@@ -55,12 +59,28 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Fades out the HTML skeleton from public/index.html once the app has painted its own frame. */
+function hideBootScreen() {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  requestAnimationFrame(() => {
+    boot.classList.add('boot--done');
+    setTimeout(() => boot.remove(), 250);
+  });
+}
+
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === 'web') hideBootScreen();
+  }, []);
+
   const app = (
     <AuthProvider>
+      <ActivityProvider>
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="dark" />
         <AmbientBackground />
+        <BottomNavFrame>
         <Stack
           activityEnabled={webActivityThreshold}
           screenOptions={{
@@ -71,15 +91,18 @@ export default function RootLayout() {
           }}
         />
         <TermsUpdateBanner />
+        <FounderFollowPrompt />
+        </BottomNavFrame>
       </ThemeProvider>
+      </ActivityProvider>
     </AuthProvider>
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureRoot style={{ flex: 1 }}>
       <SafeAreaProvider style={Platform.OS === 'web' ? webViewport : undefined}>
         {Platform.OS === 'web' ? <WebSafeAreaInsets>{app}</WebSafeAreaInsets> : app}
       </SafeAreaProvider>
-    </GestureHandlerRootView>
+    </GestureRoot>
   );
 }

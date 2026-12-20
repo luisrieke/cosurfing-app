@@ -31,24 +31,49 @@ app/                     Expo Router routes
                          (get_area, get_area_ranking, get_area_cities, list_areas)
   place/[slug]/          Place profile (score, hard facts, website facts, reviews, speed test), review form, report
                          + "Who’s been here" check-ins (dates at a place or a pop-up: here now, going, been here)
+                         + invite links: after a review (and on the place page once reviewed) members share
+                         /place/<slug>/invite/<their id> to their group chat (share sheet or WhatsApp); it opens
+                         "<first name> invited you to review <place>" with a link preview to match (seo.ts) and
+                         reviews started there are saved with source 'invite'
   feed.tsx               Community feed: new photos, reviews, retreat reviews and speed tests from members, newest
                          first; one post per member, place (or retreat) and day (get_feed). Signed-out visitors see
-                         anonymous posts without texts or speed tests, like on place pages
+                         anonymous posts without texts or speed tests, like on place pages. Signed-in members land
+                         on "Following": their own timeline with the places the people they follow discover plus
+                         their own posts (get_feed p_scope 'following'), and "People to follow" suggestions
+                         (public.follows, set_follow, get_follow_suggestions; profiles show followers/following).
+                         Posts can be liked (heart or double tap; public.post_likes, set_post_like, get_post_likers).
+                         Posts can be reposted into your followers' timelines (public.post_reposts,
+                         set_post_repost; "<name> reposted" above the post) and sent as a link through the system
+                         share sheet (WhatsApp, Messages, ...); there are no in-app direct messages
+  post/[key].tsx         One feed post on its own page, where shared links land (get_feed_post; key
+                         "<author>_<place or retreat>_<YYYY-MM-DD>", src/lib/posts.ts); link preview in seo.ts.
+                         Comments for signed-in members (public.post_comments, add_post_comment,
+                         get_post_comments): each starts pending, netlify/functions/moderate-comment.mts
+                         (pg_net + Vault secrets comment_moderator_url/_secret, Claude Haiku via the AI
+                         Gateway, src/lib/commentFilter.ts precheck) publishes only clear 'ok' verdicts; the
+                         rest waits in /admin/comments. The model never removes anything. Comments can be
+                         reported (content_reports target 'comment') and deleted by their writer or the post author
+  activity.tsx           Activity, Instagram style: likes on your posts and photos and new followers, grouped
+                         by post (get_activity). The heart in the header shows a red dot and a "♥ 4 👤 1" bubble
+                         for what is new since you last opened it (get_activity_counts, mark_activity_seen)
   welcome.tsx            Onboarding after sign-up: name, home city, rate 3 places
   waitlist/              join, confirm, leave
   auth/sign-in.tsx       Email OTP sign-in / sign-up
-  account/               Level + points, favorites, reviews; account/profile edits the public profile
+  account/               Level + points, favorites, reviews; account/profile edits the public profile, account/trips the travels
                          (photo, bio, relationship status, social links, travels)
   u/[id].tsx             Public profile, Instagram style: stats, bio, links, collection highlights and tabs for
                          photos (likeable, set_photo_like), travels (public.trips, signed-in visitors only),
                          collections (shareable links), places and reviews
+  trip/[id].tsx          One trip (get_trip, signed-in visitors only): dates, note, photo grid; the owner adds
+                         photos, edits or deletes the trip right there
   suggest.tsx            Suggest a place (signed in)
   admin/                 Admin area (guarded by is_admin()): cities + crawl status, places, reviews,
                          speed tests, suggestions, reports, waiting lists, venue owners
   owner/                 Venue owners: accept an invite link, edit their own listing and photos
                          (owner_update_place only allows venue fields; every change is logged)
 src/
-  components/            UI primitives, city ranking, place sections, speed test, sign-up gates, map
+  components/            UI primitives, city ranking, place sections, speed test, sign-up gates, map,
+                         mobile tab bar (BottomNav: Map, Cities, Feed, Saved, Profile)
   lib/                   theme, strings (all copy), supabase client, queries, auth, funnel, speedtest
   hooks/                 useQuery, usePaged, useBreakpoint, useUserLocation
 scripts/
@@ -204,7 +229,7 @@ Email flow: join → confirmation email (48 h token) → confirm → entry `veri
 
 ## Free account
 
-Visitors: rankings, work scores, star averages and all hard facts. Written reviews are shown blurred and café cover photos only as previews; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a home city and three quick ratings.
+Visitors: rankings, work scores, star averages and all hard facts. Written reviews are shown blurred and café cover photos only as previews; detail ratings and speed-test history are locked behind a **free account**. The app pushes sign-up with a gate after rank 10, a sticky banner and one interstitial from the second place viewed. After sign-up, `/welcome` asks for a name and home city, then whether to follow Luis Rieke (the founder). Members who onboarded earlier get the follow question once as a banner; the answer is stored in `user_metadata.founder_follow_asked_at`.
 Free account: every written review, full photos, detail ratings, speed tests, points and levels. There is no paid tier (the Plus subscription, the leaderboard and weekly streaks were removed in `20261215120000_remove_leaderboard_streaks_plus.sql`; `is_plus()` now simply means "signed in").
 
 Protection is server‑side: `get_place_reviews()` returns review bodies only to signed-in callers; detail ratings and `get_place_speed_tests()` need a signed-in caller. Full photos live in the **private** `place-photos` bucket (storage RLS allows approved photos of published places for everyone) with 24 px previews in the public `place-previews` bucket.
@@ -217,7 +242,7 @@ Protection is server‑side: `get_place_reviews()` returns review bodies only to
 
 Web uses MapLibre with the OpenFreeMap `positron` style (no key). iOS uses Apple Maps. Android needs `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android) at build time.
 
-MapLibre loads its worker from a separate file that Metro cannot resolve, so `scripts/copy-maplibre-worker.mjs` copies it to `public/maplibre-gl-worker.mjs` (runs on `postinstall` and before `build:web`; the copy is gitignored).
+MapLibre loads its worker from a separate file that Metro cannot resolve, so `scripts/copy-maplibre-assets.mjs` copies it to `public/maplibre-gl-worker.mjs`, together with `public/maplibre-gl.css` (runs on `postinstall` and before `build:web`; the copies are gitignored). The map library and its stylesheet load only when a map mounts (`src/components/map/maplibre.ts`), so they stay out of the first paint.
 
 ## Deploying
 

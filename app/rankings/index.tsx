@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import Head from 'expo-router/head';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +12,7 @@ import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { categoryIcon, ErrorState, Glass, Icon, Notice, Skeleton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useQuery } from '@/hooks/useQuery';
+import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { getGlobalRanking } from '@/lib/queries';
 import {
@@ -23,6 +25,7 @@ import {
 } from '@/lib/rankingCategories';
 import { strings } from '@/lib/strings';
 import { colors, fontFamily, layout, radius, spacing, typography } from '@/lib/theme';
+import type { GlobalRankedPlace } from '@/lib/types';
 
 const TOP = 5;
 const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5'];
@@ -115,6 +118,7 @@ function CategoryColumn({ slug }: { slug: RankingSlug }) {
                 <Text variant="smallStrong" tone={i < 3 ? 'accent' : 'faint'} style={styles.rank}>
                   {i + 1}
                 </Text>
+                <Thumb place={p} category={category} />
                 <View style={styles.flex}>
                   <Text variant="smallStrong" numberOfLines={1}>
                     {p.name}
@@ -134,6 +138,30 @@ function CategoryColumn({ slug }: { slug: RankingSlug }) {
         {`${strings.rankings.seeFull} →`}
       </Link>
     </Glass>
+  );
+}
+
+function Thumb({ place, category }: { place: GlobalRankedPlace; category: RankedCategory }) {
+  const slow = useSlowConnection();
+  const full = slow ? null : place.cover_full_url;
+  return (
+    <View style={[styles.thumb, { backgroundColor: SOFT[category] }]}>
+      {place.cover_preview_url ? (
+        <Image source={{ uri: place.cover_preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
+      ) : null}
+      {full ? (
+        <Image
+          source={{ uri: full }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={200}
+          loading="lazy"
+          priority="low"
+          recyclingKey={place.id}
+        />
+      ) : null}
+      {!place.cover_preview_url && !full ? <Icon name={categoryIcon(category)} size={18} color={colors[category]} /> : null}
+    </View>
   );
 }
 
@@ -221,6 +249,14 @@ const styles = StyleSheet.create({
   rank: {
     width: 20,
     textAlign: 'center',
+  },
+  thumb: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   seeAll: {
     ...typography.bodyStrong,

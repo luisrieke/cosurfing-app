@@ -57,7 +57,7 @@ const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
  * choose from. Keep in sync with place_fact_value_ok.
  */
 export const CHOICE_FACT_VALUES = {
-  internet_fee: ['no', 'customers', 'yes'],
+  internet_fee: ['no', 'signup', 'customers', 'yes'],
   power_outlets: ['plenty', 'some', 'none'],
   focus: ['great', 'okay', 'poor'],
   calls: ['yes', 'limited', 'no'],
@@ -73,7 +73,7 @@ export function isChoiceFactKey(key: FactKey): key is ChoiceFactKey {
 export function choiceFactLabel(key: ChoiceFactKey, value: string): string {
   const s = strings.place;
   const labels: Record<ChoiceFactKey, Record<string, string>> = {
-    internet_fee: { no: s.internetFee_no, customers: s.internetFee_customers, yes: s.internetFee_yes },
+    internet_fee: { no: s.internetFee_no, signup: s.internetFee_signup, customers: s.internetFee_customers, yes: s.internetFee_yes },
     power_outlets: { plenty: s.power_plenty, some: s.power_some, none: s.power_none },
     focus: { great: s.focus_great, okay: s.focus_okay, poor: s.focus_poor },
     calls: { yes: s.calls_yes, limited: s.calls_limited, no: s.calls_no },
@@ -205,6 +205,43 @@ export function formatFactValue(key: FactKey, value: FactValue, web: WebFacts): 
   if (key === 'opening_hours' && isWeeklyHours(value)) return formatWeekSummary(value);
   if (key === 'laptop_hours' && isLaptopHours(value)) return formatLaptopWeekSummary(value);
   return String(value);
+}
+
+/** Facts answered with chips; opening hours, prices and details are typed. */
+export function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: string }[] {
+  const yesNo = [
+    { value: true, label: strings.common.yes },
+    { value: false, label: strings.common.no },
+  ];
+  switch (key) {
+    case 'wifi':
+      return [yesNo[0]!, { value: 'unreliable', label: strings.review.wifiUnreliable }, yesNo[1]!];
+    case 'access':
+      return ACCESS_VALUES.map((value) => ({ value, label: accessLabel(value) }));
+    case 'laptops':
+      return [
+        { value: 'welcome', label: strings.place.laptopsWelcome },
+        { value: 'not_allowed', label: strings.place.laptopsNotAllowed },
+      ];
+    case 'price_range':
+      return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
+    case 'internet_fee':
+    case 'power_outlets':
+    case 'focus':
+    case 'calls':
+    case 'wheelchair':
+      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
+    case 'opening_hours':
+    case 'laptop_hours':
+    case 'day_pass':
+    case 'week_pass':
+    case 'month_pass':
+    case 'meeting_room_hour':
+    case 'meeting_room_details':
+      return [];
+    default:
+      return yesNo;
+  }
 }
 
 function majority(sources: FactSource[]): { value: FactValue; count: number } {

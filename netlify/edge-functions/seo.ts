@@ -21,13 +21,16 @@ import {
   collectionSeoTitle,
   collectionWhere,
 } from '../../src/lib/collections.ts';
+import { firstName, inviterFromSegment, tokenFromSegment } from '../../src/lib/invites.ts';
+import { postKeyFromSegment } from '../../src/lib/posts.ts';
+import { formatTripDates, tripPlace } from '../../src/lib/social.ts';
 
 // The site is a client-rendered SPA, so crawlers and link-preview bots (Google, Instagram, WhatsApp,
 // iMessage, Slack, ...) first see the static index.html. This swaps its default title, description and
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'organizers', 'collections']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'organizers', 'collections', 'post']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -132,9 +135,12 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 1 && first === 'rankings') return rankingsHubMeta;
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
+  if (segments.length === 4 && first === 'place' && segments[2] === 'invite') return (api) => inviteMeta(api, second!, segments[3]!);
+  if (segments.length === 3 && first === 'trip' && second === 'join') return (api) => tripJoinMeta(api, segments[2]!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
   if (segments.length === 2 && first === 'organizers') return (api, origin) => organizerMeta(api, origin, second!);
   if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'post') return (api) => postMeta(api, second!);
   if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
   if (first === 'country' && segments.length === 3) {
     const countryCategory = categoryFromSlug(segments[2]);
@@ -389,13 +395,22 @@ async function areaMeta(api: Api, origin: string, slug: string, category: Ranked
   };
 }
 
-async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+async function publishedPlace(api: Api, slug: string): Promise<PlaceRow | null> {
   const [place] = await api.rest<PlaceRow>(
     'places?select=name,description,city:cities(name,cover_url),place_photos(preview_path)' +
       `&slug=eq.${encodeURIComponent(slug)}&status=eq.published` +
       '&place_photos.status=eq.approved&place_photos.order=sort_order.asc&place_photos.limit=1&limit=1',
   );
+  return place ?? null;
+}
+
+async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+  const place = await publishedPlace(api, slug);
   if (!place) return null;
+  return placeRowMeta(place);
+}
+
+function placeRowMeta(place: PlaceRow): Meta {
   const cityName = place.city?.name ?? '';
   const photo = place.place_photos[0]?.preview_path;
   const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
@@ -408,6 +423,44 @@ async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
       ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}`
       : (place.city?.cover_url ?? null),
     imageAlt: place.name,
+  };
+}
+
+// Link previews of invite links: "<name> invited you to review <place>" in the WhatsApp group.
+async function inviteMeta(api: Api, slug: string, segment: string): Promise<Meta | null> {
+  const inviterId = inviterFromSegment(segment);
+  const [place, inviter] = await Promise.all([
+    publishedPlace(api, slug),
+    inviterId
+      ? api.rpc<{ display_name: string | null }[]>('get_public_profile', { p_user: inviterId }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+  if (!place) return notFound();
+  const fullName = inviter[0]?.display_name?.trim();
+  const name = fullName ? firstName(fullName) : null;
+  return {
+    ...placeRowMeta(place),
+    title: name ? `${name} invited you to review ${place.name}` : `You’re invited to review ${place.name}`,
+    description: `Worked from ${place.name}? Add your rating on Cosurfing and help other remote workers find a good place to work. Takes a minute.`,
+    noindex: true,
+  };
+}
+
+// Link previews of trip invite links: "<name> invited you on a trip to <place>" in the group chat.
+async function tripJoinMeta(api: Api, segment: string): Promise<Meta | null> {
+  const token = tokenFromSegment(segment);
+  if (!token) return notFound();
+  type Row = { name: string; country_name: string | null; starts_on: string; ends_on: string | null; note: string | null; inviter_name: string; member_count: number };
+  const [trip] = await api.rpc<Row[]>('get_trip_invite', { p_token: token }).catch(() => []);
+  if (!trip) return notFound();
+  const place = tripPlace(trip);
+  const going = trip.member_count === 1 ? '1 person is going' : `${trip.member_count} people are going`;
+  return {
+    title: `${firstName(trip.inviter_name)} invited you on a trip to ${place}`,
+    description: `${formatTripDates(trip.starts_on, trip.ends_on)} · ${going}. ${trip.note ? `${trip.note} · ` : ''}Join the trip on Cosurfing.`,
+    image: null,
+    imageAlt: '',
+    noindex: true,
   };
 }
 
@@ -663,6 +716,42 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
   };
 }
 
+interface FeedPostRow {
+  place_name: string | null;
+  city_name: string | null;
+  country_name: string | null;
+  retreat_name: string | null;
+  retreat_location: string | null;
+  photos: { preview_path: string }[] | null;
+  review: { rating: number } | null;
+}
+
+// Link previews of feed posts sent via WhatsApp & co. Crawlers are signed out, so
+// get_feed_post returns the post anonymously (no author, no review text), which is all the preview shows.
+async function postMeta(api: Api, segment: string): Promise<Meta | null> {
+  const key = postKeyFromSegment(segment);
+  if (!key) return notFound();
+  const [post] = await api.rpc<FeedPostRow[]>('get_feed_post', { p_post: key });
+  if (!post) return notFound();
+  const name = post.place_name ?? post.retreat_name ?? 'A place to work';
+  const where = post.place_name ? [post.city_name, post.country_name].filter(Boolean).join(', ') : (post.retreat_location ?? '');
+  const photos = post.photos ?? [];
+  const facts = [
+    post.review ? `Rated ${post.review.rating}/5` : null,
+    photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : null,
+  ].filter(Boolean) as string[];
+  const description = `${facts.length ? `${facts.join(' · ')} by a remote worker` : 'Shared by a remote worker'}${where ? ` · ${where}` : ''}. See it on Cosurfing.`;
+  const photo = photos[0]?.preview_path;
+  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  return {
+    title: `${name} on Cosurfing`,
+    description,
+    image: photo ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}` : null,
+    imageAlt: name,
+    noindex: true,
+  };
+}
+
 function notFound(): Meta {
   return { title: 'Page not found · Cosurfing', description: 'This page does not exist on Cosurfing.', image: null, imageAlt: '', noindex: true };
 }
@@ -776,7 +865,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/place/:slug/invite/:user', '/trip/join/:token', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',

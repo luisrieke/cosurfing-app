@@ -26,7 +26,8 @@ interface AuthState {
   ownedPlaceIds: Set<string>;
   favoriteIds: Set<string>;
   refresh: () => Promise<void>;
-  toggleFavorite: (placeId: string) => Promise<void>;
+  /** Saved = in at least one of the member's collections; the sheet keeps this in step. */
+  setFavorite: (placeId: string, on: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -98,11 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadUserData(data.session?.user ?? null);
   }, [loadUserData]);
 
-  const toggleFavorite = useCallback(
-    async (placeId: string) => {
+  const setFavorite = useCallback(
+    async (placeId: string, on: boolean) => {
       const user = session?.user;
-      if (!user) return;
-      const on = !favoriteIds.has(placeId);
+      if (!user || favoriteIds.has(placeId) === on) return;
       setFavoriteIds((prev) => {
         const next = new Set(prev);
         if (on) next.add(placeId);
@@ -138,10 +138,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ownedPlaceIds,
       favoriteIds,
       refresh,
-      toggleFavorite,
+      setFavorite,
       signOut,
     }),
-    [ready, session, profile, isAdmin, isLocalGuide, ownedPlaceIds, favoriteIds, refresh, toggleFavorite, signOut],
+    [ready, session, profile, isAdmin, isLocalGuide, ownedPlaceIds, favoriteIds, refresh, setFavorite, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

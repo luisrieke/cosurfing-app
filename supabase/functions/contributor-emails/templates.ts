@@ -98,12 +98,32 @@ function suggestionsText(site: string, list: Suggestion[], src: string): string 
 
 const SIGN = 'Thanks,\nLuis from Cosurfing';
 
-function nudgeFooter(unsubscribeUrl: string): { html: string; text: string } {
+/** Email types a member can turn off one by one. Keep in sync with strings.emailSettings in the app. */
+export const EMAIL_TYPE_LABELS = {
+  all: 'all',
+  new_follower: '“New followers”',
+  trip_invite: '“Trip invites”',
+  review_live: '“Your review is live”',
+  visit_prompt: '“How was it?”',
+  impact_digest: '“Your monthly impact”',
+} as const;
+
+export type EmailType = keyof typeof EMAIL_TYPE_LABELS;
+
+export interface Unsubscribe {
+  url: string;
+  settingsUrl: string;
+}
+
+function unsubscribeFooter(reason: string, type: Exclude<EmailType, 'all'>, unsubscribe: Unsubscribe): { html: string; text: string } {
+  const label = `Unsubscribe from ${EMAIL_TYPE_LABELS[type]} emails`;
   return {
-    html: `You get these emails because you turned on contribution emails in your Cosurfing account. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#76695B;">Unsubscribe</a>`,
-    text: `You get these emails because you turned on contribution emails in your Cosurfing account. Unsubscribe: ${unsubscribeUrl}`,
+    html: `${escapeHtml(reason)} <a href="${escapeHtml(unsubscribe.url)}" style="color:#76695B;">${escapeHtml(label)}</a> · <a href="${escapeHtml(unsubscribe.settingsUrl)}" style="color:#76695B;">Email settings</a>`,
+    text: `${reason}\n${label}: ${unsubscribe.url}\nEmail settings: ${unsubscribe.settingsUrl}`,
   };
 }
+
+const NUDGE_REASON = 'You get these emails because you turned on contribution emails in your Cosurfing account.';
 
 export function reviewLiveEmail(input: {
   site: string;
@@ -111,8 +131,10 @@ export function reviewLiveEmail(input: {
   place: { name: string; slug: string };
   city: { name: string; slug: string } | null;
   suggestions: Suggestion[];
+  unsubscribe: Unsubscribe;
 }): Email {
   const { site, place, city, suggestions } = input;
+  const footer = unsubscribeFooter('You get this email once when a review of yours goes live.', 'review_live', input.unsubscribe);
   const placeUrl = `${site}/place/${place.slug}`;
   const rateUrl = city ? `${site}/${city.slug}/rate?src=email_live` : null;
   const subject = `Your review of ${place.name} is live`;
@@ -129,7 +151,7 @@ export function reviewLiveEmail(input: {
       more +
       (rateUrl ? button('Rate more places', rateUrl) : '') +
       p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
-    'You get this email once when a review of yours goes live.',
+    footer.html,
   );
   const text = [
     hello(input.name),
@@ -140,12 +162,14 @@ export function reviewLiveEmail(input: {
     rateUrl ? `\nRate more places: ${rateUrl}` : '',
     '',
     SIGN,
+    '',
+    footer.text,
     operatorFooterText(site),
   ].join('\n');
   return { subject, html, text };
 }
 
-export function visitPromptEmail(input: { site: string; name: string; place: { name: string; slug: string }; unsubscribeUrl: string }): Email {
+export function visitPromptEmail(input: { site: string; name: string; place: { name: string; slug: string }; unsubscribe: Unsubscribe }): Email {
   const { site, place } = input;
   const subject = `How was ${place.name}?`;
   const starUrl = (n: number) => `${site}/place/${place.slug}/review?rating=${n}&src=email_prompt`;
@@ -155,7 +179,7 @@ export function visitPromptEmail(input: { site: string; name: string; place: { n
         `<td style="padding:0 4px;"><a href="${escapeHtml(starUrl(n))}" style="display:inline-block;padding:10px 12px;border-radius:10px;border:1px solid #E2D9C9;color:#D99A2B;font-size:22px;text-decoration:none;" aria-label="${n} stars">${'★'.repeat(n)}</a></td>`,
     )
     .join('');
-  const footer = nudgeFooter(input.unsubscribeUrl);
+  const footer = unsubscribeFooter(NUDGE_REASON, 'visit_prompt', input.unsubscribe);
   const html = layout(
     site,
     p(escapeHtml(hello(input.name))) +
@@ -189,7 +213,7 @@ export function impactDigestEmail(input: {
   reviews: number;
   city: { name: string; slug: string } | null;
   suggestions: Suggestion[];
-  unsubscribeUrl: string;
+  unsubscribe: Unsubscribe;
 }): Email {
   const { site, views, unlocks, city, suggestions } = input;
   const subject =
@@ -203,7 +227,7 @@ export function impactDigestEmail(input: {
     unlocks > 0 ? `your reviews were opened ${unlocks.toLocaleString('en-US')} ${unlocks === 1 ? 'time' : 'times'}` : null,
   ].filter(Boolean);
   const rateUrl = city ? `${site}/${city.slug}/rate?src=email_live` : `${site}/`;
-  const footer = nudgeFooter(input.unsubscribeUrl);
+  const footer = unsubscribeFooter(NUDGE_REASON, 'impact_digest', input.unsubscribe);
   const html = layout(
     site,
     p(escapeHtml(hello(input.name))) +
@@ -230,47 +254,230 @@ export function impactDigestEmail(input: {
   return { subject, html, text };
 }
 
-export function guideWelcomeEmail(input: { site: string; name: string; message: string; city: { name: string; slug: string } | null }): Email {
+export interface Follower {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  followedBack: boolean;
+}
+
+function followerNames(list: Follower[]): string {
+  const [first, second] = list;
+  if (list.length === 1) return first.name;
+  if (list.length === 2) return `${first.name} and ${second.name}`;
+  return `${first.name} and ${list.length - 1} others`;
+}
+
+export function newFollowerEmail(input: { site: string; name: string; followers: Follower[]; followersUrl: string; unsubscribe: Unsubscribe }): Email {
+  const { site, followers } = input;
+  const subject = `${followerNames(followers)} started following you on Cosurfing`;
+  const profileUrl = (f: Follower) => `${site}/u/${f.id}?src=email_follow`;
+  const initial = (f: Follower) => escapeHtml((f.name.trim()[0] ?? 'C').toUpperCase());
+  const rows = followers
+    .slice(0, 10)
+    .map((f) => {
+      const avatar = f.avatarUrl
+        ? `<img src="${escapeHtml(f.avatarUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;object-fit:cover;" />`
+        : `<div style="width:44px;height:44px;border-radius:22px;background:#E9DFCF;color:#2A211A;font-size:18px;font-weight:600;line-height:44px;text-align:center;">${initial(f)}</div>`;
+      const action = f.followedBack ? 'View profile' : 'Follow back';
+      return `<tr>
+  <td width="56" style="padding:8px 0;vertical-align:middle;">${avatar}</td>
+  <td style="padding:8px 0;vertical-align:middle;"><a href="${escapeHtml(profileUrl(f))}" style="color:#2A211A;font-weight:600;text-decoration:none;">${escapeHtml(f.name)}</a></td>
+  <td align="right" style="padding:8px 0;vertical-align:middle;"><a href="${escapeHtml(profileUrl(f))}" style="display:inline-block;padding:8px 14px;border-radius:10px;background:${f.followedBack ? '#FFFCF7' : '#2A211A'};border:1px solid #2A211A;color:${f.followedBack ? '#2A211A' : '#FFF9F0'};font-size:14px;font-weight:600;text-decoration:none;">${action}</a></td>
+</tr>`;
+    })
+    .join('');
+  const more = followers.length > 10 ? p(`and ${followers.length - 10} more.`) : '';
+  const intro =
+    followers.length === 1
+      ? `<strong>${escapeHtml(followers[0].name)}</strong> started following you on Cosurfing. They will see the places you discover in their timeline.`
+      : `${followers.length} people started following you on Cosurfing. They will see the places you discover in their timeline.`;
+  const footer = unsubscribeFooter('You get this email when someone follows you on Cosurfing.', 'new_follower', input.unsubscribe);
+  const html = layout(
+    site,
+    p(escapeHtml(hello(input.name))) +
+      p(intro) +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px 0;">${rows}</table>` +
+      more +
+      button('See your followers', input.followersUrl) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
+    footer.html,
+  );
+  const text = [
+    hello(input.name),
+    '',
+    followers.length === 1
+      ? `${followers[0].name} started following you on Cosurfing. They will see the places you discover in their timeline.`
+      : `${followers.length} people started following you on Cosurfing. They will see the places you discover in their timeline.`,
+    '',
+    ...followers.map((f) => `- ${f.name} (${f.followedBack ? 'view profile' : 'follow back'}): ${profileUrl(f)}`),
+    '',
+    SIGN,
+    '',
+    footer.text,
+    operatorFooterText(site),
+  ].join('\n');
+  return { subject, html, text };
+}
+
+export interface TripInviteTrip {
+  /** "Horsens, Denmark" */
+  place: string;
+  startsOn: string;
+  endsOn: string | null;
+  note: string | null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function tripDay(iso: string, withYear: boolean): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
+}
+
+/** "30 Dec 2026 – 4 Jan 2027", "2 – 9 May 2027" style, from ISO dates. */
+export function tripDates(startsOn: string, endsOn: string | null): string {
+  if (!endsOn) return `from ${tripDay(startsOn, true)}`;
+  if (endsOn === startsOn) return tripDay(startsOn, true);
+  const sameYear = startsOn.slice(0, 4) === endsOn.slice(0, 4);
+  return `${tripDay(startsOn, !sameYear)} – ${tripDay(endsOn, true)}`;
+}
+
+/**
+ * "<inviter> invited you on their trip to <place>". Members get it when they are invited by name
+ * (the button opens the trip page to join or decline); people invited by address get a personal
+ * join link that also works before they have an account.
+ */
+export function tripInviteEmail(input: {
+  site: string;
+  /** Recipient's name; empty for invites to an address. */
+  name: string;
+  inviterName: string;
+  inviterAvatarUrl: string | null;
+  trip: TripInviteTrip;
+  url: string;
+  /** Members can turn these emails off; people without an account only got this one. */
+  unsubscribe: Unsubscribe | null;
+}): Email {
+  const { site, trip, inviterName } = input;
+  const dates = tripDates(trip.startsOn, trip.endsOn);
+  const subject = `${inviterName} invited you on a trip to ${trip.place}`;
+  const avatar = input.inviterAvatarUrl
+    ? `<img src="${escapeHtml(input.inviterAvatarUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;object-fit:cover;" />`
+    : `<div style="width:44px;height:44px;border-radius:22px;background:#E9DFCF;color:#2A211A;font-size:18px;font-weight:600;line-height:44px;text-align:center;">${escapeHtml((inviterName.trim()[0] ?? 'C').toUpperCase())}</div>`;
+  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px 0;"><tr><td style="padding:16px 20px;background:#FBF1DC;border-radius:12px;border:1px solid #EED9AE;">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td width="56" style="vertical-align:middle;">${avatar}</td>
+      <td style="vertical-align:middle;">
+        <p style="margin:0;font-size:18px;font-weight:600;">${escapeHtml(trip.place)}</p>
+        <p style="margin:0;color:#76695B;">${escapeHtml(dates)}</p>
+      </td>
+    </tr></table>
+    ${trip.note ? `<p style="margin:12px 0 0 0;">${escapeHtml(trip.note)}</p>` : ''}
+  </td></tr></table>`;
+  const intro = `<strong>${escapeHtml(inviterName)}</strong> invited you on their trip to <strong>${escapeHtml(trip.place)}</strong> on Cosurfing.`;
+  const what = input.unsubscribe
+    ? 'Join it to have the trip on your profile too and add your photos. You are only on the trip once you join.'
+    : 'Join it to have the trip on your profile and share photos with everyone on it. Creating an account is free and takes a minute.';
+  const footer = input.unsubscribe
+    ? unsubscribeFooter('You get this email when someone invites you on a trip.', 'trip_invite', input.unsubscribe)
+    : {
+        html: escapeHtml(`${inviterName} invited this address on Cosurfing. If you do not know them, you can ignore this email.`),
+        text: `${inviterName} invited this address on Cosurfing. If you do not know them, you can ignore this email.`,
+      };
+  const html = layout(
+    site,
+    p(escapeHtml(hello(input.name))) +
+      p(intro) +
+      card +
+      p(escapeHtml(what)) +
+      button('Join the trip', input.url) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
+    footer.html,
+  );
+  const text = [
+    hello(input.name),
+    '',
+    `${inviterName} invited you on their trip to ${trip.place} on Cosurfing.`,
+    '',
+    `${trip.place} · ${dates}`,
+    trip.note ? trip.note : '',
+    '',
+    what,
+    `Join the trip: ${input.url}`,
+    '',
+    SIGN,
+    '',
+    footer.text,
+    operatorFooterText(site),
+  ].join('\n');
+  return { subject, html, text };
+}
+
+const GUIDE_SIGN = 'With a lot of gratitude,\nLuis from Cosurfing';
+
+export function guideWelcomeEmail(input: { site: string; name: string; message: string; city: { name: string; slug: string } | null; profileUrl: string }): Email {
   const { site, city } = input;
-  const subject = 'You are now a Local Guide on Cosurfing';
+  const first = input.name.trim();
+  const subject = first ? `Thank you, ${first}: you are now a Cosurfing Local Guide` : 'Thank you: you are now a Cosurfing Local Guide';
   const url = city ? `${site}/${city.slug}/rate?src=email_live` : `${site}/`;
-  const what =
-    'What this means: your reviews, photos, place suggestions and edits now go live right away, without waiting for our review. Anything you still had waiting is live now. Your profile shows the Local Guide badge.';
-  const ask = 'Please keep it honest and only post photos you took yourself, without recognizable people.';
+  const why =
+    'Local Guide is not something anyone can sign up for. I only give it to a small group of people I trust a lot, or who have shown again and again that their reviews are of great quality. You are one of them.';
+  const perks = [
+    'Your reviews, photos, place suggestions and edits now go live right away, without waiting for my review.',
+    'Anything you still had waiting is already live.',
+    'Your profile and reviews carry the Local Guide badge, so other remote workers know they can rely on you.',
+  ];
+  const ask = 'All I ask is that you keep doing what you already do so well: stay honest, and only share photos you took yourself, without recognizable people.';
   const html = layout(
     site,
     p(escapeHtml(hello(input.name))) +
       p(`<span style="white-space:pre-line;">${escapeHtml(input.message)}</span>`) +
-      p(escapeHtml(what)) +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px 0;"><tr><td style="padding:16px 20px;background:#FBF1DC;border-radius:12px;border:1px solid #EED9AE;">
+        <p style="margin:0 0 8px 0;font-weight:600;">Why you</p>
+        <p style="margin:0;">${escapeHtml(why)}</p>
+      </td></tr></table>` +
+      p('<strong>What changes for you</strong>') +
+      `<ul style="margin:0 0 16px 0;padding-left:20px;">${perks.map((x) => `<li style="margin:0 0 8px 0;">${escapeHtml(x)}</li>`).join('')}</ul>` +
       p(escapeHtml(ask)) +
       button(city ? `Add places in ${city.name}` : 'Open Cosurfing', url) +
-      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
-    'You get this email once because we made you a Local Guide.',
+      p(`You can see your badge on <a href="${escapeHtml(input.profileUrl)}" style="color:#2A211A;font-weight:600;">your profile</a>. And if you ever have ideas or feedback, just reply to this email, I read every one.`) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(GUIDE_SIGN)}</span>`),
+    'You get this email once because you were made a Local Guide on Cosurfing.',
   );
   const text = [
     hello(input.name),
     '',
     input.message,
     '',
-    what,
+    'Why you',
+    why,
+    '',
+    'What changes for you',
+    ...perks.map((x) => `- ${x}`),
     '',
     ask,
     '',
     `${city ? `Add places in ${city.name}` : 'Open Cosurfing'}: ${url}`,
+    `Your profile: ${input.profileUrl}`,
     '',
-    SIGN,
+    'If you ever have ideas or feedback, just reply to this email, I read every one.',
+    '',
+    GUIDE_SIGN,
     operatorFooterText(site),
   ].join('\n');
   return { subject, html, text };
 }
 
-export function unsubscribedPage(site: string, ok: boolean): string {
+/** type null: the old link that turns off all contribution emails. */
+export function unsubscribedPage(site: string, ok: boolean, type: Exclude<EmailType, 'all'> | null): string {
+  const what = type ? `${EMAIL_TYPE_LABELS[type]} emails` : 'contribution emails';
   const message = ok
-    ? 'Done. You will not get contribution emails anymore. You can turn them back on in your account.'
-    : 'This link is not valid anymore. You can turn contribution emails off in your account.';
+    ? `Done. You will not get ${what} anymore. Other emails stay as they are, you can change every type in your email settings.`
+    : 'This link is not valid anymore. You can turn emails off one by one in your email settings.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Cosurfing</title></head>
 <body style="margin:0;padding:48px 16px;background:#F4EFE6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2A211A;">
 <div style="max-width:480px;margin:0 auto;background:#FFFCF7;border:1px solid #E2D9C9;border-radius:16px;padding:28px 32px;font-size:16px;line-height:25px;">
 <p style="margin:0 0 16px 0;font-weight:600;">Cosurfing</p><p style="margin:0 0 16px 0;">${escapeHtml(message)}</p>
-<a href="${escapeHtml(`${site}/account`)}" style="color:#2A211A;font-weight:600;">Open your account</a></div></body></html>`;
+<a href="${escapeHtml(`${site}/account/emails`)}" style="color:#2A211A;font-weight:600;">Open email settings</a></div></body></html>`;
 }
