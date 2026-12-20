@@ -17,6 +17,7 @@ import {
   type RetreatReview,
   type RetreatReviewInput,
 } from './retreats';
+import { collectionsChanged } from './collectionsChanged';
 import { strings } from './strings';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
@@ -1434,6 +1435,7 @@ export async function createCollection(
     .select('id, slug')
     .single();
   collectionError(error);
+  collectionsChanged();
   return data as { id: string; slug: string };
 }
 
@@ -1443,11 +1445,13 @@ export async function updateCollection(id: string, input: { title: string; descr
     .update({ title: input.title.trim(), description: input.description?.trim() || null })
     .eq('id', id);
   collectionError(error);
+  collectionsChanged();
 }
 
 export async function deleteCollection(id: string): Promise<void> {
   const { error } = await requireSupabase().from('collections').delete().eq('id', id);
   throwIf(error);
+  collectionsChanged();
 }
 
 export async function setCollectionPlace(collectionId: string, placeId: string, on: boolean): Promise<void> {
@@ -1461,6 +1465,7 @@ export async function setCollectionPlace(collectionId: string, placeId: string, 
     const { error } = await sb.from('collection_places').delete().eq('collection_id', collectionId).eq('place_id', placeId);
     throwIf(error);
   }
+  collectionsChanged();
 }
 
 export async function setCollectionPlaceNote(collectionId: string, placeId: string, note: string): Promise<void> {

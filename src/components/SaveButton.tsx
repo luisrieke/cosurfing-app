@@ -84,7 +84,7 @@ export function SaveButton({
         accessibilityState={{ selected: saved }}
         accessibilityLabel={
           saved
-            ? strings.saved.unsave(placeName)
+            ? strings.saved.manage(placeName)
             : strings.saved.save(placeName)
         }
         hitSlop={6}

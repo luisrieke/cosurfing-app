@@ -31,6 +31,7 @@ import {
   Text,
   TopBar,
 } from '@/components/ui';
+import { useCollectionsVersion } from '@/hooks/useCollectionsVersion';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
 import { useAuth } from '@/lib/auth';
@@ -119,7 +120,12 @@ function ProfileScreen({ userId }: { userId: string }) {
       if (ownProfile) void refetchTrips(true);
     }, [ownProfile, refetchTrips]),
   );
-  const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
+  const collectionsVersion = useCollectionsVersion();
+  const collections = useQuery(
+    `profile-collections:${userId}:${viewer}:${collectionsVersion}`,
+    () => getUserCollections(userId),
+    Boolean(userId),
+  );
   const follow = useQuery(`profile-follow:${userId}:${viewer}`, () => getFollowInfo(userId), Boolean(userId));
   const [followList, setFollowList] = useState<'followers' | 'following' | null>(
     params.list === 'followers' || params.list === 'following' ? params.list : null,
