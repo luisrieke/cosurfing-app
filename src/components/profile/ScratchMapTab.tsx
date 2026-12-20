@@ -1,28 +1,30 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { PlacesMap } from '@/components/map';
-import { Button, Icon, Skeleton, Text } from '@/components/ui';
-import { formatPercent, scratchStats } from '@/lib/scratchMap';
+import { type MapHandle, PlacesMap } from '@/components/map';
+import { Icon, Skeleton, Text } from '@/components/ui';
+import { cellsBounds, formatPercent, scratchStats } from '@/lib/scratchMap';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
 const WORLD = { lat: 25, lng: 10 };
+const PADDING = { top: 32, right: 32, bottom: 32, left: 32 };
 
-/** A member's scratch map: the world in dark grey fog, cleared where they were active, and how much they have seen. */
-export function ScratchMapTab({
-  cells,
-  loading,
-  own,
-  name,
-  onExplore,
-}: {
-  cells: number[] | null;
-  loading: boolean;
-  own: boolean;
-  name: string;
-  /** Opens the home map with the member's own fog (own profile only). */
-  onExplore?: () => void;
-}) {
+/** A member's scratch map: grey blind spots, clear where they were active, and how much of the Earth they have seen. */
+export function ScratchMapTab({ cells, loading, own, name }: { cells: number[] | null; loading: boolean; own: boolean; name: string }) {
+  const mapRef = useRef<MapHandle>(null);
+  const bounds = cells ? cellsBounds(cells) : null;
+  const boundsKey = bounds ? `${bounds.north},${bounds.south},${bounds.east},${bounds.west}` : '';
+
+  // The cells are about 20 km wide, too small to see on a world map: frame the discovered areas.
+  useEffect(() => {
+    if (!bounds) return;
+    const timer = setTimeout(() => mapRef.current?.fitBounds(bounds, PADDING, 9), 400);
+    return () => clearTimeout(timer);
+    // boundsKey stands for bounds, which is a new object on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundsKey]);
+
   if (loading && !cells) return <Skeleton height={320} />;
   const stats = scratchStats(cells ?? []);
   const percent = formatPercent(stats.percent);
@@ -45,6 +47,7 @@ export function ScratchMapTab({
         </View>
       </View>
       <PlacesMap
+        ref={mapRef}
         center={WORLD}
         zoom={0.6}
         markers={[]}
@@ -55,15 +58,10 @@ export function ScratchMapTab({
         fog={cells ?? []}
         style={styles.map}
       />
-      {stats.cells === 0 ? (
-        <Text tone="muted">{own ? strings.scratch.emptyOwn : strings.scratch.emptyOther}</Text>
-      ) : null}
+      {stats.cells === 0 ? <Text tone="muted">{own ? strings.scratch.emptyOwn : strings.scratch.emptyOther}</Text> : null}
       <Text variant="small" tone="muted">
         {strings.scratch.explain}
       </Text>
-      {own && onExplore ? (
-        <Button title={strings.scratch.blindSpots} icon="compass" variant="secondary" size="sm" onPress={onExplore} style={styles.selfStart} />
-      ) : null}
     </View>
   );
 }
@@ -93,8 +91,5 @@ const styles = StyleSheet.create({
   map: {
     height: 320,
     borderRadius: radius.lg,
-  },
-  selfStart: {
-    alignSelf: 'flex-start',
   },
 });

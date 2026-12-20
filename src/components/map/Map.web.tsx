@@ -2,12 +2,12 @@ import type * as MapLibre from 'maplibre-gl';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { fogEdgeGeoJson, fogGeoJson } from '@/lib/scratchMap';
+import { fogGeoJson } from '@/lib/scratchMap';
 import { colors } from '@/lib/theme';
 
 import { clusterCountLabel, clusterSize } from './cluster';
 import { FORBIDDEN_PIN_OPACITY, pinColor, pinCountLabel, pinIconPaths, pinLabel } from './pinSvg';
-import { FOG_COLOR, FOG_EDGE_COLOR, FOG_OPACITY, type MapCluster, type MapHandle, type MapProps, type MarkerKind } from './types';
+import { FOG_COLOR, FOG_OPACITY, type MapCluster, type MapHandle, type MapProps, type MarkerKind } from './types';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const CSS_ID = 'cosurfing-map-css';
@@ -82,10 +82,10 @@ function brightenBaseMap(map: MapLibre.Map) {
 }
 
 const FOG_SOURCE = 'cs-fog';
-const FOG_EDGE_SOURCE = 'cs-fog-edge';
+const FOG_LAYER = 'cs-fog';
 
 /**
- * Draws, updates or removes the scratch map's fog. It needs a loaded style: until then it waits for the
+ * Draws, updates or removes the scratch map's veil. It needs a loaded style: until then it waits for the
  * map to settle, and the style.load handler calls it again whenever the style is (re)built.
  */
 function applyFog(map: MapLibre.Map, getCells: () => readonly number[] | null | undefined) {
@@ -94,33 +94,22 @@ function applyFog(map: MapLibre.Map, getCells: () => readonly number[] | null | 
     return;
   }
   const cells = getCells();
-  const fill = map.getSource(FOG_SOURCE) as MapLibre.GeoJSONSource | undefined;
-  const edge = map.getSource(FOG_EDGE_SOURCE) as MapLibre.GeoJSONSource | undefined;
+  const source = map.getSource(FOG_SOURCE) as MapLibre.GeoJSONSource | undefined;
   if (!cells) {
-    if (map.getLayer('cs-fog-edge')) map.removeLayer('cs-fog-edge');
-    if (map.getLayer('cs-fog')) map.removeLayer('cs-fog');
-    if (fill) map.removeSource(FOG_SOURCE);
-    if (edge) map.removeSource(FOG_EDGE_SOURCE);
+    if (map.getLayer(FOG_LAYER)) map.removeLayer(FOG_LAYER);
+    if (source) map.removeSource(FOG_SOURCE);
     return;
   }
-  if (fill && edge) {
-    fill.setData(fogGeoJson(cells));
-    edge.setData(fogEdgeGeoJson(cells));
+  if (source) {
+    source.setData(fogGeoJson(cells));
     return;
   }
   map.addSource(FOG_SOURCE, { type: 'geojson', data: fogGeoJson(cells), tolerance: 0 });
-  map.addSource(FOG_EDGE_SOURCE, { type: 'geojson', data: fogEdgeGeoJson(cells), tolerance: 0 });
   map.addLayer({
-    id: 'cs-fog',
+    id: FOG_LAYER,
     type: 'fill',
     source: FOG_SOURCE,
-    paint: { 'fill-color': FOG_COLOR, 'fill-opacity': FOG_OPACITY },
-  });
-  map.addLayer({
-    id: 'cs-fog-edge',
-    type: 'line',
-    source: FOG_EDGE_SOURCE,
-    paint: { 'line-color': FOG_EDGE_COLOR, 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.8, 8, 2.5] },
+    paint: { 'fill-color': FOG_COLOR, 'fill-opacity': FOG_OPACITY, 'fill-antialias': false },
   });
 }
 

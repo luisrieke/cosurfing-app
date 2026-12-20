@@ -1,14 +1,18 @@
 /**
- * Scratch map: the world starts covered in dark grey fog, and every 1° × 1° cell where someone was
- * active (a review, photo, speed test, check-in or a past trip) is scratched free. The server returns
- * the discovered cells (get_scratch_cells); this module turns them into the share of the Earth a
- * member has seen and into the fog polygon the map draws. Pure functions only, so they can be unit tested.
+ * Scratch map: the map lies under a light grey veil (blind spots), and every 0.2° × 0.2° cell (about
+ * 22 × 14 km in central Europe) where a member was active (a review, photo, speed test, check-in or a
+ * past trip) is clear. The server returns the discovered cells (get_scratch_cells); this module turns
+ * them into the share of the Earth a member has seen and into the veil polygon the map draws. Pure
+ * functions only, so they can be unit tested.
  *
- * Cell ids match public.scratch_cell(): cell = y * 360 + x, with x = floor(lng + 180) and y = floor(lat + 90).
+ * Cell ids match public.scratch_cell(): cell = y * 1800 + x, with x = floor((lng + 180) * 5) and
+ * y = floor((lat + 90) * 5).
  */
 
-export const CELL_COLUMNS = 360;
-export const CELL_ROWS = 180;
+/** Cells per degree of latitude and longitude. */
+export const CELLS_PER_DEGREE = 5;
+export const CELL_COLUMNS = 360 * CELLS_PER_DEGREE;
+export const CELL_ROWS = 180 * CELLS_PER_DEGREE;
 
 /** Mean Earth radius in km. */
 const EARTH_RADIUS_KM = 6371.0088;
@@ -19,8 +23,8 @@ export const EARTH_LAND_KM2 = 148_940_000;
 export const FOG_MAX_LAT = 85;
 
 export function cellOf(lat: number, lng: number): number {
-  const y = Math.min(CELL_ROWS - 1, Math.max(0, Math.floor(lat + 90)));
-  const x = Math.min(CELL_COLUMNS - 1, Math.max(0, Math.floor(lng + 180)));
+  const y = Math.min(CELL_ROWS - 1, Math.max(0, Math.floor((lat + 90) * CELLS_PER_DEGREE)));
+  const x = Math.min(CELL_COLUMNS - 1, Math.max(0, Math.floor((lng + 180) * CELLS_PER_DEGREE)));
   return y * CELL_COLUMNS + x;
 }
 
@@ -35,9 +39,10 @@ export function isValidCell(cell: number): boolean {
 /** Surface area of one cell in km² (cells shrink towards the poles). */
 export function cellAreaKm2(cell: number): number {
   const { y } = cellXY(cell);
-  const south = ((y - 90) * Math.PI) / 180;
-  const north = ((y - 89) * Math.PI) / 180;
-  return EARTH_RADIUS_KM * EARTH_RADIUS_KM * (Math.PI / 180) * (Math.sin(north) - Math.sin(south));
+  const south = ((y / CELLS_PER_DEGREE - 90) * Math.PI) / 180;
+  const north = (((y + 1) / CELLS_PER_DEGREE - 90) * Math.PI) / 180;
+  const width = Math.PI / 180 / CELLS_PER_DEGREE;
+  return EARTH_RADIUS_KM * EARTH_RADIUS_KM * width * (Math.sin(north) - Math.sin(south));
 }
 
 export interface ScratchStats {
@@ -75,7 +80,7 @@ export interface FogPolygon {
   holes: LngLat[][];
 }
 
-// Vertices of the cell grid: vx 0..360, vy 0..180.
+// Vertices of the cell grid: vx 0..CELL_COLUMNS, vy 0..CELL_ROWS.
 const VX = CELL_COLUMNS + 1;
 const vkey = (vx: number, vy: number) => vy * VX + vx;
 
@@ -179,8 +184,8 @@ function contains(ring: readonly (readonly [number, number])[], [px, py]: readon
 }
 
 const toLngLat = ([vx, vy]: readonly [number, number]): LngLat => [
-  vx - 180,
-  Math.max(-FOG_MAX_LAT, Math.min(FOG_MAX_LAT, vy - 90)),
+  vx / CELLS_PER_DEGREE - 180,
+  Math.max(-FOG_MAX_LAT, Math.min(FOG_MAX_LAT, vy / CELLS_PER_DEGREE - 90)),
 ];
 
 const close = (ring: LngLat[]): LngLat[] => [...ring, ring[0]!];
@@ -240,9 +245,20 @@ export function fogGeoJson(cells: readonly number[]): GeoJSON.Feature<GeoJSON.Mu
   };
 }
 
-/** The outlines of the discovered areas (not the edge of the world), for the scratched edge. */
-export function fogEdgeGeoJson(cells: readonly number[]): GeoJSON.Feature<GeoJSON.MultiLineString> {
-  const polys = fogPolygons(cells);
-  const lines = [...polys.flatMap((p) => p.holes), ...polys.slice(1).map((p) => p.outer)];
-  return { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } };
+
+/** The area the discovered cells cover, to frame a member's map; null without cells. */
+export function cellsBounds(cells: readonly number[]): { north: number; south: number; east: number; west: number } | null {
+  let north = -Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let west = Infinity;
+  for (const c of cells) {
+    if (!isValidCell(c)) continue;
+    const { x, y } = cellXY(c);
+    west = Math.min(west, x / CELLS_PER_DEGREE - 180);
+    east = Math.max(east, (x + 1) / CELLS_PER_DEGREE - 180);
+    south = Math.min(south, y / CELLS_PER_DEGREE - 90);
+    north = Math.max(north, (y + 1) / CELLS_PER_DEGREE - 90);
+  }
+  return west === Infinity ? null : { north, south, east, west };
 }

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  CELL_COLUMNS,
+  CELL_ROWS,
   cellAreaKm2,
+  cellsBounds,
   cellOf,
   cellXY,
   fogGeoJson,
@@ -15,19 +18,22 @@ import {
 } from './scratchMap.ts';
 
 const cell = (lat: number, lng: number) => cellOf(lat, lng);
+/** A cell by grid position; neighbours differ by 1 in x or y (0.2° apart). */
+const grid = (x: number, y: number) => y * CELL_COLUMNS + x;
+const round = (ring: number[][]) => ring.map(([a, b]) => [Math.round(a! * 1000) / 1000, Math.round(b! * 1000) / 1000]);
 
 describe('cells', () => {
   it('matches public.scratch_cell', () => {
     assert.equal(cellOf(-90, -180), 0);
-    assert.equal(cellOf(52.52, 13.4), 142 * 360 + 193); // Berlin
-    assert.equal(cellOf(90, 180), 179 * 360 + 359);
-    assert.deepEqual(cellXY(cellOf(-33.9, 151.2)), { x: 331, y: 56 }); // Sydney
+    assert.equal(cellOf(52.52, 13.4), 712 * 1800 + 967); // Berlin
+    assert.equal(cellOf(90, 180), 899 * 1800 + 1799);
+    assert.deepEqual(cellXY(cellOf(-33.9, 151.2)), { x: 1656, y: 280 }); // Sydney
   });
 
   it('cells shrink towards the poles and add up to the Earth', () => {
     assert.ok(cellAreaKm2(cell(0.5, 0)) > cellAreaKm2(cell(60.5, 0)));
     let total = 0;
-    for (let c = 0; c < 360 * 180; c++) total += cellAreaKm2(c);
+    for (let c = 0; c < CELL_COLUMNS * CELL_ROWS; c++) total += cellAreaKm2(c);
     assert.ok(Math.abs(total - 510_065_622) / 510_065_622 < 0.001);
   });
 });
@@ -37,8 +43,9 @@ describe('scratchStats', () => {
     const berlin = cell(52.5, 13.4);
     const stats = scratchStats([berlin, berlin, -1, 1e9]);
     assert.equal(stats.cells, 1);
-    assert.ok(stats.km2 > 7000 && stats.km2 < 8000);
-    assert.ok(stats.percent > 0.004 && stats.percent < 0.006);
+    // 0.2° × 0.2° at 52.5° N: about 22 × 13.5 km.
+    assert.ok(stats.km2 > 280 && stats.km2 < 320);
+    assert.ok(stats.percent > 0.00018 && stats.percent < 0.00022);
   });
 
   it('is zero without cells', () => {
@@ -70,30 +77,31 @@ describe('fog', () => {
   });
 
   it('merges neighbouring cells into one hole', () => {
-    const cells = [cell(52.5, 13.4), cell(52.5, 14.4), cell(53.5, 13.4)];
+    const cells = [grid(1000, 700), grid(1001, 700), grid(1000, 701)];
     const holes = fogPolygons(cells)[0]!.holes;
     assert.equal(holes.length, 1);
     assert.equal(holes[0]!.length, 7); // an L-shape has 6 corners
   });
 
   it('keeps cells that only touch at a corner apart', () => {
-    const rings = traceRings([cell(10.5, 10.5), cell(11.5, 11.5)]);
+    const rings = traceRings([grid(1000, 500), grid(1001, 501)]);
     assert.equal(rings.length, 2);
     assert.ok(rings.every((r) => r.clockwise && r.ring.length === 4));
   });
 
   it('leaves an undiscovered enclave as fog inside a discovered ring', () => {
     const cells: number[] = [];
-    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) if (dx !== 1 || dy !== 1) cells.push(cell(10.5 + dy, 10.5 + dx));
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) if (dx !== 1 || dy !== 1) cells.push(grid(1000 + dx, 500 + dy));
     const polys = fogPolygons(cells);
     assert.equal(polys.length, 2);
     assert.equal(polys[0]!.holes.length, 1);
     assert.equal(polys[1]!.holes.length, 0);
-    assert.deepEqual(polys[1]!.outer.slice(0, -1).sort(), [
-      [11, 11],
-      [11, 12],
-      [12, 11],
-      [12, 12],
+    // The enclave is cell (1001, 501): 20.2–20.4° E, 10.2–10.4° N.
+    assert.deepEqual(round(polys[1]!.outer.slice(0, -1)).sort(), [
+      [20.2, 10.2],
+      [20.2, 10.4],
+      [20.4, 10.2],
+      [20.4, 10.4],
     ].sort());
   });
 
@@ -101,7 +109,7 @@ describe('fog', () => {
     const cells: number[] = [];
     for (let dy = 0; dy < 5; dy++) for (let dx = 0; dx < 5; dx++) {
       const ring = dx === 0 || dx === 4 || dy === 0 || dy === 4;
-      if (ring || (dx === 2 && dy === 2)) cells.push(cell(10.5 + dy, 10.5 + dx));
+      if (ring || (dx === 2 && dy === 2)) cells.push(grid(1000 + dx, 500 + dy));
     }
     const polys = fogPolygons(cells);
     assert.equal(polys.length, 2);
@@ -114,5 +122,14 @@ describe('fog', () => {
     assert.equal(geo.geometry.type, 'MultiPolygon');
     assert.equal(geo.geometry.coordinates.length, 1);
     assert.equal(geo.geometry.coordinates[0]!.length, 2);
+  });
+
+  it('frames the discovered cells', () => {
+    assert.equal(cellsBounds([]), null);
+    const b = cellsBounds([grid(1000, 500), grid(1002, 503)])!;
+    assert.deepEqual(round([[b.west, b.south], [b.east, b.north]]), [
+      [20, 10],
+      [20.6, 10.8],
+    ]);
   });
 });

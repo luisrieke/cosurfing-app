@@ -531,7 +531,6 @@ function ProfileScreen({ userId }: { userId: string }) {
           loading={scratch.loading}
           own={own}
           name={person.display_name}
-          onExplore={() => router.push({ pathname: '/', params: { fog: 'mine', lat: '30', lng: '10', zoom: '1.5' } })}
         />
       ) : null}
 
