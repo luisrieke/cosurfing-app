@@ -9,7 +9,7 @@ import type { LatLng } from '@/lib/types';
 import { ClusterBubble } from './ClusterBubble';
 import { Pin } from './Pin';
 import { pinLabel } from './pinSvg';
-import { FOG_COLOR, FOG_EDGE_COLOR, FOG_OPACITY, type MapHandle, type MapProps, type MapViewport } from './types';
+import { FOG_COLOR, FOG_OPACITY, type MapHandle, type MapProps, type MapViewport } from './types';
 
 const toCoords = (ring: LngLat[]) => ring.slice(0, -1).map(([longitude, latitude]) => ({ latitude, longitude }));
 const FOG_FILL = `${FOG_COLOR}${Math.round(FOG_OPACITY * 255).toString(16).padStart(2, '0')}`;
@@ -112,8 +112,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
             coordinates={p.outer}
             holes={p.holes}
             fillColor={FOG_FILL}
-            strokeColor={FOG_EDGE_COLOR}
-            strokeWidth={1}
+            strokeColor="transparent"
+            strokeWidth={0}
             tappable={false}
             zIndex={1}
           />

@@ -1960,24 +1960,20 @@ export const strings = {
   },
   scratch: {
     // Home map
-    blindSpots: 'Blind spots',
-    myMap: 'My scratch map',
-    blindSpotsHint:
-      'Dark grey means nobody has reviewed, photographed, speed-tested or checked in there yet. Go and be the first to scratch it free.',
-    myMapHint: (percent: string) =>
-      `You have seen ${percent} of the Earth. Review, add photos, test the Wi‑Fi or check in somewhere new to scratch more of the map free.`,
+    seenShort: (percent: string) => `${percent} of the world seen`,
+    startOwn: 'Start your own map of the world',
     // Profile
     tab: 'World',
     seen: (percent: string) => `Seen ${percent} of the Earth`,
     seenOwn: (percent: string) => `You have seen ${percent} of the Earth`,
     seenOther: (name: string, percent: string) => `${name} has seen ${percent} of the Earth`,
     areas: (n: number, km2: number) =>
-      `${n === 1 ? '1 area' : `${n.toLocaleString('en-US')} areas`} scratched free · about ${Math.round(km2).toLocaleString('en-US')} km²`,
+      `${n === 1 ? '1 area' : `${n.toLocaleString('en-US')} areas`} discovered · about ${Math.round(km2).toLocaleString('en-US')} km²`,
     explain:
-      'The world starts dark grey. Every place where you leave a review, photos or a speed test, check in or travel to scratches its part of the map free (1° squares, share of the Earth’s land).',
-    emptyOwn: 'Your map is still all grey. Review a place, add photos or check in to scratch your first spot free.',
-    emptyOther: 'Nothing scratched free yet.',
-    openMyMap: 'My scratch map',
+      'Grey areas are blind spots. Every place where you leave a review, photos or a speed test, check in or travel to clears its part of the map (squares of about 20 km, share of the Earth’s land).',
+    emptyOwn: 'Your map is still all grey. Review a place, add photos or check in to clear your first spot.',
+    emptyOther: 'No places discovered yet.',
+    openMyMap: 'My map of the world',
   },
   trip: {
     title: 'Trip',

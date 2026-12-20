@@ -27,6 +27,7 @@ import { PLACE_CATEGORIES } from '@/lib/categories';
 import { isSupabaseConfigured } from '@/lib/env';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { localWeekMinute, matchesTimeFilter, workForbidden } from '@/lib/hours';
+import { signUpHref } from '@/lib/funnel';
 import { FROM_MAP, placeHref, rememberMapView } from '@/lib/mapReturn';
 import { noWorkNotice } from '@/lib/placeReports';
 import {
@@ -62,12 +63,7 @@ const PLACE_ZOOM = 16;
 const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
-type FogMode = 'all' | 'mine' | null;
 const EMPTY_CELLS: number[] = [];
-
-function parseFogMode(value: string | undefined): FogMode {
-  return value === 'all' || value === 'mine' ? value : null;
-}
 
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
 /** Desktop: the list of places in view sits left of the map. */
@@ -164,7 +160,7 @@ function LegendChip({
 }
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string; fog?: string }>();
+  const params = useLocalSearchParams<{ lat?: string; lng?: string; zoom?: string; reviewed?: string; retreat?: string; }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
@@ -195,14 +191,6 @@ export default function HomeScreen() {
   const [workNow, setWorkNow] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [requery, setRequery] = useState(0);
-  // Scratch map: dark grey fog over the blind spots, everyone's (all) or the member's own (mine).
-  const [fogMode, setFogMode] = useState<FogMode>(() => parseFogMode(params.fog));
-  // A link (e.g. "My scratch map" on a profile) can switch the fog on an already mounted map.
-  const [fogParam, setFogParam] = useState(params.fog);
-  if (params.fog !== fogParam) {
-    setFogParam(params.fog);
-    if (params.fog !== undefined) setFogMode(parseFogMode(params.fog));
-  }
 
   // The stack can hand an already mounted map new coordinates (e.g. "Show map" on a city page).
   const presetKey = `${params.lat ?? ''},${params.lng ?? ''},${params.zoom ?? ''}`;
@@ -282,11 +270,17 @@ export default function HomeScreen() {
   }, [viewport, shownCategories, reviewed, openNow, workNow, requery]);
 
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
-  const fogAll = useQuery('scratch:all', () => getScratchCells(null), fogMode === 'all' && isSupabaseConfigured);
-  const fogMine = useQuery(`scratch:${user?.id}`, () => getScratchCells(user!.id), fogMode === 'mine' && Boolean(user) && isSupabaseConfigured);
-  // The fog covers everything at once; discovered areas clear as soon as they load.
-  const fogCells = fogMode === 'all' ? (fogAll.data ?? EMPTY_CELLS) : fogMode === 'mine' && user ? (fogMine.data ?? EMPTY_CELLS) : null;
-  const toggleFog = (mode: Exclude<FogMode, null>) => setFogMode((m) => (m === mode ? null : mode));
+  // Scratch map, always on: a light grey veil over the blind spots. Members see where they have not
+  // been yet; visitors without an account see where nobody has been yet.
+  const scratch = useQuery(`scratch:${user?.id ?? 'all'}`, () => getScratchCells(user?.id ?? null), isSupabaseConfigured);
+  const refetchScratch = scratch.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      if (user) void refetchScratch(true);
+    }, [user, refetchScratch]),
+  );
+  const fogCells = isSupabaseConfigured ? (scratch.data ?? EMPTY_CELLS) : null;
+  const seenPercent = user && scratch.data ? formatPercent(scratchStats(scratch.data).percent) : null;
   const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
     () =>
@@ -605,12 +599,6 @@ export default function HomeScreen() {
             onPress={() => toggleCategory(category)}
           />
         ))}
-        {isSupabaseConfigured ? (
-          <Chip label={strings.scratch.blindSpots} icon="eye-off" selected={fogMode === 'all'} color={colors.text} onPress={() => toggleFog('all')} />
-        ) : null}
-        {isSupabaseConfigured && user ? (
-          <Chip label={strings.scratch.myMap} icon="globe" selected={fogMode === 'mine'} color={colors.text} onPress={() => toggleFog('mine')} />
-        ) : null}
         {/* The city bubbles only count places per category, so these filters wait for the places. */}
         {zoomedIn ? (
           <>
@@ -627,10 +615,6 @@ export default function HomeScreen() {
 
   const notices = (
     <>
-      {fogMode === 'all' ? <Notice tone="info" body={strings.scratch.blindSpotsHint} style={styles.notice} /> : null}
-      {fogMode === 'mine' && user && fogMine.data ? (
-        <Notice tone="info" body={strings.scratch.myMapHint(formatPercent(scratchStats(fogMine.data).percent))} style={styles.notice} />
-      ) : null}
       {zoomedIn && workNow ? <Notice tone="info" body={strings.hours.filterWorkNowHint} style={styles.notice} /> : null}
       {selected && SELECTED_HINTS[selected.category] ? (
         <Notice tone={selected.category === 'coliving' ? 'warning' : 'info'} body={SELECTED_HINTS[selected.category]!} style={styles.notice} />
@@ -744,6 +728,24 @@ export default function HomeScreen() {
     />
   ) : null;
 
+  // How much of the world the member has seen, always on the map. Visitors are invited to start their own.
+  const seenPill = isSupabaseConfigured ? (
+    <Pressable
+      // Desktop: left, so it does not cover the map attribution in the bottom right corner.
+      style={sidebar ? styles.seenLeft : undefined}
+      onPress={() => router.push(user ? `/u/${user.id}?tab=world` : signUpHref('/'))}
+      accessibilityRole="link"
+      accessibilityLabel={seenPercent ? strings.scratch.seenOwn(seenPercent) : strings.scratch.startOwn}
+    >
+      <Glass variant="strong" style={styles.seen}>
+        <Icon name="globe" size={14} color={colors.text} />
+        <Text variant="smallStrong" numberOfLines={1}>
+          {user ? strings.scratch.seenShort(seenPercent ?? '…') : strings.scratch.startOwn}
+        </Text>
+      </Glass>
+    </Pressable>
+  ) : null;
+
   const statusPill = (
     <Glass variant="strong" style={styles.status}>
       {loading ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name="map" size={14} color={colors.textMuted} />}
@@ -838,6 +840,7 @@ export default function HomeScreen() {
         pointerEvents="box-none"
         style={[styles.overlayBottom, sidebar && { left: SIDEBAR_WIDTH }, { paddingBottom: insets.bottom + spacing.lg }]}
       >
+        {seenPill}
         {retreatSheet ?? placeSheet ?? (sidebar ? null : suggestCard)}
       </View>
     </View>
@@ -941,6 +944,18 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  seenLeft: {
+    alignSelf: 'flex-start',
+  },
+  seen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 32,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
   },
   sheet: {
     width: '100%',
