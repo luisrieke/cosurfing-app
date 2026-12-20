@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { PlaceVideo } from '@/components/PlaceVideo';
 import { ReportButton } from '@/components/ReportButton';
 import { Button, Icon, Text, categoryIcon } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -55,6 +56,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
   const [index, setIndex] = useState(0);
   const [reached, setReached] = useState(0);
   const [stars, setStars] = useState<Record<string, number>>({});
+  const [playing, setPlaying] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { isDesktop } = useBreakpoint();
   const { isAdmin, user } = useAuth();
@@ -66,7 +68,10 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / Math.max(width, 1));
-    if (i !== index) setIndex(i);
+    if (i !== index) {
+      setIndex(i);
+      setPlaying(null);
+    }
     if (i > reached) setReached(i);
   };
 
@@ -157,6 +162,20 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
                   transition={200}
                   priority={i === index ? 'high' : 'low'}
                 />
+              ) : null}
+              {photo.video_url && playing === photo.id ? (
+                <PlaceVideo uri={photo.video_url} style={[StyleSheet.absoluteFill, styles.video]} />
+              ) : photo.video_url ? (
+                <Pressable
+                  onPress={() => setPlaying(photo.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.photos.playVideo}
+                  style={styles.playScrim}
+                >
+                  <View style={styles.playButton}>
+                    <Icon name="play" size={28} color={colors.text} />
+                  </View>
+                </Pressable>
               ) : null}
             </View>
           ),
@@ -276,6 +295,27 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
     marginBottom: spacing.xs,
+  },
+  video: {
+    backgroundColor: '#000',
+  },
+  playScrim: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    paddingLeft: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   placeholder: {
     alignItems: 'center',

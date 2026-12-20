@@ -7,6 +7,7 @@
  */
 import { ImageManipulator, type ImageManipulatorContext, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import * as VideoThumbnails from 'expo-video-thumbnails';
 import { Platform } from 'react-native';
 
 import {
@@ -33,8 +34,12 @@ export const REVIEW_PHOTO_UPLOADS_IN_PARALLEL = 3;
 export const MAX_SUGGESTION_PHOTOS = 25;
 /** How many photos the suggest form nudges people towards. */
 export const SUGGESTION_PHOTOS_GOAL = 10;
-/** "Add photos" on a place page; the pending-review cap in place_photos_pending_limit() matches it. */
-export const MAX_PLACE_PHOTOS_PER_UPLOAD = 25;
+/** Photos and videos per round on a place page, for anyone; the pending-review cap in place_photos_pending_limit() matches it. */
+export const MAX_PLACE_MEDIA_PER_UPLOAD = 200;
+/** Matches the place-photos bucket's file_size_limit (20261217142947_place_videos.sql). */
+export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+/** Photos and videos uploading at the same time; a whole shoot goes up several times faster than one by one. */
+const UPLOAD_CONCURRENCY = 3;
 export const AVATAR_SIZE = 512;
 /** Wide enough that small print on a menu stays readable. */
 export const MENU_WIDTH = 1800;
@@ -562,12 +567,259 @@ export async function deleteAvatar(path: string): Promise<void> {
   await requireSupabase().storage.from(AVATAR_BUCKET).remove([path]);
 }
 
-export async function deletePlacePhoto(photo: { id: string; full_path: string; preview_path: string }): Promise<void> {
+export async function deletePlacePhoto(photo: { id: string; full_path: string; preview_path: string; video_path?: string | null }): Promise<void> {
   const sb = requireSupabase();
   const { error } = await sb.from('place_photos').delete().eq('id', photo.id);
   if (error) throw new Error(error.message);
   await Promise.all([
-    sb.storage.from(PHOTO_BUCKET).remove([photo.full_path]),
+    sb.storage.from(PHOTO_BUCKET).remove(photo.video_path ? [photo.full_path, photo.video_path] : [photo.full_path]),
     sb.storage.from(PREVIEW_BUCKET).remove([photo.preview_path]),
   ]);
+}
+
+// ---------------------------------------------------------------------------
+// Bulk photos and videos for everyone; members' uploads wait for review
+// ---------------------------------------------------------------------------
+
+/**
+ * A picked photo or video, not read or converted yet. Converting happens one at a time during the
+ * upload, so a shoot of a hundred photos never sits in memory at once.
+ */
+export interface MediaItem {
+  kind: 'image' | 'video';
+  name: string;
+  /** Bytes, when the picker knows it. */
+  size: number | null;
+  /** Web: the picked or dropped file. */
+  file?: File;
+  /** Native: a local file URI. */
+  uri?: string;
+  mimeType?: string;
+}
+
+export interface PickedMedia {
+  items: MediaItem[];
+  /** Picked beyond the limit and dropped. */
+  skipped: number;
+  /** Not a photo or a video, or a video over MAX_VIDEO_BYTES. */
+  rejected: string[];
+}
+
+const VIDEO_EXTENSIONS: Record<string, string> = { mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm' };
+
+function extensionOf(name: string): string {
+  return /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+}
+
+function isVideoFile(file: File): boolean {
+  return file.type.startsWith('video/') || extensionOf(file.name) in VIDEO_EXTENSIONS;
+}
+
+/** Sorts web files (picked or dropped) into photos and videos, capped at `limit`. */
+export function mediaFromFiles(files: File[], limit: number, videos: boolean): PickedMedia {
+  const items: MediaItem[] = [];
+  const rejected: string[] = [];
+  for (const file of files) {
+    if (videos && isVideoFile(file)) {
+      if (file.size > MAX_VIDEO_BYTES) rejected.push(file.name);
+      else items.push({ kind: 'video', name: file.name, size: file.size, file, mimeType: file.type || undefined });
+    } else if (file.type.startsWith('image/') || isHeicFile(file)) {
+      items.push({ kind: 'image', name: file.name, size: file.size, file });
+    } else {
+      rejected.push(file.name);
+    }
+  }
+  return { items: items.slice(0, limit), skipped: Math.max(0, items.length - limit), rejected };
+}
+
+/** Opens the photo library (and, with `videos`, lets people pick videos as well). */
+export async function pickMedia(limit: number, videos: boolean): Promise<PickedMedia> {
+  if (Platform.OS === 'web') {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = videos ? 'image/*,.heic,.heif,video/*,.mov,.mp4,.m4v,.webm' : 'image/*,.heic,.heif';
+      input.multiple = true;
+      input.style.display = 'none';
+      const finish = (files: File[]) => {
+        input.remove();
+        resolve(mediaFromFiles(files, limit, videos));
+      };
+      input.addEventListener('change', () => finish(Array.from(input.files ?? [])));
+      input.addEventListener('cancel', () => finish([]));
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) throw new Error('Photo library access was denied.');
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: videos ? ['images', 'videos'] : ['images'],
+    quality: 1,
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    exif: false,
+    // iOS re-encodes picked videos to 1080p H.264: smaller uploads that play in every browser.
+    videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
+  });
+  if (result.canceled) return { items: [], skipped: 0, rejected: [] };
+  const items: MediaItem[] = [];
+  const rejected: string[] = [];
+  for (const a of result.assets) {
+    const name = a.fileName ?? a.uri.split('/').pop() ?? 'file';
+    if (a.type === 'video') {
+      if (a.fileSize != null && a.fileSize > MAX_VIDEO_BYTES) rejected.push(name);
+      else items.push({ kind: 'video', name, size: a.fileSize ?? null, uri: a.uri, mimeType: a.mimeType });
+    } else {
+      items.push({ kind: 'image', name, size: a.fileSize ?? null, uri: a.uri });
+    }
+  }
+  return { items: items.slice(0, limit), skipped: Math.max(0, items.length - limit), rejected };
+}
+
+/** Draws a frame about half a second in; iPhone HEVC videos that the browser cannot decode get a plain poster. */
+async function videoPosterOnWeb(file: File): Promise<string> {
+  const src = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const canvas = document.createElement('canvas');
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout')), 15000);
+      video.addEventListener('loadeddata', () => {
+        video.currentTime = Math.min(0.5, (video.duration || 1) / 2);
+      });
+      video.addEventListener('seeked', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      video.addEventListener('error', () => {
+        clearTimeout(timer);
+        reject(new Error('decode'));
+      });
+      video.src = src;
+    });
+    const width = Math.min(video.videoWidth || FULL_WIDTH, FULL_WIDTH);
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(((video.videoHeight || 900) * width) / (video.videoWidth || FULL_WIDTH)));
+    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  } catch {
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#1f2a24';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(src);
+  }
+  try {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('Could not create a preview for this video.');
+    return URL.createObjectURL(blob);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+async function uploadPlaceVideo(placeId: string, item: MediaItem, sortOrder: number, asUser: UploadAsUser): Promise<void> {
+  const sb = requireSupabase();
+  const posterUri = item.file ? await videoPosterOnWeb(item.file) : (await VideoThumbnails.getThumbnailAsync(item.uri!, { time: 500, quality: 0.9 })).uri;
+  let fullBytes: ArrayBuffer;
+  let previewBytes: ArrayBuffer;
+  try {
+    [fullBytes, previewBytes] = await Promise.all([resizeToJpeg(posterUri, FULL_WIDTH, 0.82), resizeToJpeg(posterUri, PREVIEW_WIDTH, 0.6)]);
+  } finally {
+    revokeBlobUrl(posterUri);
+  }
+
+  let ext = extensionOf(item.name);
+  if (!(ext in VIDEO_EXTENSIONS)) ext = item.mimeType === 'video/quicktime' ? 'mov' : item.mimeType === 'video/webm' ? 'webm' : 'mp4';
+  const contentType = item.mimeType && item.mimeType.startsWith('video/') ? item.mimeType : VIDEO_EXTENSIONS[ext]!;
+  const base = `${placeId}/${asUser.userId}/${randomId()}`;
+  const posterPath = `${base}.jpg`;
+  const videoPath = `${base}.${ext}`;
+  const body: Blob | ArrayBuffer = item.file ?? (await readBytes(item.uri!));
+
+  const photos = sb.storage.from(PHOTO_BUCKET);
+  const video = await photos.upload(videoPath, body, { contentType, cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  if (video.error) throw new Error(video.error.message);
+  const poster = await photos.upload(posterPath, fullBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  const preview = poster.error
+    ? poster
+    : await sb.storage.from(PREVIEW_BUCKET).upload(posterPath, previewBytes, { contentType: 'image/jpeg', cacheControl: UPLOAD_CACHE_CONTROL, upsert: false });
+  const cleanUp = () => Promise.all([photos.remove([videoPath, posterPath]), sb.storage.from(PREVIEW_BUCKET).remove([posterPath])]);
+  if (preview.error) {
+    await cleanUp();
+    throw new Error(preview.error.message);
+  }
+
+  const { error } = await sb.from('place_photos').insert({
+    place_id: placeId,
+    full_path: posterPath,
+    preview_path: posterPath,
+    video_path: videoPath,
+    sort_order: sortOrder,
+    uploaded_by: asUser.userId,
+    status: 'pending',
+    rights_accepted_at: asUser.rightsAcceptedAt,
+    terms_version: TERMS_VERSION,
+  });
+  if (error) {
+    await cleanUp();
+    throw new Error(error.message);
+  }
+}
+
+async function uploadMediaItem(placeId: string, item: MediaItem, sortOrder: number, asUser: UploadAsUser): Promise<void> {
+  if (item.kind === 'video') return uploadPlaceVideo(placeId, item, sortOrder, asUser);
+  const uri = item.file ? await webImageUri(item.file) : item.uri!;
+  try {
+    await uploadPlacePhoto(placeId, uri, sortOrder, asUser);
+  } finally {
+    revokeBlobUrl(uri);
+  }
+}
+
+export interface MediaUploadResult {
+  done: number;
+  failed: { name: string; message: string }[];
+}
+
+/**
+ * Uploads a batch a few at a time. A file that fails is reported and skipped instead of stopping
+ * the batch, so one broken file does not cost the other 99.
+ */
+export async function uploadPlaceMedia(
+  placeId: string,
+  items: MediaItem[],
+  asUser: UploadAsUser,
+  onProgress?: (finished: number, total: number) => void,
+): Promise<MediaUploadResult> {
+  const result: MediaUploadResult = { done: 0, failed: [] };
+  let next = 0;
+  let finished = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      const item = items[index]!;
+      try {
+        await uploadMediaItem(placeId, item, 1000 + index, asUser);
+        result.done += 1;
+      } catch (e) {
+        result.failed.push({ name: item.name, message: e instanceof Error ? e.message : String(e) });
+      }
+      finished += 1;
+      onProgress?.(finished, items.length);
+    }
+  };
+  onProgress?.(0, items.length);
+  await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, items.length) }, worker));
+  return result;
 }

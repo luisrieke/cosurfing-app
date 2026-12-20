@@ -507,6 +507,9 @@ export interface PlacePhoto {
   full_url: string | null;
   /** Admin-only; null for everyone else. */
   stars: number | null;
+  /** Videos only: the gallery shows the poster (full/preview) with a play button. */
+  video_path: string | null;
+  video_url: string | null;
 }
 
 export interface PlaceReview {

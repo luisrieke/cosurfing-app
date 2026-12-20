@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
+import { MAX_VIDEO_MB, MediaDropZone, useMediaUpload } from '@/components/place/useMediaUpload';
 import { VenueOffersEditor } from '@/components/place/VenueOffersEditor';
 import { RequireAuth } from '@/components/RequireAuth';
-import { Badge, Button, CategoryBadge, Chip, Icon, Input, Notice, ProgressBar, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import { Badge, Button, CategoryBadge, Chip, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { normalizeWebsite } from '@/lib/format';
@@ -25,7 +26,7 @@ import {
   type WeeklyHours,
 } from '@/lib/hours';
 import { formatLaptopWeekSummary, formatWeekSummary } from '@/lib/hoursText';
-import { MAX_PLACE_PHOTOS_PER_UPLOAD, pickImages, uploadPlacePhoto } from '@/lib/photoUpload';
+import { MAX_PLACE_MEDIA_PER_UPLOAD } from '@/lib/photoUpload';
 import { type OwnerPatch, ownerGetPhotos, ownerGetPlace, ownerHidePhoto, ownerReorderPhotos, ownerUpdatePlace } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -408,49 +409,20 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [skipped, setSkipped] = useState(0);
-  const [progress, setProgress] = useState<{ label: string; value: number } | null>(null);
   const rows = photos.data ?? [];
+  const upload = useMediaUpload({
+    placeId: place.id,
+    userId: user?.id ?? null,
+    limit: MAX_PLACE_MEDIA_PER_UPLOAD,
+    videos: true,
+    onUploaded: () => photos.refetch(true),
+  });
 
   useEffect(() => {
     const data = photos.data ?? [];
     if (data.length === 0) return;
     void signedPhotoUrls(data.map((r) => r.full_path)).then(setUrls);
   }, [photos.data]);
-
-  const upload = async () => {
-    if (!user) return;
-    setError(null);
-    setSkipped(0);
-    try {
-      let prepares = false;
-      const picked = await pickImages(
-        MAX_PLACE_PHOTOS_PER_UPLOAD,
-        (count) => {
-          setBusy('upload');
-          setProgress({ label: strings.photos.preparing(1, count), value: 0 });
-        },
-        (done, total) => {
-          prepares = true;
-          setProgress({ label: strings.photos.preparing(Math.min(done + 1, total), total), value: (done / total) * 0.5 });
-        },
-      );
-      const uris = picked.uris;
-      setSkipped(picked.skipped);
-      const base = prepares ? 0.5 : 0;
-      const rightsAcceptedAt = new Date().toISOString();
-      for (const [i, uri] of uris.entries()) {
-        setProgress({ label: strings.photos.uploading(i + 1, uris.length), value: base + (i / uris.length) * (1 - base) });
-        await uploadPlacePhoto(place.id, uri, 0, { userId: user.id, rightsAcceptedAt });
-      }
-      await photos.refetch(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
-    } finally {
-      setBusy(null);
-      setProgress(null);
-    }
-  };
 
   const hide = (id: string) =>
     confirm(o.photosRemoveConfirm, async () => {
@@ -490,23 +462,24 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
       right={
         canUpload ? (
           <Button
-            title={busy === 'upload' ? o.photosUploading : o.photosUpload}
+            title={upload.busy ? o.photosUploading : o.photosUpload}
             size="sm"
             variant="secondary"
             icon="upload"
-            loading={busy === 'upload'}
-            disabled={busy !== null}
-            onPress={() => void upload()}
+            loading={upload.busy}
+            disabled={upload.busy || busy !== null}
+            onPress={() => void upload.choose()}
           />
         ) : null
       }
     >
       <Text variant="small" tone="muted">
-        {o.photosHint} {strings.photos.perUpload(MAX_PLACE_PHOTOS_PER_UPLOAD)}
+        {o.photosHint} {strings.photos.mediaRules(MAX_PLACE_MEDIA_PER_UPLOAD, MAX_VIDEO_MB)}
       </Text>
       {error ? <Notice tone="danger" body={error} /> : null}
-      {skipped > 0 ? <Notice tone="warning" body={strings.photos.skipped(MAX_PLACE_PHOTOS_PER_UPLOAD, skipped)} /> : null}
-      {progress ? <ProgressBar value={progress.value} label={progress.label} /> : null}
+      {upload.sent > 0 ? <Notice tone="success" body={strings.photos.thanksMedia(upload.sent)} /> : null}
+      {upload.status}
+      {canUpload ? <MediaDropZone onFiles={upload.drop} videos disabled={upload.busy} /> : null}
       {photos.error ? <Notice tone="danger" body={photos.error.message} /> : null}
       {photos.loading && !photos.data ? (
         <Skeleton height={110} />
@@ -517,6 +490,14 @@ function OwnerPhotos({ place }: { place: OwnerPlace }) {
           {rows.map((p, i) => (
             <View key={p.id} style={styles.photoCard}>
               <Image source={{ uri: urls.get(p.full_path) ?? previewUrl(p.preview_path) }} style={styles.photo} contentFit="cover" />
+              {p.video_path ? (
+                <View style={styles.videoBadge} pointerEvents="none">
+                  <Icon name="play" size={12} color="#fff" />
+                  <Text variant="caption" style={styles.videoBadgeText}>
+                    {strings.photos.video}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.photoActions}>
                 <Pressable onPress={() => void move(i, -1)} disabled={i === 0 || busy !== null} hitSlop={6} accessibilityLabel="Move left">
                   <Icon name="chevron-left" size={18} color={i === 0 ? colors.textFaint : colors.text} />
@@ -608,5 +589,20 @@ const styles = StyleSheet.create({
   },
   trash: {
     marginLeft: 'auto',
+  },
+  videoBadge: {
+    position: 'absolute',
+    top: spacing.xs,
+    left: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  videoBadgeText: {
+    color: '#fff',
   },
 });

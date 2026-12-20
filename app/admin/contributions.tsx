@@ -29,7 +29,7 @@ export default function AdminContributions() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState<ModerationReason>('rules');
-  const [viewing, setViewing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<{ image: string; video: string | null } | null>(null);
   const photoIds = useMemo(
     () => (queue.data ?? []).filter((item) => item.kind === 'photo' && item.id).map((item) => item.id as string),
     [queue.data],
@@ -58,6 +58,31 @@ export default function AdminContributions() {
     }
     return [...map.values()];
   }, [queue.data]);
+
+  // Someone who uploaded a whole shoot leaves dozens of photos and videos; approve them in one go once checked.
+  const approveAll = async (group: { userId: string; items: PendingContribution[] }) => {
+    if (Platform.OS === 'web' && !window.confirm(strings.admin.approveAllConfirm(group.items.length))) return;
+    setBusy(`all:${group.userId}`);
+    setError(null);
+    try {
+      for (const item of group.items) {
+        await moderateContribution({
+          kind: item.kind,
+          decision: 'approve',
+          id: item.id,
+          placeId: item.place_id,
+          userId: item.user_id,
+          key: item.fact_key,
+          reason,
+        });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setBusy(null);
+      await queue.refetch();
+    }
+  };
 
   const act = async (item: PendingContribution, decision: 'approve' | 'reject') => {
     const key = `${itemKey(item)}:${decision}`;
@@ -118,17 +143,29 @@ export default function AdminContributions() {
                   {group.items.length} {strings.admin.pending}
                 </Text>
               </View>
+              {group.items.length > 1 ? (
+                <Button
+                  title={strings.admin.approveAll(group.items.length)}
+                  size="sm"
+                  variant="secondary"
+                  loading={busy === `all:${group.userId}`}
+                  disabled={busy !== null}
+                  onPress={() => void approveAll(group)}
+                />
+              ) : null}
               <Button title={strings.account.viewProfile} size="sm" variant="ghost" onPress={() => router.push(`/u/${group.userId}`)} />
             </View>
             {group.items.map((item) => {
               const key = itemKey(item);
               const image = item.image_path ? (item.kind === 'photo' ? previewUrl(item.image_path) : menuUrl(item.image_path)) : null;
-              const full = item.kind === 'photo' && item.id ? (fullPhotos.data?.get(item.id) ?? null) : null;
+              const media = item.kind === 'photo' && item.id ? fullPhotos.data?.get(item.id) : undefined;
+              const full = media?.image ?? null;
+              const video = media?.video ?? null;
               return (
                 <View key={key} style={styles.item}>
                   {image ? (
                     <Pressable
-                      onPress={() => setViewing(full ?? image)}
+                      onPress={() => setViewing({ image: full ?? image, video })}
                       accessibilityRole="imagebutton"
                       accessibilityLabel={strings.admin.viewFullscreen}
                       style={styles.image}
@@ -136,7 +173,7 @@ export default function AdminContributions() {
                       <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" />
                       {full ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
                       <View style={styles.expand} pointerEvents="none">
-                        <Icon name="maximize-2" size={14} color="#fff" />
+                        <Icon name={video ? 'play' : 'maximize-2'} size={14} color="#fff" />
                       </View>
                     </Pressable>
                   ) : null}
@@ -188,7 +225,7 @@ export default function AdminContributions() {
           </Card>
         ))
       )}
-      <ImageViewer uri={viewing} onClose={() => setViewing(null)} />
+      <ImageViewer uri={viewing && !viewing.video ? viewing.image : null} videoUri={viewing?.video} onClose={() => setViewing(null)} />
     </AdminShell>
   );
 }
