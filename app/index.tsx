@@ -39,11 +39,11 @@ import {
   getPlaceCover,
   getPlacesInBounds,
   getRetreatsOnlyPlaces,
-  getScratchCells,
+  getScratchPoints,
 } from '@/lib/queries';
 import { localIsoDate, RETREAT_PIN_SPREAD_ZOOM, retreatSpots, spreadRetreatPins, type RetreatSpot } from '@/lib/retreats';
 import { searchAreaPath } from '@/lib/rankingCategories';
-import { formatPercent, scratchStats } from '@/lib/scratchMap';
+import { cellsOfPoints, formatPercent, type ScratchPoint, scratchStats } from '@/lib/scratchMap';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem, LatLng, MapPlace, PlaceCard, PlaceCategory, PlaceSearchResult, SearchArea } from '@/lib/types';
@@ -63,7 +63,7 @@ const PLACE_ZOOM = 16;
 const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
-const EMPTY_CELLS: number[] = [];
+const NO_POINTS: ScratchPoint[] = [];
 
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
 /** Desktop: the list of places in view sits left of the map. */
@@ -272,15 +272,15 @@ export default function HomeScreen() {
   const cities = useQuery('map-cities', getMapCities, isSupabaseConfigured);
   // Scratch map, always on: a light grey veil over the blind spots. Members see where they have not
   // been yet; visitors without an account see where nobody has been yet.
-  const scratch = useQuery(`scratch:${user?.id ?? 'all'}`, () => getScratchCells(user?.id ?? null), isSupabaseConfigured);
+  const scratch = useQuery(`scratch:${user?.id ?? 'all'}`, () => getScratchPoints(user?.id ?? null), isSupabaseConfigured);
   const refetchScratch = scratch.refetch;
   useFocusEffect(
     useCallback(() => {
       if (user) void refetchScratch(true);
     }, [user, refetchScratch]),
   );
-  const fogCells = isSupabaseConfigured ? (scratch.data ?? EMPTY_CELLS) : null;
-  const seenPercent = user && scratch.data ? formatPercent(scratchStats(scratch.data).percent) : null;
+  const fogPoints = isSupabaseConfigured ? (scratch.data ?? NO_POINTS) : null;
+  const seenPercent = user && scratch.data ? formatPercent(scratchStats(cellsOfPoints(scratch.data)).percent) : null;
   const placesShown = shownCategories.length > 0;
   const clusters = useMemo(
     () =>
@@ -793,7 +793,7 @@ export default function HomeScreen() {
         userLocation={location.location}
         onMoveEnd={onMoveEnd}
         showControls={isDesktop}
-        fog={fogCells}
+        fog={fogPoints}
         style={sidebar ? { ...StyleSheet.absoluteFill, left: SIDEBAR_WIDTH } : StyleSheet.absoluteFill}
       />
 

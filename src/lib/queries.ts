@@ -2,6 +2,7 @@ import type { ActivityCounts, ActivityEvent } from './activity';
 import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
+import type { ScratchPoint } from './scratchMap';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
 import {
   combineRatings,
@@ -784,13 +785,15 @@ export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
 }
 
 /**
- * Scratch map cells (see src/lib/scratchMap.ts): where one member was active, or with no member,
- * where anyone was. Everything else stays a dark grey blind spot.
+ * Scratch map points (see src/lib/scratchMap.ts): where one member was active, or with no member,
+ * where anyone was. Everything else stays a grey blind spot.
  */
-export async function getScratchCells(userId: string | null): Promise<number[]> {
-  const { data, error } = await requireSupabase().rpc('get_scratch_cells', { p_user: userId });
+export async function getScratchPoints(userId: string | null): Promise<ScratchPoint[]> {
+  const { data, error } = await requireSupabase().rpc('get_scratch_points', { p_user: userId });
   throwIf(error);
-  return ((data ?? []) as number[]).map(Number).filter(Number.isFinite);
+  return ((data ?? []) as { lat: number | string; lng: number | string }[])
+    .map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }))
+    .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
 }
 
 /** Null when the trip does not exist or the visitor has no account. */

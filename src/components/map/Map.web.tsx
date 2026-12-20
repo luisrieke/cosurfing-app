@@ -2,12 +2,12 @@ import type * as MapLibre from 'maplibre-gl';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { fogGeoJson } from '@/lib/scratchMap';
+import { clearingRadiusStops, pointsGeoJson, type ScratchPoint } from '@/lib/scratchMap';
 import { colors } from '@/lib/theme';
 
 import { clusterCountLabel, clusterSize } from './cluster';
 import { FORBIDDEN_PIN_OPACITY, pinColor, pinCountLabel, pinIconPaths, pinLabel } from './pinSvg';
-import { FOG_COLOR, FOG_OPACITY, type MapCluster, type MapHandle, type MapProps, type MarkerKind } from './types';
+import { CLEARING_RADIUS_M, FOG_COLOR, FOG_OPACITY, type MapCluster, type MapHandle, type MapProps, type MarkerKind } from './types';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const CSS_ID = 'cosurfing-map-css';
@@ -84,33 +84,69 @@ function brightenBaseMap(map: MapLibre.Map) {
 const FOG_SOURCE = 'cs-fog';
 const FOG_LAYER = 'cs-fog';
 
+/** The veil's colour as rgba at a share of its full opacity. */
+function veil(share: number): string {
+  const n = parseInt(FOG_COLOR.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.round(FOG_OPACITY * share * 1000) / 1000})`;
+}
+
+/**
+ * The scratch map's veil, drawn as an inverted heatmap: where no visited place is near, the density is 0
+ * and the veil is at full strength; around each place the density rises and the veil fades out softly,
+ * so clearings are round and have no hard edge. Places close together merge into one clearing.
+ */
+function fogLayer(): MapLibre.HeatmapLayerSpecification {
+  return {
+    id: FOG_LAYER,
+    type: 'heatmap',
+    source: FOG_SOURCE,
+    paint: {
+      'heatmap-weight': 1,
+      'heatmap-intensity': 3,
+      // Metres, not pixels: the clearing keeps its size on the ground as the map zooms. 50° N fits most places.
+      'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], ...clearingRadiusStops(CLEARING_RADIUS_M, 50, 16, 900)],
+      'heatmap-opacity': 1,
+      'heatmap-color': [
+        'interpolate',
+        ['linear'],
+        ['heatmap-density'],
+        0,
+        veil(1),
+        0.1,
+        veil(0.85),
+        0.3,
+        veil(0.45),
+        0.55,
+        veil(0.12),
+        0.75,
+        veil(0),
+      ],
+    } as MapLibre.HeatmapLayerSpecification['paint'],
+  };
+}
+
 /**
  * Draws, updates or removes the scratch map's veil. It needs a loaded style: until then it waits for the
  * map to settle, and the style.load handler calls it again whenever the style is (re)built.
  */
-function applyFog(map: MapLibre.Map, getCells: () => readonly number[] | null | undefined) {
+function applyFog(map: MapLibre.Map, getPoints: () => readonly ScratchPoint[] | null | undefined) {
   if (!map.isStyleLoaded()) {
-    map.once('idle', () => applyFog(map, getCells));
+    map.once('idle', () => applyFog(map, getPoints));
     return;
   }
-  const cells = getCells();
+  const points = getPoints();
   const source = map.getSource(FOG_SOURCE) as MapLibre.GeoJSONSource | undefined;
-  if (!cells) {
+  if (!points) {
     if (map.getLayer(FOG_LAYER)) map.removeLayer(FOG_LAYER);
     if (source) map.removeSource(FOG_SOURCE);
     return;
   }
   if (source) {
-    source.setData(fogGeoJson(cells));
+    source.setData(pointsGeoJson(points));
     return;
   }
-  map.addSource(FOG_SOURCE, { type: 'geojson', data: fogGeoJson(cells), tolerance: 0 });
-  map.addLayer({
-    id: FOG_LAYER,
-    type: 'fill',
-    source: FOG_SOURCE,
-    paint: { 'fill-color': FOG_COLOR, 'fill-opacity': FOG_OPACITY, 'fill-antialias': false },
-  });
+  map.addSource(FOG_SOURCE, { type: 'geojson', data: pointsGeoJson(points) });
+  map.addLayer(fogLayer());
 }
 
 function ensureCss() {

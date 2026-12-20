@@ -48,13 +48,13 @@ import {
   getProfileReviews,
   getProfileTrips,
   getPublicProfile,
-  getScratchCells,
+  getScratchPoints,
   getUserCollections,
   setPhotoLike,
   unlockReview,
 } from '@/lib/queries';
 import { shareLink, siteLink } from '@/lib/share';
-import { formatPercent, scratchStats } from '@/lib/scratchMap';
+import { cellsOfPoints, formatPercent, scratchStats } from '@/lib/scratchMap';
 import { compactCount, formatTripDates, tripPlace, visibleProfileLinks } from '@/lib/social';
 import { avatarUrl, signedPhotoUrls, signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -116,7 +116,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
-  const scratch = useQuery(`profile-scratch:${userId}:${viewer}`, () => getScratchCells(userId), Boolean(userId));
+  const scratch = useQuery(`profile-scratch:${userId}:${viewer}`, () => getScratchPoints(userId), Boolean(userId));
   const refetchTrips = trips.refetch;
   const ownProfile = Boolean(viewer) && viewer === userId;
   // Coming back from a trip page or the editor: show the new photos and details without a spinner.
@@ -248,7 +248,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const own = user?.id === person.id;
   const links = visibleProfileLinks(person.links);
   const collectionRows = collections.data ?? [];
-  const seen = scratch.data ? formatPercent(scratchStats(scratch.data).percent) : null;
+  const seen = scratch.data ? formatPercent(scratchStats(cellsOfPoints(scratch.data)).percent) : null;
 
   const removeGuide = () => {
     const run = async () => {
@@ -527,7 +527,7 @@ function ProfileScreen({ userId }: { userId: string }) {
 
       {tab === 'world' ? (
         <ScratchMapTab
-          cells={scratch.data ?? null}
+          points={scratch.data ?? null}
           loading={scratch.loading}
           own={own}
           name={person.display_name}

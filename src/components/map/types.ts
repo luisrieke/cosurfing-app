@@ -1,5 +1,6 @@
 import type { ViewStyle } from 'react-native';
 
+import type { ScratchPoint } from '@/lib/scratchMap';
 import type { LatLng, MyPlaceContribution, PlaceCategory } from '@/lib/types';
 
 /** What a pin stands for: a place of some category, or a time-limited retreat. */
@@ -60,10 +61,10 @@ export interface MapProps {
   /** Show zoom controls (desktop web). */
   showControls?: boolean;
   /**
-   * Scratch map: lay a light grey veil over the world and leave these cells (see src/lib/scratchMap.ts)
-   * clear. Undefined or null draws no veil.
+   * Scratch map: lay a light grey veil over the world with soft round clearings around these points
+   * (see src/lib/scratchMap.ts). Undefined or null draws no veil.
    */
-  fog?: readonly number[] | null;
+  fog?: readonly ScratchPoint[] | null;
   /** False renders a static preview that ignores pan, zoom and taps (default true). */
   interactive?: boolean;
   style?: ViewStyle;
@@ -80,3 +81,5 @@ export interface MapHandle {
 /** The scratch map's blind spots: a light grey veil over places the member has not been to yet. */
 export const FOG_COLOR = '#2E2E32';
 export const FOG_OPACITY = 0.22;
+/** A clearing around a visited place: fully clear in the middle, fading into the veil towards this radius. */
+export const CLEARING_RADIUS_M = 6000;
