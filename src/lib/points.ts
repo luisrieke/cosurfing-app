@@ -51,3 +51,52 @@ export function factsReward(facts: number): { lines: RewardLine[]; total: number
   const points = facts * POINTS.fact;
   return { lines: [{ key: 'facts', points, count: facts }], total: points };
 }
+
+/**
+ * Short score for tight spots like the header: 950, 1.2k, 4k, 12k, 1.5M. Rounds down, so it never
+ * shows more points than someone has.
+ */
+export function compactPoints(n: number): string {
+  const v = Math.max(0, Math.floor(n));
+  if (v < 1000) return String(v);
+  const [div, unit] = v < 1_000_000 ? [1000, 'k'] : [1_000_000, 'M'];
+  const whole = v / div;
+  const shown = whole < 10 ? Math.floor(whole * 10) / 10 : Math.floor(whole);
+  return `${String(shown)}${unit}`;
+}
+
+/** Kinds of rows in the points history, as public.points_history_events() names them. */
+export type PointsKind =
+  | 'review'
+  | 'retreat_review'
+  | 'retreat_details'
+  | 'photos'
+  | 'suggestion'
+  | 'speed_test'
+  | 'facts'
+  | 'menu'
+  | 'offers';
+
+export interface PointsHistoryEntry {
+  kind: PointsKind;
+  created_at: string;
+  points: number;
+  /** Photos, facts, offers and pop-up details of one place and day are one row. */
+  item_count: number;
+  /** Still under review: counted in the score, not yet for the level. */
+  pending: boolean;
+  /** Includes the first-review bonus. */
+  first: boolean;
+  place_name: string | null;
+  /** Only for published places. */
+  place_slug: string | null;
+  retreat_name: string | null;
+  retreat_slug: string | null;
+}
+
+export interface PointsBreakdownEntry {
+  kind: PointsKind;
+  items: number;
+  points: number;
+  points_pending: number;
+}

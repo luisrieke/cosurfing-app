@@ -2,6 +2,7 @@ import type { ActivityCounts, ActivityEvent } from './activity';
 import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
+import type { PointsBreakdownEntry, PointsHistoryEntry } from './points';
 import type { ScratchPoint } from './scratchMap';
 import { CITY_COVER_BUCKET, cityCoverFileUrl, previewUrl, signedPhotoUrls, signedWifiUrls } from './storage';
 import {
@@ -3095,4 +3096,20 @@ export async function getProfileCheckIns(userId: string): Promise<ProfileCheckIn
   const { data, error } = await requireSupabase().rpc('get_profile_check_ins', { p_user: userId });
   throwIf(error);
   return (data ?? []) as ProfileCheckIn[];
+}
+
+export const POINTS_HISTORY_PAGE = 50;
+
+/** The signed-in member's points, newest first. */
+export async function getPointsHistory(offset = 0, limit = POINTS_HISTORY_PAGE): Promise<PointsHistoryEntry[]> {
+  const { data, error } = await requireSupabase().rpc('get_points_history', { p_limit: limit, p_offset: offset });
+  throwIf(error);
+  return (data ?? []) as PointsHistoryEntry[];
+}
+
+/** The signed-in member's points per kind of contribution, largest first. */
+export async function getPointsBreakdown(): Promise<PointsBreakdownEntry[]> {
+  const { data, error } = await requireSupabase().rpc('get_points_breakdown');
+  throwIf(error);
+  return (data ?? []) as PointsBreakdownEntry[];
 }

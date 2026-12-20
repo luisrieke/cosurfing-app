@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { POINTS, reviewPoints, reviewReward } from './points.ts';
+import { compactPoints, POINTS, reviewPoints, reviewReward } from './points.ts';
 
 describe('reviewPoints', () => {
   it('matches public.review_points()', () => {
@@ -32,5 +32,23 @@ describe('reviewReward', () => {
       ['rating', 'text', 'longText', 'first', 'photos', 'facts'],
     );
     assert.equal(r.total, reviewPoints(body, true) + 2 * POINTS.photo + 3 * POINTS.fact);
+  });
+});
+
+describe('compactPoints', () => {
+  it('keeps small scores exact', () => {
+    assert.equal(compactPoints(0), '0');
+    assert.equal(compactPoints(999), '999');
+  });
+
+  it('shortens thousands and rounds down', () => {
+    assert.equal(compactPoints(1000), '1k');
+    assert.equal(compactPoints(1250), '1.2k');
+    assert.equal(compactPoints(4003), '4k');
+    assert.equal(compactPoints(4099), '4k');
+    assert.equal(compactPoints(9999), '9.9k');
+    assert.equal(compactPoints(12_800), '12k');
+    assert.equal(compactPoints(999_999), '999k');
+    assert.equal(compactPoints(1_500_000), '1.5M');
   });
 });

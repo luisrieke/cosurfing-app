@@ -10,6 +10,7 @@ import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useAuth } from '@/lib/auth';
 import { signUpHref } from '@/lib/funnel';
 import { confirmedPoints, levelFor } from '@/lib/levels';
+import { compactPoints } from '@/lib/points';
 import { avatarUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
@@ -98,7 +99,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
             <Pressable
               onPress={() => router.push('/account')}
               accessibilityRole="button"
-              accessibilityLabel={strings.nav.account}
+              accessibilityLabel={`${strings.nav.account}, ${strings.levels.points(points)}`}
               style={({ pressed }) => [
                 styles.accountPill,
                 !isDesktop && styles.accountPillCompact,
@@ -106,7 +107,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
               ]}
             >
               <Icon name="award" size={16} color={colors.accent} />
-              <Text variant="smallStrong">{points}</Text>
+              <Text variant="smallStrong">{compactPoints(points)}</Text>
               {isDesktop ? (
                 <>
                   <Text variant="small" tone="muted">
