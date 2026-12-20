@@ -9,13 +9,14 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
 import { CollectionList } from '@/components/CollectionList';
+import { PointsHistoryList } from '@/components/points/PointsHistory';
 import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { confirmedPoints, GUIDE_POINTS, levelFor } from '@/lib/levels';
-import { adminGetCounts, getCityById, getFavoritePlaces, getMyReviews, updateDisplayName, updateProfile } from '@/lib/queries';
+import { adminGetCounts, getCityById, getFavoritePlaces, getMyReviews, getPointsHistory, updateDisplayName, updateProfile } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -40,6 +41,7 @@ function AccountScreen() {
   const homeCity = useQuery(`home-city:${profile?.home_city_id}`, () => getCityById(profile!.home_city_id!), Boolean(profile?.home_city_id));
   const points = profile?.points ?? 0;
   const pending = profile?.points_pending ?? 0;
+  const recentPoints = useQuery(`points-recent:${user?.id}:${points}`, () => getPointsHistory(0, 5), Boolean(user));
   const confirmed = confirmedPoints(points, pending);
   const level = levelFor(confirmed);
   const guide = Boolean(profile?.is_guide);
@@ -132,6 +134,14 @@ function AccountScreen() {
         <Text variant="caption" tone="faint">
           {strings.levels.howToEarn}
         </Text>
+        <Button
+          title={strings.pointsHistory.open}
+          icon="award"
+          variant="secondary"
+          size="sm"
+          onPress={() => router.push('/account/points')}
+          style={styles.selfStart}
+        />
         {homeCity.data ? (
           <Button
             title={`${strings.account.homeCity}: ${homeCity.data.name}`}
@@ -184,6 +194,16 @@ function AccountScreen() {
         ) : null}
       </Card>
 
+      {recentPoints.data && recentPoints.data.length > 0 ? (
+        <Section
+          title={strings.pointsHistory.recent}
+          right={<Button title={strings.pointsHistory.seeAll} variant="ghost" size="sm" onPress={() => router.push('/account/points')} />}
+        >
+          <Card style={styles.flush}>
+            <PointsHistoryList entries={recentPoints.data} byMonth={false} />
+          </Card>
+        </Section>
+      ) : null}
 
       {ownedPlaceIds.size > 0 ? (
         <Section title={strings.owner.areaTitle}>
@@ -365,6 +385,10 @@ function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  flush: {
+    padding: 0,
+    overflow: 'hidden',
+  },
   plusCard: {
     gap: spacing.lg,
   },
