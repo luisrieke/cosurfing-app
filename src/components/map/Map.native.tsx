@@ -1,14 +1,18 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, Polygon, type Region } from 'react-native-maps';
 
+import { fogPolygons, type LngLat } from '@/lib/scratchMap';
 import { colors } from '@/lib/theme';
 import type { LatLng } from '@/lib/types';
 
 import { ClusterBubble } from './ClusterBubble';
 import { Pin } from './Pin';
 import { pinLabel } from './pinSvg';
-import type { MapHandle, MapProps, MapViewport } from './types';
+import { FOG_COLOR, FOG_EDGE_COLOR, FOG_OPACITY, type MapHandle, type MapProps, type MapViewport } from './types';
+
+const toCoords = (ring: LngLat[]) => ring.slice(0, -1).map(([longitude, latitude]) => ({ latitude, longitude }));
+const FOG_FILL = `${FOG_COLOR}${Math.round(FOG_OPACITY * 255).toString(16).padStart(2, '0')}`;
 
 function regionFromZoom(center: LatLng, zoom: number, width: number, height: number): Region {
   const longitudeDelta = (360 * width) / (256 * Math.pow(2, zoom));
@@ -30,7 +34,7 @@ function viewportFromRegion(r: Region, width: number): MapViewport {
 }
 
 export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
-  { center, zoom, markers, clusters, selectedId, onSelect, onClusterPress, userLocation, onMoveEnd, interactive = true, style },
+  { center, zoom, markers, clusters, selectedId, onSelect, onClusterPress, userLocation, onMoveEnd, interactive = true, fog, style },
   ref,
 ) {
   const mapRef = useRef<MapView | null>(null);
@@ -41,6 +45,10 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   const markersRef = useRef(markers);
   markersRef.current = markers;
   const regionRef = useRef<Region>(initialRegion);
+  const fogShapes = useMemo(
+    () => (fog ? fogPolygons(fog).map((p) => ({ outer: toCoords(p.outer), holes: p.holes.map(toCoords) })) : []),
+    [fog],
+  );
 
   useImperativeHandle(
     ref,
@@ -98,6 +106,18 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
         zoomEnabled={interactive}
         pointerEvents={interactive ? 'auto' : 'none'}
       >
+        {fogShapes.map((p, i) => (
+          <Polygon
+            key={`fog:${i}:${fog?.length ?? 0}`}
+            coordinates={p.outer}
+            holes={p.holes}
+            fillColor={FOG_FILL}
+            strokeColor={FOG_EDGE_COLOR}
+            strokeWidth={1}
+            tappable={false}
+            zIndex={1}
+          />
+        ))}
         {markers.map((m) => (
           <Marker
             // The ring is part of the key: with tracksViewChanges off, the marker only redraws on remount.

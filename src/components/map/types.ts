@@ -59,6 +59,11 @@ export interface MapProps {
   onMoveEnd?: (viewport: MapViewport) => void;
   /** Show zoom controls (desktop web). */
   showControls?: boolean;
+  /**
+   * Scratch map: cover the world in dark grey fog and leave these 1° cells (see src/lib/scratchMap.ts)
+   * clear. Undefined or null draws no fog.
+   */
+  fog?: readonly number[] | null;
   /** False renders a static preview that ignores pan, zoom and taps (default true). */
   interactive?: boolean;
   style?: ViewStyle;
@@ -71,3 +76,9 @@ export interface MapHandle {
   /** Frame an area (an island, a region, a country, a neighbourhood). */
   fitBounds: (bounds: MapBounds, padding?: { top: number; right: number; bottom: number; left: number }, maxZoom?: number) => void;
 }
+
+/** The scratch map's fog: dark grey, with a little of the map showing through. */
+export const FOG_COLOR = '#2E2E32';
+export const FOG_OPACITY = 0.9;
+/** The scratched edge around discovered areas. */
+export const FOG_EDGE_COLOR = '#F7CB45';

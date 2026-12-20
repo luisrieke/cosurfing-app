@@ -783,6 +783,16 @@ export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
   return ((data ?? []) as ProfileTrip[]).map(withMembers);
 }
 
+/**
+ * Scratch map cells (see src/lib/scratchMap.ts): where one member was active, or with no member,
+ * where anyone was. Everything else stays a dark grey blind spot.
+ */
+export async function getScratchCells(userId: string | null): Promise<number[]> {
+  const { data, error } = await requireSupabase().rpc('get_scratch_cells', { p_user: userId });
+  throwIf(error);
+  return ((data ?? []) as number[]).map(Number).filter(Number.isFinite);
+}
+
 /** Null when the trip does not exist or the visitor has no account. */
 export async function getTrip(tripId: string): Promise<TripDetail | null> {
   const { data, error } = await requireSupabase().rpc('get_trip', { p_trip: tripId });

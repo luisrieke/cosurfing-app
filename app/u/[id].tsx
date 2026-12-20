@@ -13,6 +13,7 @@ import { CheckInsList } from '@/components/profile/CheckInsList';
 import { CollectionStory } from '@/components/profile/CollectionStory';
 import { PhotoGrid } from '@/components/profile/PhotoGrid';
 import { PhotoPostViewer } from '@/components/profile/PhotoPostViewer';
+import { ScratchMapTab } from '@/components/profile/ScratchMapTab';
 import { TravelsTab } from '@/components/profile/TravelsTab';
 import { Stars } from '@/components/Reviews';
 import { ReportButton } from '@/components/ReportButton';
@@ -47,21 +48,24 @@ import {
   getProfileReviews,
   getProfileTrips,
   getPublicProfile,
+  getScratchCells,
   getUserCollections,
   setPhotoLike,
   unlockReview,
 } from '@/lib/queries';
 import { shareLink, siteLink } from '@/lib/share';
+import { formatPercent, scratchStats } from '@/lib/scratchMap';
 import { compactCount, formatTripDates, tripPlace, visibleProfileLinks } from '@/lib/social';
 import { avatarUrl, signedPhotoUrls, signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { PlaceCategory, ProfileGridPhoto, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
 
-type Tab = 'photos' | 'travels' | 'collections' | 'places' | 'reviews';
+type Tab = 'photos' | 'world' | 'travels' | 'collections' | 'places' | 'reviews';
 
 const TABS: { key: Tab; icon: IconName; label: string }[] = [
   { key: 'photos', icon: 'grid', label: strings.profile.tabPhotos },
+  { key: 'world', icon: 'map', label: strings.scratch.tab },
   { key: 'travels', icon: 'globe', label: strings.profile.tabTravels },
   { key: 'collections', icon: 'bookmark', label: strings.profile.tabCollections },
   { key: 'places', icon: 'map-pin', label: strings.profile.tabPlaces },
@@ -112,6 +116,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const photos = useQuery(`profile-photos:${userId}:${viewer}`, () => getProfilePhotos(userId), Boolean(userId));
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
+  const scratch = useQuery(`profile-scratch:${userId}:${viewer}`, () => getScratchCells(userId), Boolean(userId));
   const refetchTrips = trips.refetch;
   const ownProfile = Boolean(viewer) && viewer === userId;
   // Coming back from a trip page or the editor: show the new photos and details without a spinner.
@@ -243,6 +248,7 @@ function ProfileScreen({ userId }: { userId: string }) {
   const own = user?.id === person.id;
   const links = visibleProfileLinks(person.links);
   const collectionRows = collections.data ?? [];
+  const seen = scratch.data ? formatPercent(scratchStats(scratch.data).percent) : null;
 
   const removeGuide = () => {
     const run = async () => {
@@ -346,6 +352,12 @@ function ProfileScreen({ userId }: { userId: string }) {
             ) : null}
           </View>
           {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
+          {seen ? (
+            <Pressable onPress={() => setTab('world')} accessibilityRole="button" style={styles.meta}>
+              <Icon name="globe" size={14} color={colors.text} />
+              <Text variant="smallStrong">{strings.scratch.seen(seen)}</Text>
+            </Pressable>
+          ) : null}
           <View style={styles.inline}>
             {person.home_city_name && person.home_city_slug ? (
               <Pressable onPress={() => router.push(`/${person.home_city_slug}`)} accessibilityRole="link" style={styles.meta}>
@@ -511,6 +523,16 @@ function ProfileScreen({ userId }: { userId: string }) {
             onOpen={setOpenPhoto}
           />
         )
+      ) : null}
+
+      {tab === 'world' ? (
+        <ScratchMapTab
+          cells={scratch.data ?? null}
+          loading={scratch.loading}
+          own={own}
+          name={person.display_name}
+          onExplore={() => router.push({ pathname: '/', params: { fog: 'mine', lat: '30', lng: '10', zoom: '1.5' } })}
+        />
       ) : null}
 
       {tab === 'travels' ? (
