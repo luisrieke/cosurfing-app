@@ -460,6 +460,12 @@ export const RE_NO_LAPTOP = /(no[\s-]laptops?|laptop[\s-]free|keine laptops|lapt
 export const RE_LAPTOP_OK = /(laptop[\s-]friendly|laptops? (?:are )?welcome|work[\s-]friendly|remote[\s-]work(?:er)?s? (?:welcome|friendly)|digital nomads? (?:welcome|friendly)|laptopfreundlich)/i;
 
 export function findLink(html: string, base: URL, pattern: RegExp): string | null {
+  return findLinks(html, base, pattern, 1)[0] ?? null;
+}
+
+/** Up to `max` distinct same-site links whose href or label matches `pattern`, in page order. */
+export function findLinks(html: string, base: URL, pattern: RegExp, max: number): string[] {
+  const out: string[] = [];
   for (const m of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)) {
     const href = m[1]!;
     const label = m[2]!.replace(/<[^>]+>/g, ' ');
@@ -469,12 +475,15 @@ export function findLink(html: string, base: URL, pattern: RegExp): string | nul
       if (u.hostname.replace(/^www\./, '') !== base.hostname.replace(/^www\./, '')) continue;
       if (!/^https?:$/.test(u.protocol) || /\.(pdf|jpg|png|zip)$/i.test(u.pathname)) continue;
       if (u.pathname === base.pathname) continue;
-      return u.toString();
+      u.hash = '';
+      const link = u.toString();
+      if (!out.includes(link)) out.push(link);
+      if (out.length >= max) break;
     } catch {
       // ignore malformed links
     }
   }
-  return null;
+  return out;
 }
 
 export async function runPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {

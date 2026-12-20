@@ -6,7 +6,7 @@ import { Button, Icon, type IconName, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { strings } from '@/lib/strings';
-import { inquiryFormParams, tallyUrl } from '@/lib/tally';
+import { type AvailabilityPlan, availabilityFormParams, type InquiryForm, inquiryFormParams, tallyUrl } from '@/lib/tally';
 import { colors, radius, spacing } from '@/lib/theme';
 
 export interface InquirySubject {
@@ -16,45 +16,64 @@ export interface InquirySubject {
   city?: string | null;
 }
 
+/** Tally URL and hidden fields of a request form. */
+export function inquiryFormUrl(
+  form: InquiryForm,
+  subject: InquirySubject,
+  user: { id: string; email?: string | null } | null,
+  plan?: AvailabilityPlan | null,
+): string {
+  return form === 'availability'
+    ? tallyUrl(env.availabilityFormUrl, availabilityFormParams(subject, user, plan))
+    : tallyUrl(env.reachOutFormUrl, inquiryFormParams(subject, user));
+}
+
 /**
- * The main way to contact a place, host or pop-up: a request form that reaches the Cosurfing team
- * first, so bookings stay in the app. Direct contact details sit behind `ContactDisclosure`.
+ * The main way to contact a place, host or pop-up: a request form. `reach_out` reaches the Cosurfing
+ * team first; `availability` (coworkings) goes straight to the venue's email with a copy to us.
+ * Direct contact details sit behind `ContactDisclosure`.
  */
 export function InquiryButton({
   subject,
+  form = 'reach_out',
+  plan,
   variant = 'primary',
   hint = true,
   style,
 }: {
   subject: InquirySubject;
+  form?: InquiryForm;
+  plan?: AvailabilityPlan | null;
   variant?: 'primary' | 'secondary';
   hint?: boolean;
   style?: ViewStyle;
 }) {
   const { user } = useAuth();
   const router = useRouter();
+  const copy = form === 'availability' ? strings.availability : strings.inquiry;
   const open = () => {
     if (Platform.OS === 'web') {
-      const { email: _email, user_id: _userId, ...params } = inquiryFormParams(subject, null);
-      router.push({ pathname: '/request', params: Object.fromEntries(Object.entries(params).filter(([, v]) => v)) });
+      const { email: _email, user_id: _userId, ...params } = availabilityFormParams(subject, null, plan);
+      const query = { ...params, form: form === 'availability' ? 'availability' : '' };
+      router.push({ pathname: '/request', params: Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
     } else {
-      void Linking.openURL(tallyUrl(env.reachOutFormUrl, inquiryFormParams(subject, user)));
+      void Linking.openURL(inquiryFormUrl(form, subject, user, plan));
     }
   };
   return (
     <View style={[styles.cta, style]}>
       <Button
-        title={strings.inquiry.cta}
+        title={copy.cta}
         icon="send"
         size="lg"
         variant={variant}
         fullWidth
         onPress={open}
-        accessibilityLabel={`${strings.inquiry.cta}: ${subject.name}`}
+        accessibilityLabel={`${copy.cta}: ${subject.name}`}
       />
       {hint ? (
         <Text variant="caption" tone="muted">
-          {strings.inquiry.hint}
+          {copy.hint}
         </Text>
       ) : null}
     </View>

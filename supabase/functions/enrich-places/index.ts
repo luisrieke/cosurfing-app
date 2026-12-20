@@ -19,6 +19,7 @@ import {
   findDayPass,
   findFlag,
   findLink,
+  findLinks,
   findMbps,
   htmlToText,
   isFailure,
@@ -37,6 +38,7 @@ import {
   SKIP_HOSTS,
   snippetAround,
 } from '../_shared/web.ts';
+import { findPlanPrices, type PriceKind } from '../_shared/prices.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -108,6 +110,9 @@ function extractFacts(html: string, url: string, category: Place['category']): F
   if (category === 'coworking' || category === 'active') {
     const dayPass = findDayPass(text, url);
     if (dayPass) facts.day_pass = dayPass;
+    const kinds: PriceKind[] = ['flex_desk_month', 'fixed_desk_month', 'private_office_month'];
+    if (!dayPass) kinds.push('day_pass');
+    Object.assign(facts, findPlanPrices(text, url, kinds));
   }
   const mbps = findMbps(text, url);
   if (mbps) facts.advertised_mbps = mbps;
@@ -143,6 +148,8 @@ type Contacts = Partial<Record<ContactField, { value: string; url: string }>>;
 
 const BAD_EMAIL = /(example\.(com|org)|domain\.com|email\.com|sentry|wixpress|\.(png|jpe?g|gif|webp|svg)$)/i;
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+const OBFUSCATED_AT = /\s*(?:\[at\]|\(at\)|\{at\}|\[ät\]|\(ät\)|\[@\]|\(@\))\s*/gi;
+const OBFUSCATED_DOT = /\s*(?:\[dot\]|\(dot\)|\{dot\}|\[punkt\]|\(punkt\)|\[\.\]|\(\.\))\s*/gi;
 const IG_RESERVED = new Set(['p', 'reel', 'reels', 'explore', 'stories', 'accounts', 'instagram', 'sharer']);
 
 function safeDecode(s: string): string {
@@ -213,7 +220,10 @@ function extractContacts(html: string, url: string): Contacts {
   }
 
   if (!out.email) {
-    for (const m of htmlToText(html).matchAll(EMAIL_RE)) {
+    // "info [at] example [dot] de", common on imprint pages.
+    const text = htmlToText(html);
+    const plain = text.replace(OBFUSCATED_AT, '@').replace(OBFUSCATED_DOT, '.');
+    for (const m of plain.matchAll(EMAIL_RE)) {
       const e = goodEmail(m[0]);
       if (e) {
         set('email', e);
@@ -226,10 +236,8 @@ function extractContacts(html: string, url: string): Contacts {
 
 const PRICING_LINK = /(pric|preise|tarif|membership|mitglied|plans|planes|precios|prezzi|pre[çc]os|rates|day-?pass|tagespass|hot-?desk|coworking)/i;
 const CONTACT_LINK = /(contact|kontakt|contacto|contatti|contato|impressum|imprint)/i;
-
-function findPricingLink(html: string, base: URL): string | null {
-  return findLink(html, base, PRICING_LINK);
-}
+const IMPRINT_LINK = /(impressum|imprint|mentions[\s-]?l[ée]gales|aviso[\s-]?legal|legal[\s-]?notice|note[\s-]?legali)/i;
+const MONTHLY_KEYS = ['flex_desk_month', 'fixed_desk_month', 'private_office_month'] as const;
 
 // ---------------------------------------------------------------------------
 // Job loop
@@ -305,9 +313,12 @@ async function enrichOne(
           error = `parked: ${new URL(page.url).hostname}`;
         } else {
           facts = extractFacts(page.text, page.url, place.category);
-          if ((place.category === 'coworking' || place.category === 'active') && (!facts.day_pass || !facts.advertised_mbps)) {
-            const link = findPricingLink(page.text, new URL(page.url));
-            if (link && allowedByRobots(rules, new URL(link))) {
+          const wantsPrices = () =>
+            !facts.day_pass || !facts.advertised_mbps || (place.category === 'coworking' && MONTHLY_KEYS.every((k) => !facts[k]));
+          if ((place.category === 'coworking' || place.category === 'active') && wantsPrices()) {
+            // Up to two pricing pages ("Preise", "Mitgliedschaft"): plans are often split over both.
+            for (const link of findLinks(page.text, new URL(page.url), PRICING_LINK, 2)) {
+              if (!wantsPrices() || !allowedByRobots(rules, new URL(link))) continue;
               const sub = await fetchText(link).catch(() => null);
               if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) {
                 const more = extractFacts(sub.text, sub.url, place.category);
@@ -316,8 +327,11 @@ async function enrichOne(
             }
           }
           contacts = extractContacts(page.text, page.url);
-          if (!contacts.email || !contacts.phone) {
-            const link = findLink(page.text, new URL(page.url), CONTACT_LINK);
+          const contactLinks = [findLink(page.text, new URL(page.url), CONTACT_LINK), findLink(page.text, new URL(page.url), IMPRINT_LINK)];
+          for (const link of [...new Set(contactLinks)]) {
+            if (contacts.email && contacts.phone) break;
+            // The imprint is only worth a request for the email address.
+            if (link === contactLinks[1] && link !== contactLinks[0] && contacts.email) break;
             if (link && allowedByRobots(rules, new URL(link))) {
               const sub = await fetchText(link).catch(() => null);
               if (sub && !isFailure(sub) && /html/i.test(sub.type || 'text/html')) {

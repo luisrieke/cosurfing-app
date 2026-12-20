@@ -13,6 +13,9 @@ export const env = {
     read('EXPO_PUBLIC_OWNER_FORM_URL', process.env.EXPO_PUBLIC_OWNER_FORM_URL) || 'https://tally.so/r/o9Djeb',
   reachOutFormUrl:
     read('EXPO_PUBLIC_REACHOUT_FORM_URL', process.env.EXPO_PUBLIC_REACHOUT_FORM_URL) || 'https://tally.so/r/BEpeY4',
+  /** "Check availability" on coworking pages; the booking-request edge function forwards it to the venue. */
+  availabilityFormUrl:
+    read('EXPO_PUBLIC_AVAILABILITY_FORM_URL', process.env.EXPO_PUBLIC_AVAILABILITY_FORM_URL) || 'https://tally.so/r/WJoVja',
 };
 
 export const isSupabaseConfigured = Boolean(env.supabaseUrl && env.supabaseAnonKey);

@@ -12,6 +12,7 @@ import { AddPhotos } from '@/components/place/AddPhotos';
 import { InviteToReview } from '@/components/place/InviteToReview';
 import { OwnerCta } from '@/components/place/OwnerCta';
 import { VenueOffersSection } from '@/components/place/VenueOffers';
+import { CoworkingPrices } from '@/components/place/CoworkingPrices';
 import { PlaceContact } from '@/components/place/PlaceContact';
 import { PlaceEvidence } from '@/components/place/PlaceEvidence';
 import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
@@ -541,6 +542,7 @@ export default function PlaceScreen() {
     });
   };
   const speedTest = <SpeedTestPanel placeId={place.id} onSaved={onTestSaved} />;
+  const pricesCard = place.category === 'coworking' && !forbidden ? <CoworkingPrices place={place} /> : null;
   const mobileSpeedTest = <SpeedTestPanel placeId={place.id} kind="mobile" countryCode={place.city.country_code} onSaved={onTestSaved} />;
 
   const testHistory = (kind: SpeedTestKind, count: number, empty: string) => {
@@ -778,6 +780,7 @@ export default function PlaceScreen() {
               ) : null}
 
               {!wide ? scoreCard : null}
+              {!wide && pricesCard ? <View style={styles.pricesNarrow}>{pricesCard}</View> : null}
               {!wide ? <Section title={strings.placeMap.title}>{mapPreview}</Section> : null}
 
               {!forbidden ? (
@@ -1130,6 +1133,7 @@ export default function PlaceScreen() {
 
             {wide ? (
               <View style={[styles.side, sticky.style]} onLayout={sticky.onLayout}>
+                {pricesCard}
                 {scoreCard}
                 {mapPreview}
                 {!forbidden ? speedTest : null}
@@ -1230,6 +1234,9 @@ const styles = StyleSheet.create({
   side: {
     width: 340,
     gap: spacing.lg,
+  },
+  pricesNarrow: {
+    marginTop: spacing.lg,
   },
   gallery: {
     borderRadius: radius.lg,

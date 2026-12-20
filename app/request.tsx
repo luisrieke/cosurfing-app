@@ -2,12 +2,12 @@ import Head from 'expo-router/head';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { inquiryFormUrl } from '@/components/Inquiry';
 import { TallyEmbed } from '@/components/TallyEmbed';
 import { Screen, Skeleton, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { env } from '@/lib/env';
 import { strings } from '@/lib/strings';
-import { inquiryFormParams, tallyUrl } from '@/lib/tally';
+import type { AvailabilityPlan } from '@/lib/tally';
 import { spacing } from '@/lib/theme';
 
 /**
@@ -16,9 +16,17 @@ import { spacing } from '@/lib/theme';
  * page's query string into the form.
  */
 export default function RequestScreen() {
-  const params = useLocalSearchParams<{ place_id?: string; place_slug?: string; place_name?: string; city?: string }>();
+  const params = useLocalSearchParams<{
+    place_id?: string;
+    place_slug?: string;
+    place_name?: string;
+    city?: string;
+    form?: string;
+    plan?: string;
+  }>();
   const { user, ready } = useAuth();
-  const s = strings.inquiry;
+  const form = params.form === 'availability' ? 'availability' : 'reach_out';
+  const s = form === 'availability' ? strings.availability : strings.inquiry;
   const name = params.place_name ?? '';
   const subject = { id: params.place_id ?? null, slug: params.place_slug ?? '', name, city: params.city ?? null };
 
@@ -30,7 +38,7 @@ export default function RequestScreen() {
       </Head>
       <TopBar title={s.cta} />
       {ready ? (
-        <TallyEmbed url={tallyUrl(env.reachOutFormUrl, inquiryFormParams(subject, user))} title={s.cta} />
+        <TallyEmbed url={inquiryFormUrl(form, subject, user, (params.plan as AvailabilityPlan | undefined) ?? null)} title={s.cta} />
       ) : (
         <View style={styles.loading}>
           <Skeleton height={20} width="40%" />

@@ -49,7 +49,10 @@ export function PlaceContact({ place, onSuggest }: { place: Place & { city: City
   return (
     <Section title={s.title}>
       <View style={styles.card}>
-        <InquiryButton subject={{ id: place.id, slug: place.slug, name: place.name, city: place.city.name }} />
+        <InquiryButton
+          subject={{ id: place.id, slug: place.slug, name: place.name, city: place.city.name }}
+          form={place.category === 'coworking' ? 'availability' : 'reach_out'}
+        />
         <ContactDisclosure onOpen={() => setRevealed(true)}>
           {!user ? (
             <SignupGate compact title={s.lockedTitle} body={s.lockedBody} />

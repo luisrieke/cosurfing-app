@@ -76,6 +76,10 @@ export interface WebFacts {
   day_pass?: WebFact<DayPassValue>;
   week_pass?: WebFact<DayPassValue>;
   month_pass?: WebFact<DayPassValue>;
+  /** Monthly prices a coworking lists on its website (enrich-places, _shared/prices.ts). */
+  flex_desk_month?: WebFact<DayPassValue>;
+  fixed_desk_month?: WebFact<DayPassValue>;
+  private_office_month?: WebFact<DayPassValue>;
   advertised_mbps?: WebFact<number>;
   phone_booths?: WebFact<true>;
   meeting_rooms?: WebFact<true>;

@@ -29,6 +29,12 @@ export function placeFormParams(
   return inquiryFormParams({ id: place.id, slug: place.slug, name: place.name, city: place.city.name }, user);
 }
 
+/** Which request form a button opens: the general one to the Cosurfing team, or availability at a coworking. */
+export type InquiryForm = 'reach_out' | 'availability';
+
+/** Answer options of "What are you looking for?" in the availability form; `plan` preselects one. */
+export type AvailabilityPlan = 'Day pass' | 'Flex desk' | 'Fixed desk' | 'Private office' | 'Meeting room';
+
 /**
  * Hidden fields of the reach-out form. `slug` is the page path for organizers and pop-ups
  * (`organizers/…`, `retreat/…`), which have no place id.
@@ -45,4 +51,13 @@ export function inquiryFormParams(
     user_id: user?.id ?? '',
     email: user?.email ?? '',
   };
+}
+
+/** The availability form takes the reach-out fields plus the preselected plan. */
+export function availabilityFormParams(
+  subject: { id?: string | null; slug: string; name: string; city?: string | null },
+  user: { id: string; email?: string | null } | null,
+  plan?: AvailabilityPlan | null,
+): Record<string, string> {
+  return { ...inquiryFormParams(subject, user), plan: plan ?? '' };
 }
