@@ -3,11 +3,13 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { CheckIns } from '@/components/CheckIns';
 import { RankedPlaceRow } from '@/components/city/RankedPlaceRow';
-import { LaptopHoursCard, OpeningHoursCard } from '@/components/hours';
+import { HoursCard } from '@/components/hours';
 import { InquiryButton } from '@/components/Inquiry';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { AddPhotos } from '@/components/place/AddPhotos';
+import { InviteToReview } from '@/components/place/InviteToReview';
 import { OwnerCta } from '@/components/place/OwnerCta';
 import { VenueOffersSection } from '@/components/place/VenueOffers';
 import { PlaceContact } from '@/components/place/PlaceContact';
@@ -21,6 +23,7 @@ import {
   FactTable,
   MeetingRoomsCard,
   MenuGallery,
+  MenuPriceList,
   OfferList,
   RatingDistribution,
   ScoreBreakdownCard,
@@ -33,6 +36,7 @@ import {
   mobileFacts,
   showMeetingRooms,
   wifiFacts,
+  type FactVoting,
 } from '@/components/place/PlaceSections';
 import { ReviewItem, Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
@@ -44,8 +48,9 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SaveButton } from '@/components/SaveButton';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
-import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text } from '@/components/ui';
+import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text, Toast } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
@@ -53,6 +58,7 @@ import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
+import { factVotes } from '@/lib/factVotes';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import { retreatRatingAverage } from '@/lib/retreats';
 import {
@@ -75,6 +81,7 @@ import {
   getPlaceBySlug,
   getPlaceEvidence,
   getPlaceFacts,
+  getMenuPrices,
   getPlaceMenus,
   getPlaceOffers,
   getPlacePhotos,
@@ -161,8 +168,11 @@ export default function PlaceScreen() {
   const reviewsQuery = useQuery(`reviews:${place?.id}:${gateKey}`, () => getPlaceReviews(place!.id), enabled);
   const popUpReviewsQuery = useQuery(`place-retreat-reviews:${place?.id}:${gateKey}`, () => getPlaceRetreatReviews(place!.id), enabled);
   const factsQuery = useQuery(`facts:${place?.id}:${gateKey}`, () => getPlaceFacts(place!.id), enabled);
+  const factVoting = useFactVoting(place?.id, factsQuery.setData, factsQuery.refetch);
+  const [voteSection, setVoteSection] = useState<'hard' | 'venue'>('hard');
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
+  const menuPricesQuery = useQuery(`menu-prices:${place?.id}`, () => getMenuPrices(place!.id), enabled);
   const wifiNotesQuery = useQuery(`wifi-notes:${place?.id}:${gateKey}`, () => getPlaceWifiNotes(place!.id), enabled);
   const statsQuery = useQuery(`stats:${place?.id}:${gateKey}`, () => getPlaceRatingStats(place!.id), enabled && Boolean(user));
   const testsQuery = useQuery(`tests:${place?.id}:${gateKey}`, () => getPlaceSpeedTests(place!.id), enabled && Boolean(user));
@@ -336,6 +346,25 @@ export default function PlaceScreen() {
   const webFacts = place.web_facts ?? {};
   const venueFacts = summarizeFacts(webFacts, factsQuery.data ?? []);
   const access = effectiveAccess(place.access, venueFacts);
+  const hardFactLines = hardFacts(place, venueFacts);
+  const hardFactsPending = hardFactLines.some((l) => l.vote && factVotes(factsQuery.data ?? [], l.vote.key).minePending);
+  const voteFrom = (section: 'hard' | 'venue'): FactVoting['onVote'] =>
+    canReview
+      ? (key, value) => {
+          setVoteSection(section);
+          if (user) factVoting.vote(key, value);
+          else requireUser(selfHref);
+        }
+      : undefined;
+  const voteStatus = (section: 'hard' | 'venue') =>
+    voteSection === section && (factVoting.status === 'saving' || factVoting.status === 'saved') ? (
+      <View style={styles.voteStatus}>
+        {factVoting.status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
+        <Text variant="caption" style={{ color: factVoting.status === 'saved' ? colors.success : colors.textMuted }}>
+          {factVoting.status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
+        </Text>
+      </View>
+    ) : null;
   const accessNote = access === place.access ? place.access_note : null;
   const listingHours = hoursText(place, venueFacts);
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
@@ -753,8 +782,34 @@ export default function PlaceScreen() {
 
               {!forbidden ? (
                 <>
-                  <Section title={strings.place.hardFacts}>
-                    <FactTable lines={hardFacts(place, venueFacts)} onHelp={canReview ? goReview : undefined} />
+                  <Section
+                    title={strings.place.hardFacts}
+                    right={voteStatus('hard') ?? undefined}
+                  >
+                    <View style={styles.hardFacts}>
+                      {canReview ? (
+                        <Text variant="caption" tone="muted">
+                          {strings.place.hardFactsHint}
+                        </Text>
+                      ) : null}
+                      <FactTable
+                        lines={hardFactLines}
+                        onHelp={canReview ? goReview : undefined}
+                        voting={{
+                          entries: factsQuery.data ?? [],
+                          onVote: voteFrom('hard'),
+                        }}
+                      />
+                      {factVoting.status === 'error' && voteSection === 'hard' ? (
+                        <Text variant="caption" tone="danger">
+                          {strings.place.hardFactsError}
+                        </Text>
+                      ) : hardFactsPending ? (
+                        <Text variant="caption" tone="muted">
+                          {strings.place.hardFactsPending}
+                        </Text>
+                      ) : null}
+                    </View>
                   </Section>
 
                   <VenueOffersSection key={place.id} placeId={place.id} />
@@ -768,7 +823,7 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
-                      <OpeningHoursCard
+                      <HoursCard
                         hours={place.hours}
                         status={place.hours_status}
                         source={place.hours_source}
@@ -776,20 +831,12 @@ export default function PlaceScreen() {
                         text={listingHours}
                         timezone={place.city.timezone}
                         now={now}
-                        onAdd={canReview && hoursPhotos.length === 0 ? goHours : undefined}
+                        laptop={place.laptop_hours}
+                        laptopSource={place.laptop_source}
+                        category={place.category}
+                        rules={place.laptop_rules}
+                        onAdd={canReview ? goHours : undefined}
                       />
-                      {!coliving ? (
-                        <LaptopHoursCard
-                          laptop={place.laptop_hours}
-                          source={place.laptop_source}
-                          hours={place.hours}
-                          category={place.category}
-                          timezone={place.city.timezone}
-                          now={now}
-                          rules={place.laptop_rules}
-                          onAdd={canReview ? goHours : undefined}
-                        />
-                      ) : null}
                       {hoursPhotos.length > 0 ? (
                         <View style={styles.hoursPhotos}>
                           <Text variant="smallStrong">{strings.hours.photos}</Text>
@@ -863,20 +910,25 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
-                      {venueFacts.length > 0 ? (
-                        <VenueFactsList
-                          facts={venueFacts}
-                          web={webFacts}
-                          pendingNote={
-                            (factsQuery.data ?? []).some(
-                              (f) => f.is_own && (f.status === 'pending' || f.status === 'rejected' || f.pending_value != null || f.pending_delete),
-                            )
-                              ? strings.place.factsPending
-                              : null
-                          }
-                        />
+                      <VenueFactsList
+                        facts={venueFacts}
+                        web={webFacts}
+                        category={place.category}
+                        voting={{ entries: factsQuery.data ?? [], onVote: voteFrom('venue') }}
+                        pendingNote={
+                          (factsQuery.data ?? []).some(
+                            (f) => f.is_own && (f.status === 'pending' || f.status === 'rejected' || f.pending_value != null || f.pending_delete),
+                          )
+                            ? strings.place.factsPending
+                            : null
+                        }
+                      />
+                      {voteSection === 'venue' && factVoting.status === 'error' ? (
+                        <Text variant="caption" tone="danger">
+                          {strings.place.hardFactsError}
+                        </Text>
                       ) : (
-                        <Text tone="muted">{strings.place.noVenueFacts}</Text>
+                        voteStatus('venue')
                       )}
                     </Section>
                   ) : null}
@@ -890,6 +942,7 @@ export default function PlaceScreen() {
                         ) : undefined
                       }
                     >
+                      {menuPricesQuery.data?.length ? <MenuPriceList reads={menuPricesQuery.data} /> : null}
                       {menus.length > 0 ? (
                         <MenuGallery menus={menus} onDelete={removeMenu} canDelete={(m) => m.is_own || isAdmin} />
                       ) : (
@@ -924,6 +977,8 @@ export default function PlaceScreen() {
                   <Section title={strings.place.scoreTitle}>
                     <ScoreBreakdownCard place={place} />
                   </Section>
+
+                  <CheckIns target={{ placeId: place.id }} disabled={!canReview} />
 
                   <PlaceRetreatReviews reviews={popUpReviews} signedIn={Boolean(user)} />
 
@@ -976,6 +1031,9 @@ export default function PlaceScreen() {
                             />
                           ))}
                         </View>
+                        {user && ownReview && canReview ? (
+                          <InviteToReview slug={place.slug} placeName={place.name} inviterId={user.id} compact />
+                        ) : null}
                         <TransparencyLink label={strings.legal.reviewChecks} />
                       </View>
                     )}
@@ -1092,11 +1150,20 @@ export default function PlaceScreen() {
           void dismissInterstitial();
         }}
       />
+      <Toast message={factVoting.status === 'saved' ? strings.place.hardFactsSavedToast : null} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  hardFacts: {
+    gap: spacing.sm,
+  },
+  voteStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   root: {
     flex: 1,
   },

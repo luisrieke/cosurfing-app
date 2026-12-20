@@ -15,13 +15,22 @@ import {
   rankingWhere,
   slugForCategory,
 } from '../../src/lib/rankingCategories.ts';
+import {
+  COLLECTION_INDEX_MIN_PLACES,
+  collectionSeoDescription,
+  collectionSeoTitle,
+  collectionWhere,
+} from '../../src/lib/collections.ts';
+import { firstName, inviterFromSegment, tokenFromSegment } from '../../src/lib/invites.ts';
+import { postKeyFromSegment } from '../../src/lib/posts.ts';
+import { formatTripDates, tripPlace } from '../../src/lib/social.ts';
 
 // The site is a client-rendered SPA, so crawlers and link-preview bots (Google, Instagram, WhatsApp,
 // iMessage, Slack, ...) first see the static index.html. This swaps its default title, description and
 // image for the page behind the URL, adds a canonical link and JSON-LD, and puts the ranked list into
 // #root as plain HTML. The app replaces that HTML with the same content when it starts.
 
-const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat']);
+const APP_ROUTES = new Set(['cities', 'map', 'welcome', 'suggest', 'terms', 'admin', 'account', 'auth', 'waitlist', 'place', 'rankings', 'u', 'country', 'area', 'retreat', 'organizers', 'collections', 'post']);
 const LOOKUP_TIMEOUT_MS = 1500;
 const LIST_SIZE = 30;
 
@@ -126,7 +135,12 @@ function route(segments: string[]): Lookup | null {
   if (segments.length === 1 && first === 'rankings') return rankingsHubMeta;
   if (segments.length === 2 && first === 'rankings') return (api, origin) => globalRankingMeta(api, origin, second!);
   if (segments.length === 2 && first === 'place') return (api) => placeMeta(api, second!);
+  if (segments.length === 4 && first === 'place' && segments[2] === 'invite') return (api) => inviteMeta(api, second!, segments[3]!);
+  if (segments.length === 3 && first === 'trip' && second === 'join') return (api) => tripJoinMeta(api, segments[2]!);
   if (segments.length === 2 && first === 'retreat') return (api, origin) => retreatMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'organizers') return (api, origin) => organizerMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'collections') return (api, origin) => collectionMeta(api, origin, second!);
+  if (segments.length === 2 && first === 'post') return (api) => postMeta(api, second!);
   if (first === 'country' && segments.length === 2) return (api, origin) => countryMeta(api, origin, second!, null);
   if (first === 'country' && segments.length === 3) {
     const countryCategory = categoryFromSlug(segments[2]);
@@ -381,13 +395,22 @@ async function areaMeta(api: Api, origin: string, slug: string, category: Ranked
   };
 }
 
-async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+async function publishedPlace(api: Api, slug: string): Promise<PlaceRow | null> {
   const [place] = await api.rest<PlaceRow>(
     'places?select=name,description,city:cities(name,cover_url),place_photos(preview_path)' +
       `&slug=eq.${encodeURIComponent(slug)}&status=eq.published` +
       '&place_photos.status=eq.approved&place_photos.order=sort_order.asc&place_photos.limit=1&limit=1',
   );
+  return place ?? null;
+}
+
+async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
+  const place = await publishedPlace(api, slug);
   if (!place) return null;
+  return placeRowMeta(place);
+}
+
+function placeRowMeta(place: PlaceRow): Meta {
   const cityName = place.city?.name ?? '';
   const photo = place.place_photos[0]?.preview_path;
   const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
@@ -400,6 +423,44 @@ async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
       ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}`
       : (place.city?.cover_url ?? null),
     imageAlt: place.name,
+  };
+}
+
+// Link previews of invite links: "<name> invited you to review <place>" in the WhatsApp group.
+async function inviteMeta(api: Api, slug: string, segment: string): Promise<Meta | null> {
+  const inviterId = inviterFromSegment(segment);
+  const [place, inviter] = await Promise.all([
+    publishedPlace(api, slug),
+    inviterId
+      ? api.rpc<{ display_name: string | null }[]>('get_public_profile', { p_user: inviterId }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+  if (!place) return notFound();
+  const fullName = inviter[0]?.display_name?.trim();
+  const name = fullName ? firstName(fullName) : null;
+  return {
+    ...placeRowMeta(place),
+    title: name ? `${name} invited you to review ${place.name}` : `You’re invited to review ${place.name}`,
+    description: `Worked from ${place.name}? Add your rating on Cosurfing and help other remote workers find a good place to work. Takes a minute.`,
+    noindex: true,
+  };
+}
+
+// Link previews of trip invite links: "<name> invited you on a trip to <place>" in the group chat.
+async function tripJoinMeta(api: Api, segment: string): Promise<Meta | null> {
+  const token = tokenFromSegment(segment);
+  if (!token) return notFound();
+  type Row = { name: string; country_name: string | null; starts_on: string; ends_on: string | null; note: string | null; inviter_name: string; member_count: number };
+  const [trip] = await api.rpc<Row[]>('get_trip_invite', { p_token: token }).catch(() => []);
+  if (!trip) return notFound();
+  const place = tripPlace(trip);
+  const going = trip.member_count === 1 ? '1 person is going' : `${trip.member_count} people are going`;
+  return {
+    title: `${firstName(trip.inviter_name)} invited you on a trip to ${place}`,
+    description: `${formatTripDates(trip.starts_on, trip.ends_on)} · ${going}. ${trip.note ? `${trip.note} · ` : ''}Join the trip on Cosurfing.`,
+    image: null,
+    imageAlt: '',
+    noindex: true,
   };
 }
 
@@ -452,6 +513,242 @@ async function retreatMeta(api: Api, origin: string, slug: string): Promise<Meta
         ...(retreat.organizer ? { organizer: { '@type': 'Organization', name: retreat.organizer, ...(retreat.url ? { url: retreat.url } : {}) } } : {}),
       },
     ],
+  };
+}
+
+interface OrganizerRow {
+  slug: string;
+  name: string;
+  description: string | null;
+  website: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  linkedin: string | null;
+  logo_url: string | null;
+  places: { place: { slug: string; name: string; category: string; status: string; city: { name: string } | null } | null }[];
+  retreats: { slug: string; name: string; location_name: string; starts_on: string; ends_on: string }[];
+}
+
+const CATEGORY_NOUN: Record<string, string> = {
+  cafe: 'café',
+  coworking: 'coworking',
+  coliving: 'coliving',
+  active: 'active space',
+  hotel: 'hotel lobby',
+};
+
+async function organizerMeta(api: Api, origin: string, slug: string): Promise<Meta | null> {
+  const [org] = await api.rest<OrganizerRow>(
+    'retreat_organizers?select=slug,name,description,website,instagram,facebook,linkedin,logo_url,' +
+      'places:retreat_organizer_places(place:places(slug,name,category,status,city:cities(name))),' +
+      'retreats(slug,name,location_name,starts_on,ends_on)' +
+      `&slug=eq.${encodeURIComponent(slug)}&retreats.published=eq.true&retreats.order=starts_on.desc&limit=1`,
+  );
+  if (!org) return notFound();
+  const today = new Date().toISOString().slice(0, 10);
+  const places = org.places
+    .map((p) => p.place)
+    .filter((p): p is NonNullable<typeof p> => p !== null && p.status === 'published')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const upcoming = org.retreats.filter((r) => r.ends_on >= today).reverse();
+  const past = org.retreats.filter((r) => r.ends_on < today);
+  const cities = [...new Set(places.map((p) => p.city?.name).filter((c): c is string => Boolean(c)))];
+  const kinds = [...new Set(places.map((p) => CATEGORY_NOUN[p.category] ?? p.category))];
+
+  const what = [kinds.length > 0 ? `${kinds.join(' and ')} spaces` : null, org.retreats.length > 0 ? 'pop-ups for remote workers' : null]
+    .filter(Boolean)
+    .join(' and ');
+  const where = cities.length > 0 ? ` in ${cities.slice(0, 3).join(', ')}` : '';
+  const description =
+    org.description ??
+    `${org.name} runs ${what || 'places for remote workers'}${where}. Upcoming dates, places and reviews from remote workers on Cosurfing.`;
+  const titleSuffix = upcoming.length > 0 ? 'Pop-ups, dates & reviews' : places.length > 0 ? 'Places & reviews' : 'Pop-ups & reviews';
+  const dates = (r: { starts_on: string; ends_on: string }) => (r.starts_on === r.ends_on ? r.starts_on : `${r.starts_on} – ${r.ends_on}`);
+  const retreatList = (list: typeof upcoming) =>
+    `<ul>${list
+      .map((r) => `<li><a href="/retreat/${attr(r.slug)}">${esc(r.name)}</a> · ${esc(`${dates(r)} · ${r.location_name}`)}</li>`)
+      .join('')}</ul>`;
+  const sections = [
+    places.length > 0
+      ? `<h2>Places</h2><ul>${places
+          .map((p) => `<li><a href="/place/${attr(p.slug)}">${esc(p.name)}</a>${p.city ? ` · ${esc(p.city.name)}` : ''}</li>`)
+          .join('')}</ul>`
+      : '',
+    upcoming.length > 0 ? `<h2>Upcoming pop-ups</h2>${retreatList(upcoming)}` : '',
+    past.length > 0 ? `<h2>Past pop-ups</h2>${retreatList(past)}` : '',
+    org.website ? `<p><a href="${attr(org.website)}" rel="nofollow noopener">${esc(org.website)}</a></p>` : '',
+  ];
+  const sameAs = [
+    org.website,
+    org.instagram ? `https://www.instagram.com/${org.instagram}/` : null,
+    org.facebook ? `https://www.facebook.com/${org.facebook}` : null,
+    org.linkedin ? `https://www.linkedin.com/company/${org.linkedin}/` : null,
+  ].filter((x): x is string => Boolean(x));
+  const logo = org.logo_url ? (org.logo_url.startsWith('/') ? `${origin}${org.logo_url}` : org.logo_url) : null;
+
+  return {
+    title: `${org.name} · ${titleSuffix} · Cosurfing`,
+    description,
+    // Logos are square; the 1200x630 link-preview crop would cut them, so previews keep the default image.
+    image: null,
+    imageAlt: org.name,
+    body: page(org.name, description, sections),
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: org.name,
+        description,
+        url: `${origin}/organizers/${org.slug}`,
+        ...(logo ? { logo } : {}),
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+        ...(upcoming.length > 0
+          ? {
+              event: upcoming.map((r) => ({
+                '@type': 'Event',
+                name: r.name,
+                startDate: r.starts_on,
+                endDate: r.ends_on,
+                url: `${origin}/retreat/${r.slug}`,
+                eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+                location: { '@type': 'Place', name: r.location_name, address: r.location_name },
+              })),
+            }
+          : {}),
+      },
+      breadcrumbs(origin, [[org.name, `/organizers/${org.slug}`]]),
+    ],
+  };
+}
+
+interface CollectionRow {
+  slug: string;
+  title: string;
+  description: string | null;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+  owner: { id: string; display_name: string };
+  places: {
+    slug: string;
+    name: string;
+    category: string;
+    address: string | null;
+    lat: number;
+    lng: number;
+    city_name: string;
+    city_slug: string;
+    country_name: string;
+    work_score: number;
+    review_count: number;
+    download_median_mbps: number | null;
+    cover_preview_path: string | null;
+    note: string | null;
+  }[];
+}
+
+async function collectionMeta(api: Api, origin: string, slug: string): Promise<Meta | null> {
+  const collection = await api.rpc<CollectionRow | null>('get_collection', { p_slug: slug });
+  if (!collection) return notFound();
+  const { places } = collection;
+  const where = collectionWhere(places);
+  const h1 = collection.title;
+  const title = collectionSeoTitle(collection.title, where);
+  const description = collection.description ?? collectionSeoDescription(places.length, where, collection.owner.display_name);
+  const url = `${origin}/collections/${collection.slug}`;
+  const cover = places.find((p) => p.cover_preview_path)?.cover_preview_path;
+  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  const cities = [...new Map(places.map((p) => [p.city_slug, p])).values()];
+  const items = places
+    .map((p) => {
+      const facts = [
+        `${p.city_name}, ${p.country_name}`,
+        Number(p.work_score) > 0 ? `Work score ${Number(p.work_score).toFixed(1)}/10` : null,
+        p.download_median_mbps !== null ? `${Math.round(Number(p.download_median_mbps))} Mbps Wi‑Fi` : null,
+        p.review_count > 0 ? `${p.review_count} ${p.review_count === 1 ? 'review' : 'reviews'}` : null,
+      ].filter(Boolean) as string[];
+      return `<li><a href="/place/${attr(p.slug)}">${esc(p.name)}</a> · ${esc(facts.join(' · '))}${p.note ? `<p>${esc(p.note)}</p>` : ''}</li>`;
+    })
+    .join('');
+  return {
+    title: `${title} · Cosurfing`,
+    description,
+    image: cover ? `${supabaseUrl}/storage/v1/object/public/place-previews/${cover.split('/').map(encodeURIComponent).join('/')}` : null,
+    imageAlt: collection.title,
+    noindex: collection.hidden || places.length < COLLECTION_INDEX_MIN_PLACES,
+    body: page(h1, description, [
+      `<p>Curated by <a href="/u/${attr(collection.owner.id)}">${esc(collection.owner.display_name)}</a> · ${places.length} ${places.length === 1 ? 'place' : 'places'}</p>`,
+      places.length ? `<ol>${items}</ol>` : '<p>No places in this collection yet.</p>',
+      cities.length
+        ? `<h2>More places to work</h2><ul>${cities
+            .map((p) => `<li><a href="/${attr(p.city_slug)}">${esc(`Best places to work in ${p.city_name}`)}</a></li>`)
+            .join('')}</ul>`
+        : '',
+    ]),
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: collection.title,
+        description,
+        url,
+        datePublished: collection.created_at,
+        dateModified: collection.updated_at,
+        author: { '@type': 'Person', name: collection.owner.display_name, url: `${origin}/u/${collection.owner.id}` },
+        mainEntity: {
+          '@type': 'ItemList',
+          name: collection.title,
+          numberOfItems: places.length,
+          itemListOrder: 'https://schema.org/ItemListUnordered',
+          itemListElement: places.map((p, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            url: `${origin}/place/${p.slug}`,
+            name: p.name,
+          })),
+        },
+      },
+      breadcrumbs(origin, [
+        [collection.owner.display_name, `/u/${collection.owner.id}`],
+        [collection.title, `/collections/${collection.slug}`],
+      ]),
+    ],
+  };
+}
+
+interface FeedPostRow {
+  place_name: string | null;
+  city_name: string | null;
+  country_name: string | null;
+  retreat_name: string | null;
+  retreat_location: string | null;
+  photos: { preview_path: string }[] | null;
+  review: { rating: number } | null;
+}
+
+// Link previews of feed posts sent via WhatsApp & co. Crawlers are signed out, so
+// get_feed_post returns the post anonymously (no author, no review text), which is all the preview shows.
+async function postMeta(api: Api, segment: string): Promise<Meta | null> {
+  const key = postKeyFromSegment(segment);
+  if (!key) return notFound();
+  const [post] = await api.rpc<FeedPostRow[]>('get_feed_post', { p_post: key });
+  if (!post) return notFound();
+  const name = post.place_name ?? post.retreat_name ?? 'A place to work';
+  const where = post.place_name ? [post.city_name, post.country_name].filter(Boolean).join(', ') : (post.retreat_location ?? '');
+  const photos = post.photos ?? [];
+  const facts = [
+    post.review ? `Rated ${post.review.rating}/5` : null,
+    photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : null,
+  ].filter(Boolean) as string[];
+  const description = `${facts.length ? `${facts.join(' · ')} by a remote worker` : 'Shared by a remote worker'}${where ? ` · ${where}` : ''}. See it on Cosurfing.`;
+  const photo = photos[0]?.preview_path;
+  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  return {
+    title: `${name} on Cosurfing`,
+    description,
+    image: photo ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}` : null,
+    imageAlt: name,
+    noindex: true,
   };
 }
 
@@ -568,7 +865,7 @@ function injectMeta(html: string, meta: Meta, url: URL): string {
 }
 
 export const config: Config = {
-  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/retreat/:slug', '/free-coffee/terms'],
+  path: ['/cities', '/rankings', '/rankings/:category', '/country/:country', '/country/:country/:category', '/:city', '/:city/:category', '/place/:slug', '/place/:slug/invite/:user', '/trip/join/:token', '/retreat/:slug', '/organizers/:slug', '/collections/:slug', '/post/:key', '/free-coffee/terms'],
   method: ['GET'],
   onError: 'bypass',
   cache: 'manual',

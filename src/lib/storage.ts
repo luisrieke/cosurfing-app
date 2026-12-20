@@ -9,6 +9,7 @@ export const AVATAR_BUCKET = 'avatars';
 export const MENU_BUCKET = 'place-menus';
 export const WIFI_BUCKET = 'place-wifi';
 export const CITY_COVER_BUCKET = 'city-covers';
+export const TRIP_PHOTO_BUCKET = 'trip-photos';
 
 export function previewUrl(path: string): string {
   return `${env.supabaseUrl}/storage/v1/object/public/${PREVIEW_BUCKET}/${path}`;
@@ -50,6 +51,11 @@ export async function signedWifiUrls(paths: string[]): Promise<Map<string, strin
   return signedUrls(WIFI_BUCKET, paths, 3600, false);
 }
 
+/** Trip photos are only readable for signed-in members (they show where someone travels), so their URLs are never persisted. */
+export async function signedTripPhotoUrls(paths: string[]): Promise<Map<string, string>> {
+  return signedUrls(TRIP_PHOTO_BUCKET, paths, 3600, false);
+}
+
 interface SignedEntry {
   url: string;
   expiresAt: number;
@@ -59,6 +65,11 @@ const PERSIST_KEY = 'signed-photo-urls-v1';
 const MAX_PERSISTED = 1000;
 /** A URL that expires sooner than this is re-signed, so an open page never ends up with a dead image. */
 const MIN_REMAINING_MS = 30 * 60 * 1000;
+
+// Storage checks the read policy per object, and a batch takes far longer than its size suggests
+// (5 paths about 0.4 s, 20 about 4.7 s, 60 about 10 s), so paths go out in small parallel batches.
+const SIGN_BATCH = 5;
+const SIGN_CONCURRENCY = 6;
 
 const signedCache = new Map<string, SignedEntry>();
 let persistedLoaded: Promise<void> | null = null;
@@ -98,14 +109,24 @@ async function signedUrls(bucket: string, paths: string[], expiresIn: number, pe
   if (missing.length === 0) return map;
 
   const expiresAt = Date.now() + expiresIn * 1000;
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrls(missing, expiresIn);
-  if (error || !data) return map;
-  for (const item of data) {
-    if (!item.path || !item.signedUrl || item.error) continue;
-    map.set(item.path, item.signedUrl);
-    signedCache.delete(`${bucket}/${item.path}`);
-    signedCache.set(`${bucket}/${item.path}`, { url: item.signedUrl, expiresAt });
-  }
+  const client = supabase;
+  const batches: string[][] = [];
+  for (let i = 0; i < missing.length; i += SIGN_BATCH) batches.push(missing.slice(i, i + SIGN_BATCH));
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++]!;
+      const { data, error } = await client.storage.from(bucket).createSignedUrls(batch, expiresIn);
+      if (error || !data) continue;
+      for (const item of data) {
+        if (!item.path || !item.signedUrl || item.error) continue;
+        map.set(item.path, item.signedUrl);
+        signedCache.delete(`${bucket}/${item.path}`);
+        signedCache.set(`${bucket}/${item.path}`, { url: item.signedUrl, expiresAt });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(SIGN_CONCURRENCY, batches.length) }, worker));
   if (persist) savePersisted();
   return map;
 }

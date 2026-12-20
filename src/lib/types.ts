@@ -15,7 +15,7 @@ export type WifiCommunityValue = 'yes' | 'unreliable' | 'no';
 export type PowerValue = 'plenty' | 'some' | 'none' | 'unknown';
 export type FocusValue = 'great' | 'okay' | 'poor' | 'unknown';
 export type CallsValue = 'yes' | 'limited' | 'no' | 'unknown';
-export type InternetFeeValue = 'no' | 'yes' | 'customers' | 'unknown';
+export type InternetFeeValue = 'no' | 'signup' | 'customers' | 'yes' | 'unknown';
 export type YesNoUnknown = 'yes' | 'no' | 'unknown';
 /** How easy it is to get in: for everyone, after registering, or members only. */
 export type PlaceAccess = 'open' | 'registration' | 'on_request' | 'application' | 'members' | 'unknown';
@@ -156,6 +156,21 @@ export interface PlaceMenu {
   is_own: boolean;
   created_at: string;
   status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface MenuPriceItem {
+  section: string | null;
+  name: string;
+  price: number;
+  note: string | null;
+}
+
+/** Row of `place_menu_prices`: the prices read from one menu photo. */
+export interface MenuPrices {
+  menu_id: string;
+  currency: string;
+  items: MenuPriceItem[];
+  read_at: string;
 }
 
 /** Row of `get_place_wifi_notes`; content and author are `null` for visitors without an account. */
@@ -559,9 +574,9 @@ export interface ReviewInput {
 }
 
 /** Where a review was started, to see which prompts lead to reviews. */
-export type ReviewSource = 'form' | 'quick' | 'welcome' | 'email_prompt' | 'email_live' | 'venue';
+export type ReviewSource = 'form' | 'quick' | 'welcome' | 'email_prompt' | 'email_live' | 'venue' | 'invite';
 
-const REVIEW_SOURCES: readonly string[] = ['form', 'quick', 'welcome', 'email_prompt', 'email_live', 'venue'];
+const REVIEW_SOURCES: readonly string[] = ['form', 'quick', 'welcome', 'email_prompt', 'email_live', 'venue', 'invite'];
 
 export function isReviewSource(value: unknown): value is ReviewSource {
   return typeof value === 'string' && REVIEW_SOURCES.includes(value);
@@ -584,7 +599,17 @@ export interface Profile {
   onboarded_at: string | null;
   /** Opted in to "How was X?" and the monthly impact email. */
   email_nudges: boolean;
+  bio: string | null;
+  relationship_status: RelationshipStatus | null;
+  links: ProfileLinks;
 }
+
+export type RelationshipStatus = 'single' | 'relationship' | 'engaged' | 'married' | 'open' | 'complicated';
+
+export type ProfileLinkKey = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x' | 'website';
+
+/** Handles or URLs as the member typed them; see src/lib/social.ts for turning them into links. */
+export type ProfileLinks = Partial<Record<ProfileLinkKey, string>>;
 
 export interface PublicProfile {
   id: string;
@@ -598,6 +623,166 @@ export interface PublicProfile {
   /** Only true for admins, and only when auto-publish was turned off. */
   guide_revoked: boolean;
   first_review_count: number;
+  bio: string | null;
+  relationship_status: RelationshipStatus | null;
+  links: ProfileLinks;
+  home_city_name: string | null;
+  home_city_slug: string | null;
+  joined_at: string | null;
+  /** Likes on all of the member's approved photos. */
+  like_count: number;
+  trip_count: number;
+  /** Countries of trips that already started. */
+  country_count: number;
+  collection_count: number;
+}
+
+/** A travel a member made, plans or joined; only returned to signed-in visitors. */
+export interface ProfileTrip {
+  id: string;
+  /** Who created the trip; only they edit its details. */
+  user_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  lat: number | null;
+  lng: number | null;
+  /** The nearest Cosurfing city, when there is one within ~40 km. */
+  city_slug: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  photos: TripPhoto[];
+  /** Where they stay or work on the trip, e.g. a coliving. */
+  places: TripPlace[];
+  /** Who runs what they join there, e.g. a pop-up organizer. */
+  organizers: TripOrganizer[];
+  /** The owner first, then members who joined, then pending invites (only shown to people on the trip). */
+  members: TripMember[];
+}
+
+export interface TripMember {
+  id: string;
+  name: string;
+  avatar_path: string | null;
+  status: 'owner' | 'accepted' | 'invited';
+}
+
+/** A pending invite of the viewer onto someone's trip. */
+export interface TripInvite {
+  id: string;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  user_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+  invited_by: string | null;
+  invited_by_name: string;
+  invited_by_avatar_path: string | null;
+  invited_at: string;
+}
+
+/** An invite sent to an email address that nobody joined with yet. */
+export interface TripEmailInvite {
+  id: string;
+  email: string;
+  invited_by: string | null;
+  created_at: string;
+}
+
+/** The trip behind a join link (/trip/join/<token>). */
+export interface TripJoinPreview {
+  trip_id: string;
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  owner_id: string;
+  owner_name: string;
+  owner_avatar_path: string | null;
+  /** Who sent the email invite; the owner for the trip's shared link. */
+  inviter_name: string;
+  inviter_avatar_path: string | null;
+  /** The owner and everyone who joined. */
+  member_count: number;
+  via: 'link' | 'email';
+  /** Null when signed out or not on the trip. */
+  viewer_status: 'owner' | 'accepted' | 'invited' | null;
+  /** A personal email invite someone else already joined with. */
+  used: boolean;
+}
+
+export interface TripInvitee {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  /** The viewer follows them or they follow the viewer. */
+  connected: boolean;
+}
+
+export interface TripPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+}
+
+export interface TripOrganizer {
+  id: string;
+  slug: string;
+  name: string;
+  logo_url: string | null;
+}
+
+/** A single trip with its owner and members, for the trip page. */
+export type TripDetail = ProfileTrip;
+
+/** Paths in the private trip-photos bucket. */
+export interface TripPhoto {
+  id: string;
+  path: string;
+  thumb_path: string;
+  /** Missing on older responses (get_trip). */
+  created_at?: string;
+  /** Who added it; on shared trips every member adds photos. */
+  user_id?: string;
+}
+
+export interface TripInput {
+  name: string;
+  region: string | null;
+  country_code: string | null;
+  country_name: string | null;
+  lat: number | null;
+  lng: number | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+}
+
+/** A collection as listed on its owner's profile. */
+export interface UserCollection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  place_count: number;
+  hidden: boolean;
+  updated_at: string;
+  cover_preview_path: string | null;
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
+  cover_full_url: string | null;
 }
 
 export interface ProfilePlace {
@@ -633,11 +818,28 @@ export interface ProfilePhotoRow {
   place_id: string;
   place_slug: string;
   place_name: string;
+  city_name: string | null;
   preview_path: string;
   full_path: string;
   status: string;
   created_at: string;
+  like_count: number;
+  /** The signed-in visitor liked this photo. */
+  liked: boolean;
 }
+
+/** A photo from one of the member's trips, shown in the profile Photos grid next to place photos. */
+export interface ProfileTripPhoto {
+  id: string;
+  trip_id: string;
+  trip_label: string;
+  trip_dates: string;
+  path: string;
+  thumb_path: string;
+  created_at: string;
+}
+
+export type ProfileGridPhoto = ({ kind: 'place' } & ProfilePhotoRow) | ({ kind: 'trip' } & ProfileTripPhoto);
 
 export interface PendingContribution {
   kind: 'review' | 'photo' | 'suggestion' | 'fact' | 'menu' | 'offer';
@@ -728,7 +930,7 @@ export interface SuggestionResearch {
 export type PlaceReportKind = 'other' | 'closed' | 'no_work' | 'name' | 'address' | 'location' | 'hours' | 'contact';
 
 /** Why you cannot work at a place. 'unsuitable' is any other reason. See NO_WORK_REASONS. */
-export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'unsuitable';
+export type NoWorkReason = 'not_allowed' | 'no_seating' | 'too_crowded' | 'too_loud' | 'no_wifi_power' | 'bar' | 'restaurant' | 'bakery' | 'unsuitable';
 
 export interface PlaceReport {
   id: string;
@@ -738,11 +940,14 @@ export interface PlaceReport {
   kind: PlaceReportKind;
   /** Set for kind 'no_work' only. */
   reason?: NoWorkReason | null;
+  /** Where the reporter moved the pin to; kind 'location' only. */
+  lat?: number | null;
+  lng?: number | null;
   status: 'open' | 'resolved';
   created_at: string;
 }
 
-export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review';
+export type ReportTargetType = 'review' | 'photo' | 'menu' | 'offer' | 'wifi_note' | 'profile' | 'retreat_review' | 'collection' | 'comment';
 export type ContentReportReason = 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'other';
 export type ModerationReason = 'rules' | 'illegal' | 'personal_data' | 'copyright' | 'spam' | 'offensive' | 'inaccurate' | 'duplicate';
 
@@ -1021,4 +1226,52 @@ export interface DiscoveryOverview {
   /** Counts by category, then status. */
   candidates: Record<string, Record<string, number>>;
   tiles: Record<string, Record<string, number>>;
+}
+
+/** Row of `get_my_collections_for_place`: the save sheet's choices. */
+export interface CollectionChoice {
+  id: string;
+  slug: string;
+  title: string;
+  place_count: number;
+  has_place: boolean;
+}
+
+export interface CollectionPlace {
+  id: string;
+  slug: string;
+  name: string;
+  category: PlaceCategory;
+  subtype: PlaceSubtype | null;
+  address: string | null;
+  lat: number;
+  lng: number;
+  city_name: string;
+  city_slug: string;
+  country_name: string;
+  work_score: number;
+  rating_avg: number | null;
+  review_count: number;
+  download_median_mbps: number | null;
+  cover_preview_path: string | null;
+  /** Signed URL of the cover's full photo; null when the viewer may not see it. */
+  cover_full_url: string | null;
+  /** The place's five best photos, best first. `full_path` is null when the viewer may not see it (cafés need Plus) and needs signing (`signedPhotoUrls`). */
+  photos: { preview_path: string; full_path: string | null }[];
+  note: string | null;
+  added_at: string;
+}
+
+/** Result of `get_collection`: one collection page. */
+export interface Collection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  place_count: number;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+  owner: { id: string; display_name: string; avatar_path: string | null };
+  places: CollectionPlace[];
 }

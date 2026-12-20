@@ -1,16 +1,15 @@
 import { Image } from 'expo-image';
 import { usePathname, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BookmarkIcon } from '@/components/SaveButton';
+import { ActivityBubble, ActivityHeart } from '@/components/activity/ActivityHeart';
 import { Button, Glass, Icon, type IconName, IconButton, Text } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
-import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { signUpHref } from '@/lib/funnel';
 import { confirmedPoints, levelFor } from '@/lib/levels';
-import { adminGetCounts } from '@/lib/queries';
 import { avatarUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, layout, radius, spacing } from '@/lib/theme';
@@ -41,12 +40,14 @@ export function SiteHeader({ back }: { back?: boolean }) {
   const pathname = usePathname();
   const top = useTopInset();
   const { isDesktop, width } = useBreakpoint();
-  const { user, profile, isAdmin } = useAuth();
-  const counts = useQuery(`header-admin-counts:${user?.id}`, adminGetCounts, isAdmin);
+  const { user, profile } = useAuth();
   const narrow = width < (user ? 480 : 420);
   const points = profile?.points ?? 0;
   const pending = profile?.points_pending ?? 0;
-  const openAdmin = (counts.data?.reports ?? 0) + (counts.data?.toVerify ?? 0) + (counts.data?.contributions ?? 0);
+
+  const [barLayout, setBarLayout] = useState<{ x: number; y: number; height: number } | null>(null);
+  const [rightX, setRightX] = useState<number | null>(null);
+  const [heartLayout, setHeartLayout] = useState<{ x: number; width: number } | null>(null);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -55,7 +56,7 @@ export function SiteHeader({ back }: { back?: boolean }) {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingTop: top + BAR_MARGIN }]}>
-      <Glass variant="strong" style={styles.bar}>
+      <Glass variant="strong" style={styles.bar} onLayout={(e) => setBarLayout({ x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })}>
         <View style={styles.left}>
           {back && !isDesktop ? (
             <IconButton
@@ -76,86 +77,50 @@ export function SiteHeader({ back }: { back?: boolean }) {
               <NavLink icon="map" label={strings.nav.map} active={pathname === '/'} onPress={() => router.push('/')} />
               <NavLink icon="bookmark" label={strings.nav.saved} active={pathname === '/saved'} onPress={() => router.push('/saved')} />
               <NavLink icon="list" label={strings.nav.cities} active={pathname === '/cities' || pathname.startsWith('/rankings')} onPress={() => router.push('/cities')} />
+              <NavLink icon="image" label={strings.nav.feed} active={pathname === '/feed'} onPress={() => router.push('/feed')} />
               <NavLink icon="plus-circle" label={strings.nav.suggest} active={pathname === '/suggest'} onPress={() => router.push('/suggest')} />
             </View>
           ) : null}
         </View>
-        <View style={styles.right}>
+        <View style={styles.right} onLayout={(e) => setRightX(e.nativeEvent.layout.x)}>
           {!isDesktop ? (
-            <>
-              <Pressable
-                onPress={() => router.push('/saved')}
-                accessibilityRole="link"
-                accessibilityLabel={strings.nav.saved}
-                style={({ pressed }) => [styles.iconLink, pressed && { backgroundColor: colors.glass }]}
-              >
-                <BookmarkIcon filled={pathname === '/saved'} size={20} color={pathname === '/saved' ? colors.accent : colors.text} />
-              </Pressable>
-              <IconButton
-                icon="list"
-                accessibilityLabel={strings.nav.cities}
-                onPress={() => router.push('/cities')}
-                size={40}
-                background="transparent"
-                style={styles.noBorder}
-              />
-              <IconButton
-                icon="plus-circle"
-                accessibilityLabel={strings.nav.suggest}
-                onPress={() => router.push('/suggest')}
-                size={40}
-                background="transparent"
-                style={styles.noBorder}
-              />
-            </>
+            <IconButton
+              icon="plus-square"
+              accessibilityLabel={strings.nav.suggest}
+              onPress={() => router.push('/suggest')}
+              size={40}
+              background="transparent"
+              style={styles.noBorder}
+            />
           ) : null}
-          {user && isAdmin ? (
-            <Pressable
-              onPress={() => router.push('/admin')}
-              accessibilityRole="button"
-              accessibilityLabel={strings.nav.admin}
-              style={({ pressed }) => [
-                styles.adminPill,
-                !isDesktop && styles.adminPillCompact,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Icon name="shield" size={isDesktop ? 14 : 16} color={colors.onAccent} />
-              {isDesktop ? (
-                <Text variant="smallStrong" tone="inverse">
-                  {strings.nav.admin}
-                </Text>
-              ) : null}
-              {openAdmin > 0 ? (
-                <View style={[styles.adminCount, !isDesktop && styles.adminCountBadge]}>
-                  <Text variant="caption" style={{ color: colors.accent }}>
-                    {openAdmin > 99 ? '99+' : openAdmin}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          ) : null}
+          {user ? <ActivityHeart onLayout={(e) => setHeartLayout({ x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width })} /> : null}
           {user ? (
             <Pressable
               onPress={() => router.push('/account')}
               accessibilityRole="button"
               accessibilityLabel={strings.nav.account}
-              style={({ pressed }) => [styles.accountPill, pressed && { backgroundColor: colors.glassStrong }]}
+              style={({ pressed }) => [
+                styles.accountPill,
+                !isDesktop && styles.accountPillCompact,
+                pressed && { backgroundColor: colors.glassStrong },
+              ]}
             >
               <Icon name="award" size={16} color={colors.accent} />
               <Text variant="smallStrong">{points}</Text>
               {isDesktop ? (
-                <Text variant="small" tone="muted">
-                  {levelFor(confirmedPoints(points, pending)).name}
-                </Text>
+                <>
+                  <Text variant="small" tone="muted">
+                    {levelFor(confirmedPoints(points, pending)).name}
+                  </Text>
+                  <View style={styles.avatar}>
+                    {profile?.avatar_path ? (
+                      <Image source={{ uri: avatarUrl(profile.avatar_path) }} style={styles.avatarImage} contentFit="cover" />
+                    ) : (
+                      <Icon name="user" size={14} color={colors.onAccent} />
+                    )}
+                  </View>
+                </>
               ) : null}
-              <View style={styles.avatar}>
-                {profile?.avatar_path ? (
-                  <Image source={{ uri: avatarUrl(profile.avatar_path) }} style={styles.avatarImage} contentFit="cover" />
-                ) : (
-                  <Icon name="user" size={14} color={colors.onAccent} />
-                )}
-              </View>
             </Pressable>
           ) : (
             <>
@@ -172,6 +137,12 @@ export function SiteHeader({ back }: { back?: boolean }) {
           )}
         </View>
       </Glass>
+      {user ? (
+        <ActivityBubble
+          centerX={barLayout && rightX !== null && heartLayout ? barLayout.x + rightX + heartLayout.x + heartLayout.width / 2 : null}
+          top={(barLayout?.y ?? 0) + (barLayout?.height ?? BAR_HEIGHT) + 6}
+        />
+      ) : null}
     </View>
   );
 }
@@ -257,38 +228,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  adminPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent,
-  },
-  adminCount: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: radius.pill,
-    backgroundColor: colors.onAccent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  adminPillCompact: {
-    width: 36,
-    paddingLeft: 0,
-    paddingRight: 0,
-    justifyContent: 'center',
-  },
-  adminCountBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -6,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
-  },
   accountPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,7 +237,12 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     borderRadius: radius.pill,
     borderWidth: 1,
+    minWidth: 40,
+    justifyContent: 'center',
     borderColor: colors.glassBorder,
+  },
+  accountPillCompact: {
+    paddingRight: spacing.md,
   },
   avatar: {
     width: 28,
@@ -312,13 +256,6 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: '100%',
     height: '100%',
-  },
-  iconLink: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   noBorder: {
     borderWidth: 0,

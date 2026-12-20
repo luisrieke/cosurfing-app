@@ -62,10 +62,181 @@
         flex: 1;
       }
     </style>
+    <!-- Painted from this HTML alone, before any script arrives, so a slow connection shows the app's
+         frame instead of a white page. app/_layout.tsx removes #boot once the app has rendered.
+         Colours follow src/lib/theme.ts. -->
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 92% -4%, rgba(255, 229, 138, 0.55), transparent 42%),
+          radial-gradient(circle at -6% 42%, rgba(201, 236, 207, 0.55), transparent 40%),
+          radial-gradient(circle at 76% 108%, rgba(214, 234, 251, 0.6), transparent 42%),
+          linear-gradient(#fffdf6, #f8f3e4);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity 180ms ease;
+      }
+      #boot.boot--done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 8px 12px;
+      }
+      .boot-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 56px;
+        padding: 0 8px 0 16px;
+        box-sizing: border-box;
+        border-radius: 999px;
+        background: rgba(255, 254, 248, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 1px 2px rgba(58, 46, 36, 0.08), 0 8px 24px rgba(58, 46, 36, 0.08);
+      }
+      .boot-logo {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: #33302a;
+      }
+      .boot-name {
+        font-size: 18px;
+        font-weight: 700;
+        color: #33302a;
+        flex: 1;
+      }
+      .boot-sk {
+        background: #f3eedf;
+        border-radius: 8px;
+        animation: boot-pulse 1.6s ease-in-out infinite;
+      }
+      .boot-cta {
+        width: 106px;
+        height: 40px;
+        border-radius: 999px;
+        background: #2f8551;
+        opacity: 0.85;
+      }
+      .boot-search {
+        height: 48px;
+        margin-top: 12px;
+        border-radius: 999px;
+        background: rgba(255, 254, 248, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.85);
+      }
+      .boot-chips {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        overflow: hidden;
+      }
+      .boot-chip {
+        flex: none;
+        width: 92px;
+        height: 32px;
+        border-radius: 999px;
+      }
+      .boot-list {
+        margin-top: 20px;
+        max-width: 440px;
+      }
+      .boot-row {
+        display: flex;
+        gap: 12px;
+        padding: 12px;
+        margin-bottom: 8px;
+        border-radius: 16px;
+        background: rgba(255, 254, 248, 0.74);
+      }
+      .boot-thumb {
+        flex: none;
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+      }
+      .boot-lines {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 4px;
+      }
+      .boot-line {
+        height: 14px;
+      }
+      @keyframes boot-pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-sk {
+          animation: none;
+        }
+      }
+    </style>
   </head>
 
   <body>
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <div id="root"></div>
+    <div id="boot" aria-busy="true" aria-label="Loading Cosurfing">
+      <div class="boot-wrap" aria-hidden="true">
+        <div class="boot-bar">
+          <div class="boot-logo"></div>
+          <div class="boot-name">Cosurfing</div>
+          <div class="boot-cta"></div>
+        </div>
+        <div class="boot-search"></div>
+        <div class="boot-chips">
+          <div class="boot-sk boot-chip"></div>
+          <div class="boot-sk boot-chip"></div>
+          <div class="boot-sk boot-chip"></div>
+          <div class="boot-sk boot-chip"></div>
+          <div class="boot-sk boot-chip"></div>
+        </div>
+        <div class="boot-list">
+          <div class="boot-row">
+            <div class="boot-sk boot-thumb"></div>
+            <div class="boot-lines">
+              <div class="boot-sk boot-line" style="width: 70%"></div>
+              <div class="boot-sk boot-line" style="width: 45%"></div>
+            </div>
+          </div>
+          <div class="boot-row">
+            <div class="boot-sk boot-thumb"></div>
+            <div class="boot-lines">
+              <div class="boot-sk boot-line" style="width: 60%"></div>
+              <div class="boot-sk boot-line" style="width: 50%"></div>
+            </div>
+          </div>
+          <div class="boot-row">
+            <div class="boot-sk boot-thumb"></div>
+            <div class="boot-lines">
+              <div class="boot-sk boot-line" style="width: 75%"></div>
+              <div class="boot-sk boot-line" style="width: 40%"></div>
+            </div>
+          </div>
+          <div class="boot-row">
+            <div class="boot-sk boot-thumb"></div>
+            <div class="boot-lines">
+              <div class="boot-sk boot-line" style="width: 55%"></div>
+              <div class="boot-sk boot-line" style="width: 35%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Pages the SEO edge function pre-filled (netlify/edge-functions/seo.ts) already show real content.
+      if (document.querySelector('#root > main')) document.getElementById('boot').remove();
+    </script>
   </body>
 </html>

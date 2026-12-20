@@ -42,6 +42,9 @@ const NO_WORK_ICONS: Record<NoWorkReason, IconName> = {
   too_crowded: 'users',
   too_loud: 'volume-2',
   no_wifi_power: 'wifi-off',
+  bar: 'wine',
+  restaurant: 'utensils',
+  bakery: 'croissant',
   unsuitable: 'thumbs-down',
 };
 

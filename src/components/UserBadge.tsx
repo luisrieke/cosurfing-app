@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Badge, Text } from '@/components/ui';
 import { confirmedPoints, levelFor } from '@/lib/levels';
@@ -51,14 +51,22 @@ export function LevelMark({
 }
 
 /** Opens a public profile when the viewer is allowed to know who this is. */
-export function ProfileLink({ userId, children }: { userId: string | null | undefined; children: ReactNode }) {
+export function ProfileLink({
+  userId,
+  children,
+  style,
+}: {
+  userId: string | null | undefined;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   const router = useRouter();
   if (!userId) return <>{children}</>;
   return (
     <Pressable
       onPress={() => router.push(`/u/${userId}`)}
       accessibilityRole="link"
-      style={({ pressed }) => [styles.link, pressed && { opacity: 0.75 }]}
+      style={({ pressed }) => [styles.link, style, pressed && { opacity: 0.75 }]}
     >
       {children}
     </Pressable>

@@ -8,6 +8,7 @@ import { CoffeeAccountCard } from '@/components/coffee/CoffeeAccountCard';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
+import { CollectionList } from '@/components/CollectionList';
 import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
@@ -151,6 +152,26 @@ function AccountScreen() {
             style={styles.selfStart}
           />
         ) : null}
+        {user ? (
+          <Button
+            title={strings.profile.editProfile}
+            icon="edit-2"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/account/profile')}
+            style={styles.selfStart}
+          />
+        ) : null}
+        {user ? (
+          <Button
+            title={strings.profile.editTrips}
+            icon="globe"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/account/trips')}
+            style={styles.selfStart}
+          />
+        ) : null}
       </Card>
 
 
@@ -243,6 +264,12 @@ function AccountScreen() {
             </Text>
           </View>
         </Pressable>
+        <Pressable style={styles.settingsLink} onPress={() => router.push('/account/emails')} accessibilityRole="link">
+          <Text variant="small" tone="muted">
+            {strings.account.emailSettings}
+          </Text>
+          <Icon name="chevron-right" size={14} color={colors.textMuted} />
+        </Pressable>
       </Section>
 
       <Section title={strings.account.favorites}>
@@ -267,6 +294,10 @@ function AccountScreen() {
             ))}
           </View>
         )}
+      </Section>
+
+      <Section title={strings.collections.yours}>
+        {user ? <CollectionList userId={user.id} own /> : null}
       </Section>
 
       <Section title={strings.account.myReviews}>
@@ -369,6 +400,12 @@ const styles = StyleSheet.create({
   checkText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  settingsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
   },
   wrap: {
     flexWrap: 'wrap',

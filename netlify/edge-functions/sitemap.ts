@@ -1,7 +1,7 @@
 import type { Config } from '@netlify/edge-functions';
 
 // /sitemap.xml is an index of /sitemaps/pages.xml (static pages, rankings, country and area pages, cities and their category
-// pages, published retreats) and /sitemaps/places-N.xml (every published place, 40k per file).
+// pages, published retreats, retreat organizers, public collections with 3+ places) and /sitemaps/places-N.xml (every published place, 40k per file).
 
 const PAGE_SIZE = 40000;
 const TIMEOUT_MS = 8000;
@@ -65,6 +65,25 @@ export default async (req: Request) => {
     return res?.ok ? ((await res.json()) as { slug: string }[]) : [];
   };
 
+  const listOrganizers = async (): Promise<{ slug: string; updated_at: string }[]> => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/retreat_organizers?select=slug,updated_at&order=slug`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => null);
+    return res?.ok ? ((await res.json()) as { slug: string; updated_at: string }[]) : [];
+  };
+
+  // Public collections with enough places to be worth indexing (see get_collection_sitemap).
+  const listCollections = async (): Promise<{ s: string; u: string | null }[]> => {
+    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/get_collection_sitemap`, {
+      method: 'POST',
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => null);
+    return res?.ok ? ((await res.json()) as { s: string; u: string | null }[]) : [];
+  };
+
   const origin = url.origin;
   let body: string;
   if (url.pathname === '/sitemap.xml') {
@@ -74,16 +93,20 @@ export default async (req: Request) => {
       .map((f) => `<sitemap><loc>${origin}${f}</loc></sitemap>`)
       .join('')}</sitemapindex>`;
   } else if (url.pathname === '/sitemaps/pages.xml') {
-    const [{ cities }, countries, areas, retreats] = await Promise.all([
+    const [{ cities }, countries, areas, retreats, organizers, collections] = await Promise.all([
       sitemap<{ cities: CityEntry[] }>(null),
       listSlugs('list_countries'),
       listSlugs('list_areas'),
       listRetreats(),
+      listOrganizers(),
+      listCollections(),
     ]);
     const entries: [string, string | null][] = STATIC_PATHS.map((p) => [p, null]);
     for (const c of countries) entries.push([`/country/${c.slug}`, null]);
     for (const a of areas) entries.push([`/area/${a.slug}`, null]);
     for (const r of retreats) entries.push([`/retreat/${r.slug}`, null]);
+    for (const o of organizers) entries.push([`/organizers/${o.slug}`, o.updated_at]);
+    for (const c of collections) entries.push([`/collections/${c.s}`, c.u]);
     for (const c of cities) {
       entries.push([`/${c.s}`, c.u]);
       if (c.cafe > 0) entries.push([`/${c.s}/cafes`, c.u]);

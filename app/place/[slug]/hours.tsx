@@ -3,31 +3,33 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
+import { type GridUpdate, HoursGridEditor } from '@/components/hours';
+import { MenuGallery } from '@/components/place/PlaceSections';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Button, CategoryBadge, EmptyState, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import {
   compactLaptopWeek,
-  dayError,
   DAY_KEYS,
-  defaultPreset,
+  type DayKey,
+  daysToRebuild,
   fullLaptopWeek,
+  hasAnyHours,
+  type HourGrid,
+  hourGrid,
   isLaptopHours,
-  isWeeklyHours,
+  type LaptopDay,
   normalizeWeek,
-  presetHours,
-  sameWeek,
-  sortIntervals,
-  weekError,
+  scheduleFromGrid,
   type WeeklyHours,
 } from '@/lib/hours';
 import { placeHref, withFrom } from '@/lib/mapReturn';
-import { getMyFacts, getPlaceBySlug, savePlaceFacts } from '@/lib/queries';
+import { deletePlaceMenu, MAX_MENU_PHOTOS_PER_UPLOAD, MenuLimitError, pickImages, uploadPlaceMenu } from '@/lib/photoUpload';
+import { getMyFacts, getPlaceBySlug, getPlaceMenus, savePlaceFacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { FactInput } from '@/lib/types';
+import type { FactInput, PlaceMenu } from '@/lib/types';
 
 export default function HoursRoute() {
   const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
@@ -46,24 +48,40 @@ function HoursScreen({ slug }: { slug: string }) {
   const place = placeQuery.data ?? null;
   const myFactsQuery = useQuery(`my-facts:${place?.id}:${user?.id}`, () => getMyFacts(user!.id, place!.id), Boolean(place && user));
   const mine = myFactsQuery.data;
+  const menusQuery = useQuery(`menus:${place?.id}:${user?.id}`, () => getPlaceMenus(place!.id), Boolean(place && user));
+  const myHoursPhotos = (menusQuery.data ?? []).filter((m) => m.kind === 'hours' && m.is_own);
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photosSaved, setPhotosSaved] = useState(0);
 
-  const [hours, setHours] = useState<WeeklyHours | null>(null);
-  const [laptop, setLaptop] = useState<LaptopWeek | null>(null);
-  const [hydrated, setHydrated] = useState(false);
+  const [grid, setGrid] = useState<HourGrid | null>(null);
+  const [edited, setEdited] = useState<Set<DayKey>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // Start from the member's own answer, else the hours shown on the place page (state adjustment during render).
-  if (!hydrated && place && mine !== undefined) {
-    setHours(isWeeklyHours(mine.opening_hours) ? normalizeWeek(mine.opening_hours) : place.hours ? normalizeWeek(place.hours) : null);
-    setLaptop(isLaptopHours(mine.laptop_hours) ? fullLaptopWeek(mine.laptop_hours) : null);
-    setHydrated(true);
+  const coliving = place?.category === 'coliving';
+  const ownLaptop = Boolean(mine && isLaptopHours(mine.laptop_hours));
+  const baseHours: WeeklyHours | null = place?.hours ? normalizeWeek(place.hours) : null;
+  const laptopEditable = !coliving && Boolean(baseHours && hasAnyHours(baseHours));
+  // Start from the member's own answer, else what the place page shows.
+  const baseLaptop: Record<DayKey, LaptopDay> =
+    mine && isLaptopHours(mine.laptop_hours)
+      ? fullLaptopWeek(mine.laptop_hours)
+      : place?.laptop_hours
+        ? fullLaptopWeek(place.laptop_hours)
+        : place?.category === 'coworking'
+          ? fullLaptopWeek(Object.fromEntries(DAY_KEYS.map((d) => [d, { mode: 'all' }])))
+          : fullLaptopWeek(null);
+
+  // State adjustment during render, once the place and the member's answers are loaded.
+  if (!grid && place && mine !== undefined) {
+    setGrid(hourGrid(baseHours, compactLaptopWeek(baseLaptop), place.category));
   }
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
 
-  if (placeQuery.loading || (place && !hydrated && !myFactsQuery.error)) {
+  if (placeQuery.loading || (place && !grid && !myFactsQuery.error)) {
     return (
       <Screen>
         <TopBar title={strings.hours.editTitle} onBack={back} />
@@ -83,67 +101,96 @@ function HoursScreen({ slug }: { slug: string }) {
 
   const h = strings.hours;
   const he = h.editor;
-  const coliving = place.category === 'coliving';
-  const ownHours = mine && isWeeklyHours(mine.opening_hours);
 
-  const change = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
+  const change = (update: GridUpdate, days: DayKey[]) => {
+    setGrid((g) => (g ? update(g) : g));
+    setEdited((e) => {
+      if (days.every((d) => e.has(d))) return e;
+      const next = new Set(e);
+      for (const d of days) next.add(d);
+      return next;
+    });
     setSaved(false);
     setError(null);
   };
 
-  const save = async () => {
-    if (!mine) return;
-    const next: FactInput = { ...mine };
-    delete next.opening_hours;
-    delete next.laptop_hours;
-
-    if (hours) {
-      const bad = weekError(hours);
-      if (bad) {
-        setError(he.invalidDay(h.dayLong[bad.day], he.errors[bad.error] ?? ''));
-        return;
-      }
-    }
-    // Unchanged prefilled hours are not an answer of the member's own.
-    if (hours && (ownHours || !place.hours || !sameWeek(hours, place.hours))) {
-      next.opening_hours = normalizeWeek(hours);
-    } else if (typeof mine.opening_hours === 'string') {
-      next.opening_hours = mine.opening_hours;
-    }
-
-    if (laptop && !coliving) {
-      const badDay = DAY_KEYS.find((d) => {
-        const day = laptop[d];
-        return day.mode === 'specific' && dayError(sortIntervals(day.ranges)) !== null;
-      });
-      if (badDay) {
-        const day = laptop[badDay];
-        const err = day.mode === 'specific' ? dayError(sortIntervals(day.ranges)) : null;
-        setError(he.invalidDay(h.dayLong[badDay], err ? (he.errors[err] ?? '') : ''));
-        return;
-      }
-      const compact = compactLaptopWeek(laptop);
-      if (!compact) {
-        setError(he.laptopEmpty);
-        return;
-      }
-      next.laptop_hours = compact;
-    } else if (mine.laptop_hours !== undefined && coliving) {
-      next.laptop_hours = mine.laptop_hours;
-    }
-
+  const submit = async (next: FactInput) => {
     setError(null);
     setBusy(true);
     try {
       await savePlaceFacts(place.id, next);
       await myFactsQuery.refetch(true);
       void placeQuery.refetch(true);
+      setEdited(new Set());
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    if (!mine || !grid) return;
+    if (edited.size === 0) {
+      setError(h.grid.nothingChanged);
+      return;
+    }
+    const out = scheduleFromGrid(grid, daysToRebuild(edited, baseHours, baseLaptop), baseHours, baseLaptop);
+    if (out.error) {
+      const message = out.error.error === 'mixed_unknown' ? h.grid.mixedUnknown : (he.errors[out.error.error] ?? '');
+      setError(he.invalidDay(h.dayLong[out.error.day], message));
+      return;
+    }
+
+    const next: FactInput = { ...mine };
+    delete next.laptop_hours;
+    const laptop = compactLaptopWeek(out.laptop);
+    // Unchanged prefilled laptop hours are not an answer of the member's own.
+    if (laptop && (ownLaptop || JSON.stringify(laptop) !== JSON.stringify(compactLaptopWeek(baseLaptop)))) {
+      next.laptop_hours = laptop;
+    }
+    await submit(next);
+  };
+
+  const removeMine = async () => {
+    if (!mine) return;
+    const next: FactInput = { ...mine };
+    delete next.laptop_hours;
+    await submit(next);
+    setGrid(null);
+  };
+
+  const uploadPhotos = async () => {
+    if (!user) return;
+    setPhotoError(null);
+    setPhotosSaved(0);
+    let done = 0;
+    try {
+      const { uris, skipped } = await pickImages(MAX_MENU_PHOTOS_PER_UPLOAD, (count) => setPhotoBusy(h.photoUploading(1, count)));
+      if (uris.length === 0) return;
+      if (skipped > 0) setPhotoError(strings.photos.skipped(MAX_MENU_PHOTOS_PER_UPLOAD, skipped));
+      for (const uri of uris) {
+        setPhotoBusy(h.photoUploading(done + 1, uris.length));
+        await uploadPlaceMenu(place.id, user.id, uri, 'hours');
+        done += 1;
+      }
+    } catch (e) {
+      setPhotoError(e instanceof MenuLimitError ? h.photoLimit : e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setPhotoBusy(null);
+      setPhotosSaved(done);
+      if (done > 0) void menusQuery.refetch(true);
+    }
+  };
+
+  const removePhoto = async (m: PlaceMenu) => {
+    setPhotoError(null);
+    try {
+      await deletePlaceMenu(m);
+      void menusQuery.refetch(true);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     }
   };
 
@@ -163,82 +210,53 @@ function HoursScreen({ slug }: { slug: string }) {
         <Text variant="bodyStrong">{h.title}</Text>
         {place.hours_source === 'team' ? <Notice tone="info" body={h.editTeamChecked} /> : null}
         {place.hours_source === 'venue' ? <Notice tone="info" body={h.editVenueChecked} /> : null}
-        {hours ? (
-          <>
-            <WeeklyHoursEditor value={hours} onChange={change(setHours)} category={place.category} />
-            <Button
-              title={ownHours ? he.reviewRemove : h.editClear}
-              icon="x"
-              variant="ghost"
-              size="sm"
-              onPress={() => change(setHours)(null)}
-              style={styles.selfStart}
-            />
-          </>
-        ) : (
-          <View style={styles.row}>
-            <Button
-              title={he.reviewAdd}
-              icon="clock"
-              variant="secondary"
-              size="sm"
-              onPress={() => change(setHours)(presetHours(defaultPreset(place.category)))}
-            />
-            {place.hours ? (
-              <Button
-                title={he.reviewStartCurrent}
-                icon="copy"
-                variant="ghost"
-                size="sm"
-                onPress={() => change(setHours)(normalizeWeek(place.hours!))}
-              />
-            ) : null}
-          </View>
-        )}
+        <Text tone="muted">{h.photoHint}</Text>
+        {myHoursPhotos.length > 0 ? (
+          <MenuGallery kind="hours" showHint={false} menus={myHoursPhotos} onDelete={removePhoto} canDelete={() => true} />
+        ) : null}
+        {photoError ? <Notice tone="danger" body={photoError} /> : null}
+        {photosSaved > 0 ? (
+          <Notice tone="success" body={isAdmin || isLocalGuide ? h.photoSaved(photosSaved) : h.photoSavedPending(photosSaved)} />
+        ) : null}
+        <Button
+          title={photoBusy ?? h.photoAdd}
+          icon="camera"
+          variant="secondary"
+          size="sm"
+          loading={photoBusy !== null}
+          disabled={photoBusy !== null}
+          onPress={uploadPhotos}
+          style={styles.selfStart}
+        />
       </View>
 
-      {!coliving ? (
+      {coliving ? null : (
         <View style={styles.card}>
-          <Text variant="bodyStrong">{h.laptopTitle}</Text>
-          <Text variant="caption" tone="muted">
-            {he.reviewLaptopHint}
-          </Text>
-          {laptop ? (
-            <>
-              <LaptopHoursEditor value={laptop} onChange={change(setLaptop)} hours={hours ?? place.hours} />
-              <Button
-                title={he.reviewRemove}
-                icon="x"
-                variant="ghost"
-                size="sm"
-                onPress={() => change(setLaptop)(null)}
-                style={styles.selfStart}
-              />
-            </>
+          <Text variant="bodyStrong">{h.grid.editTitle}</Text>
+          {laptopEditable && grid ? (
+            <HoursGridEditor value={grid} onChange={change} />
           ) : (
-            <Button
-              title={he.reviewLaptopAdd}
-              icon="monitor"
-              variant="secondary"
-              size="sm"
-              onPress={() => change(setLaptop)(fullLaptopWeek(null))}
-              style={styles.selfStart}
-            />
+            <Notice tone="info" body={h.grid.noHours} />
           )}
+          {ownLaptop ? (
+            <Button title={he.reviewRemove} icon="x" variant="ghost" size="sm" disabled={busy} onPress={removeMine} style={styles.selfStart} />
+          ) : null}
         </View>
-      ) : null}
+      )}
 
       {myFactsQuery.error ? <Notice tone="danger" body={myFactsQuery.error.message} /> : null}
       {error ? <Notice tone="danger" body={error} /> : null}
       {saved ? <Notice tone="success" body={isAdmin || isLocalGuide ? h.editSaved : h.editSavedPending} /> : null}
-      <Button
-        title={busy ? h.editSaving : h.editSave}
-        icon="check"
-        fullWidth
-        loading={busy}
-        disabled={busy || !mine}
-        onPress={save}
-      />
+      {laptopEditable ? (
+        <Button
+          title={busy ? h.editSaving : h.editSave}
+          icon="check"
+          fullWidth
+          loading={busy}
+          disabled={busy || !mine}
+          onPress={save}
+        />
+      ) : null}
       <Button title={strings.review.backToPlace} variant="ghost" onPress={() => router.replace(placeHref(slug, from))} />
     </Screen>
   );
@@ -256,11 +274,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSubtle,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
   selfStart: {
     alignSelf: 'flex-start',
