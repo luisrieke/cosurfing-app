@@ -44,3 +44,10 @@ export function reviewReward(input: ReviewRewardInput): { lines: RewardLine[]; t
   if (input.facts) lines.push({ key: 'facts', points: input.facts * POINTS.fact, count: input.facts });
   return { lines, total: lines.reduce((sum, l) => sum + l.points, 0) };
 }
+
+/** Points for facts added to a review that already exists. */
+export function factsReward(facts: number): { lines: RewardLine[]; total: number } | null {
+  if (facts <= 0) return null;
+  const points = facts * POINTS.fact;
+  return { lines: [{ key: 'facts', points, count: facts }], total: points };
+}

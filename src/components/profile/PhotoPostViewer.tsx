@@ -8,51 +8,73 @@ import { formatDate } from '@/lib/format';
 import { previewUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { ProfilePhotoRow } from '@/lib/types';
+import type { ProfileGridPhoto, ProfilePhotoRow } from '@/lib/types';
 
 const HEART = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 
-export function Heart({ filled, size = 26, color = '#fff' }: { filled: boolean; size?: number; color?: string }) {
+export function Heart({
+  filled,
+  size = 26,
+  color = '#fff',
+  fillColor = colors.danger,
+}: {
+  filled: boolean;
+  size?: number;
+  /** Outline when not filled. */
+  color?: string;
+  fillColor?: string;
+}) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? colors.danger : 'none'} stroke={filled ? colors.danger : color} strokeWidth={2} strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? fillColor : 'none'} stroke={filled ? fillColor : color} strokeWidth={2} strokeLinejoin="round">
       <Path d={HEART} />
     </Svg>
   );
 }
 
 /**
- * One photo full screen, like a post: the place it shows, likes, and arrows to the neighbours.
- * Double-tapping the photo likes it.
+ * One photo full screen, like a post: the place (or trip) it shows, likes, and arrows to the neighbours.
+ * Double-tapping a place photo likes it; trip photos have no likes.
  */
 export function PhotoPostViewer({
   photos,
   index,
   fullUrls,
+  tripUrls,
   likes,
   onLike,
   onIndex,
   onClose,
   onOpenPlace,
+  onOpenTrip,
 }: {
-  photos: ProfilePhotoRow[];
+  photos: ProfileGridPhoto[];
   index: number | null;
   fullUrls: Map<string, string> | undefined;
+  /** Signed trip photo URLs by path, thumbnails and full sizes. */
+  tripUrls: Map<string, string> | undefined;
   likes: Record<string, { liked: boolean; count: number }>;
   onLike: (photo: ProfilePhotoRow, liked: boolean) => void;
   onIndex: (index: number) => void;
   onClose: () => void;
   onOpenPlace: (photo: ProfilePhotoRow) => void;
+  onOpenTrip: (tripId: string) => void;
 }) {
   const lastTap = useRef(0);
   const photo = index !== null ? photos[index] : undefined;
-  const state = photo ? (likes[photo.id] ?? { liked: photo.liked, count: photo.like_count }) : null;
-  const full = photo ? (fullUrls?.get(photo.full_path) ?? null) : null;
-  const canLike = photo?.status === 'approved';
+  const place = photo?.kind === 'place' ? photo : null;
+  const trip = photo?.kind === 'trip' ? photo : null;
+  const state = place ? (likes[place.id] ?? { liked: place.liked, count: place.like_count }) : null;
+  const full = place
+    ? (fullUrls?.get(place.full_path) ?? null)
+    : trip
+      ? (tripUrls?.get(trip.path) ?? tripUrls?.get(trip.thumb_path) ?? null)
+      : null;
+  const canLike = place?.status === 'approved';
 
   const tapPhoto = () => {
     const now = Date.now();
-    if (photo && state && canLike && now - lastTap.current < 320) {
-      if (!state.liked) onLike(photo, true);
+    if (place && state && canLike && now - lastTap.current < 320) {
+      if (!state.liked) onLike(place, true);
       lastTap.current = 0;
       return;
     }
@@ -64,8 +86,14 @@ export function PhotoPostViewer({
       <View style={styles.root}>
         {photo ? (
           <>
-            <Pressable style={StyleSheet.absoluteFill} onPress={tapPhoto} accessibilityLabel={strings.profile.photoOf(photo.place_name)}>
-              <Image source={{ uri: previewUrl(photo.preview_path) }} style={StyleSheet.absoluteFill} contentFit="contain" blurRadius={8} />
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={tapPhoto}
+              accessibilityLabel={trip ? strings.profile.tripPhotoOf(trip.trip_label) : strings.profile.photoOf(place?.place_name ?? '')}
+            >
+              {place ? (
+                <Image source={{ uri: previewUrl(place.preview_path) }} style={StyleSheet.absoluteFill} contentFit="contain" blurRadius={8} />
+              ) : null}
               {full ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} /> : null}
             </Pressable>
 
@@ -99,9 +127,9 @@ export function PhotoPostViewer({
             ) : null}
 
             <View style={styles.bar}>
-              {canLike && state ? (
+              {place && canLike && state ? (
                 <Pressable
-                  onPress={() => onLike(photo, !state.liked)}
+                  onPress={() => onLike(place, !state.liked)}
                   accessibilityRole="button"
                   accessibilityLabel={state.liked ? strings.profile.unlike : strings.profile.like}
                   accessibilityState={{ selected: state.liked }}
@@ -114,18 +142,39 @@ export function PhotoPostViewer({
                   </Text>
                 </Pressable>
               ) : null}
-              <Pressable onPress={() => onOpenPlace(photo)} accessibilityRole="link" style={styles.place}>
-                <Icon name="map-pin" size={16} color="#fff" />
-                <View style={styles.placeText}>
-                  <Text variant="bodyStrong" style={styles.white} numberOfLines={1}>
-                    {photo.place_name}
-                  </Text>
-                  <Text variant="caption" style={styles.faint} numberOfLines={1}>
-                    {[photo.city_name, formatDate(photo.created_at)].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                <Icon name="chevron-right" size={18} color="#fff" />
-              </Pressable>
+              {place ? (
+                <Pressable onPress={() => onOpenPlace(place)} accessibilityRole="link" style={styles.place}>
+                  <Icon name="map-pin" size={16} color="#fff" />
+                  <View style={styles.placeText}>
+                    <Text variant="bodyStrong" style={styles.white} numberOfLines={1}>
+                      {place.place_name}
+                    </Text>
+                    <Text variant="caption" style={styles.faint} numberOfLines={1}>
+                      {[place.city_name, formatDate(place.created_at)].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" size={18} color="#fff" />
+                </Pressable>
+              ) : null}
+              {trip ? (
+                <Pressable
+                  onPress={() => onOpenTrip(trip.trip_id)}
+                  accessibilityRole="link"
+                  accessibilityLabel={strings.profile.openTrip(trip.trip_label)}
+                  style={styles.place}
+                >
+                  <Icon name="globe" size={16} color="#fff" />
+                  <View style={styles.placeText}>
+                    <Text variant="bodyStrong" style={styles.white} numberOfLines={1}>
+                      {trip.trip_label}
+                    </Text>
+                    <Text variant="caption" style={styles.faint} numberOfLines={1}>
+                      {trip.trip_dates}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" size={18} color="#fff" />
+                </Pressable>
+              ) : null}
             </View>
           </>
         ) : null}

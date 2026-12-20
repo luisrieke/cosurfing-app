@@ -34,15 +34,17 @@ async function removeFiles(sb: SupabaseClient, bucket: string, paths: (string | 
 }
 
 async function deleteAccount(sb: SupabaseClient, userId: string): Promise<void> {
-  const [avatars, menus, wifi, covers] = await Promise.all([
+  const [avatars, menus, wifi, covers, tripPhotos] = await Promise.all([
     sb.storage.from('avatars').list(userId, { limit: 1000 }),
     sb.from('place_menus').select('path').eq('user_id', userId),
     sb.from('place_wifi_notes').select('photo_path').eq('user_id', userId),
     sb.from('city_cover_submissions').select('id, city_id, full_path, thumb_path, status').eq('uploaded_by', userId),
+    sb.from('trip_photos').select('path, thumb_path').eq('user_id', userId),
   ]);
   await removeFiles(sb, 'avatars', (avatars.data ?? []).map((f) => `${userId}/${f.name}`));
   await removeFiles(sb, 'place-menus', (menus.data ?? []).map((r) => r.path as string));
   await removeFiles(sb, 'place-wifi', (wifi.data ?? []).map((r) => r.photo_path as string | null));
+  await removeFiles(sb, 'trip-photos', (tripPhotos.data ?? []).flatMap((r) => [r.path as string, r.thumb_path as string]));
   // Approved city covers stay (see the Terms) but lose the uploader's name; pending ones go with the account.
   const pendingCovers = (covers.data ?? []).filter((r) => r.status === 'pending');
   await removeFiles(sb, 'city-covers', pendingCovers.flatMap((r) => [r.full_path as string, r.thumb_path as string]));

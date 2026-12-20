@@ -7,17 +7,39 @@ import { ReportButton } from '@/components/ReportButton';
 import { Stars } from '@/components/Reviews';
 import { TransparencyLink } from '@/components/TransparencyLink';
 import { Badge, ExternalLink, Icon, type IconName, Text } from '@/components/ui';
-import { communityFact, effectiveAccess, effectiveChoice, factAppliesTo, formatFactValue, passNote, type FactSummary } from '@/lib/facts';
-import { dayPassLabel, formatDate, formatMbps, hostFromUrl } from '@/lib/format';
+import type { FactVoteStatus } from '@/hooks/useFactVoting';
+import {
+  ACCESS_VALUES,
+  CHOICE_FACT_VALUES,
+  choiceFactLabel,
+  communityFact,
+  effectiveAccess,
+  effectiveChoice,
+  FACT_KEYS,
+  factAppliesTo,
+  factChoices,
+  formatFactValue,
+  passNote,
+  summarizeFacts,
+  type ChoiceFactKey,
+  type FactSummary,
+} from '@/lib/facts';
+import { factVotes, leadingVote, voteId } from '@/lib/factVotes';
+import { dayPassLabel, formatDate, formatMbps, formatMoney, hostFromUrl } from '@/lib/format';
 import { menuUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, scoreColor, spacing } from '@/lib/theme';
 import type {
   FactKey,
+  FactValue,
   MenuKind,
+  MenuPriceItem,
+  MenuPrices,
   Place,
   PlaceMenu,
   PlaceOffer,
+  PlaceFactEntry,
+  PlaceCategory,
   PlaceRatingStats,
   PlaceReview,
   PlaceWifiNote,
@@ -183,6 +205,16 @@ interface FactLine {
   /** Shown instead of "Unknown" when there is no value. */
   empty?: string;
   onPress?: () => void;
+  /** Members answer this one with a tap; `value` and `tone` then describe `fallback`. */
+  vote?: { key: FactKey; options: VoteOption[]; fallback: FactValue | null };
+  /** A second question answered in the same row; hidden while the first one's answer is `hideWhen`. */
+  followUp?: { key: FactKey; label: string; options: VoteOption[]; fallback: FactValue | null; hideWhen: FactValue };
+}
+
+interface VoteOption {
+  value: FactValue;
+  label: string;
+  tone: Tone;
 }
 
 function pick<T extends string>(value: T, map: Partial<Record<T, [string, Tone]>>): [string | null, Tone] {
@@ -240,45 +272,58 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     });
   }
 
-  // Members' answer wins over what we have; only shown once somebody checked it.
+  const vote = (
+    key: FactKey,
+    icon: IconName,
+    label: string,
+    options: VoteOption[],
+    fallback: FactValue | null,
+    hint?: string,
+  ): FactLine => {
+    const known = options.find((o) => o.value === fallback);
+    return {
+      icon,
+      label,
+      value: known?.label ?? null,
+      tone: known?.tone ?? 'unknown',
+      hint,
+      vote: { key, options, fallback: known ? fallback : null },
+    };
+  };
+
+  // Members' answer wins over what we have.
   const accessValue = effectiveAccess(place.access, facts);
-  const [access, accessTone] = pick(accessValue, {
-    open: [s.access_open, 'good'],
-    registration: [s.access_registration, 'okay'],
-    on_request: [s.access_on_request, 'okay'],
-    application: [s.access_application, 'bad'],
-    members: [s.access_members, 'bad'],
-  });
-  if (access) {
-    lines.push({
-      icon: accessValue === 'open' ? 'unlock' : 'lock',
-      label: s.access,
-      value: access,
-      tone: accessTone,
-      hint: accessValue === place.access ? (place.access_note ?? undefined) : undefined,
-    });
-  }
+  const accessTones: Record<(typeof ACCESS_VALUES)[number], Tone> = {
+    open: 'good',
+    registration: 'okay',
+    on_request: 'okay',
+    application: 'bad',
+    members: 'bad',
+  };
+  lines.push(
+    vote(
+      'access',
+      accessValue === 'open' ? 'unlock' : 'lock',
+      s.access,
+      ACCESS_VALUES.map((v) => ({ value: v, label: s.accessShort[v], tone: accessTones[v] })),
+      accessValue,
+      accessValue === place.access ? (place.access_note ?? undefined) : undefined,
+    ),
+  );
 
-  const [power, powerTone] = pick(effectiveChoice('power_outlets', place.power_outlets, facts), {
-    plenty: [s.power_plenty, 'good'],
-    some: [s.power_some, 'okay'],
-    none: [s.power_none, 'bad'],
-  });
-  lines.push({ icon: 'battery-charging', label: s.power, value: power, tone: powerTone });
+  const choice = (key: ChoiceFactKey, icon: IconName, label: string, current: string, tones: Tone[]) =>
+    vote(
+      key,
+      icon,
+      label,
+      CHOICE_FACT_VALUES[key].map((v, i) => ({ value: v, label: choiceFactLabel(key, v), tone: tones[i]! })),
+      effectiveChoice(key, current, facts),
+    );
+  const goodOkayBad: Tone[] = ['good', 'okay', 'bad'];
 
-  const [calls, callsTone] = pick(effectiveChoice('calls', place.calls, facts), {
-    yes: [s.calls_yes, 'good'],
-    limited: [s.calls_limited, 'okay'],
-    no: [s.calls_no, 'bad'],
-  });
-  lines.push({ icon: 'video', label: s.callsLabel, value: calls, tone: callsTone });
-
-  const [focus, focusTone] = pick(effectiveChoice('focus', place.focus, facts), {
-    great: [s.focus_great, 'good'],
-    okay: [s.focus_okay, 'okay'],
-    poor: [s.focus_poor, 'bad'],
-  });
-  lines.push({ icon: 'headphones', label: s.focus, value: focus, tone: focusTone });
+  lines.push(choice('power_outlets', 'battery-charging', s.power, place.power_outlets, goodOkayBad));
+  lines.push(choice('calls', 'video', s.callsLabel, place.calls, goodOkayBad));
+  lines.push(choice('focus', 'headphones', s.focus, place.focus, goodOkayBad));
 
   const dayPass = community('day_pass')?.display ?? dayPassLabel(place.day_pass_price_cents, wf.day_pass);
   if (place.category === 'coworking' || place.category === 'active' || (dayPass && !coliving)) {
@@ -289,26 +334,44 @@ export function hardFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
     const pass = facts.find((f) => f.key === key);
     if (pass) lines.push({ icon: 'tag', label: s.factLabels[key], value: pass.display, tone: 'neutral', hint: pass.note ?? undefined });
   }
-  const price =
-    community('price_range')?.display ??
-    (place.price_level ? s.priceLevelLabel(place.price_level) : (wf.price_range?.value ?? null));
-  if (place.category === 'cafe' || place.category === 'library' || place.category === 'hotel' || price) {
-    lines.push({ icon: 'dollar-sign', label: s.priceLevel, value: price, tone: price ? 'neutral' : 'unknown' });
+  if (factAppliesTo('price_range', place.category)) {
+    const member = community('price_range')?.value;
+    const level = typeof member === 'number' ? Math.round(member) : (place.price_level ?? null);
+    lines.push(
+      vote(
+        'price_range',
+        'dollar-sign',
+        s.priceLevel,
+        [1, 2, 3, 4].map((n) => ({ value: n, label: formatFactValue('price_range', n, wf), tone: 'neutral' })),
+        level,
+      ),
+    );
+  } else {
+    const price =
+      community('price_range')?.display ??
+      (place.price_level ? s.priceLevelLabel(place.price_level) : (wf.price_range?.value ?? null));
+    if (price) lines.push({ icon: 'dollar-sign', label: s.priceLevel, value: price, tone: 'neutral' });
   }
 
   if (!coliving) {
     const memberOutdoor = community('outdoor_seating')?.value;
-    const outdoorValue = typeof memberOutdoor === 'boolean' ? (memberOutdoor ? 'yes' : 'no') : place.outdoor_seating;
-    const [outdoor, outdoorTone] = pick(outdoorValue, { yes: [strings.common.yes, 'neutral'], no: [strings.common.no, 'neutral'] });
-    lines.push({ icon: 'sun', label: s.outdoorSeating, value: outdoor, tone: outdoorTone });
+    const outdoorValue =
+      typeof memberOutdoor === 'boolean' ? memberOutdoor : place.outdoor_seating === 'yes' ? true : place.outdoor_seating === 'no' ? false : null;
+    lines.push(
+      vote(
+        'outdoor_seating',
+        'sun',
+        s.outdoorSeating,
+        [
+          { value: true, label: strings.common.yes, tone: 'neutral' },
+          { value: false, label: strings.common.no, tone: 'neutral' },
+        ],
+        outdoorValue,
+      ),
+    );
   }
 
-  const [wheel, wheelTone] = pick(effectiveChoice('wheelchair', place.wheelchair, facts), {
-    yes: [strings.common.yes, 'good'],
-    limited: [s.wheelchair_limited, 'okay'],
-    no: [strings.common.no, 'bad'],
-  });
-  lines.push({ icon: 'user', label: s.wheelchair, value: wheel, tone: wheelTone });
+  lines.push(choice('wheelchair', 'user', s.wheelchair, place.wheelchair, goodOkayBad));
   return lines;
 }
 
@@ -349,6 +412,7 @@ export function wifiFacts(place: Place, facts: FactSummary[] = []): FactLine[] {
 
   const [fee, feeTone] = pick(effectiveChoice('internet_fee', place.internet_fee, facts), {
     no: [s.internetFee_no, 'good'],
+    signup: [s.internetFee_signup, 'okay'],
     customers: [s.internetFee_customers, 'good'],
     yes: [s.internetFee_yes, 'okay'],
   });
@@ -374,12 +438,24 @@ export function mobileFacts(place: Place): FactLine[] {
   ];
 }
 
-export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: () => void }) {
-  const lines = onHelp ? all.filter((l) => l.value !== null || l.hint || l.empty) : all;
-  const missing = onHelp ? all.filter((l) => l.value === null && !l.hint && !l.empty) : [];
+export interface FactVoting {
+  entries: PlaceFactEntry[];
+  /** `null` removes the user's answer. Left out when the place cannot take answers. */
+  onVote?: (key: FactKey, value: FactValue | null) => void;
+}
+
+/** Lines with `vote` become tap-to-answer rows when `voting` is given. */
+export function FactTable({ lines: all, onHelp, voting }: { lines: FactLine[]; onHelp?: () => void; voting?: FactVoting }) {
+  const shown = (l: FactLine) => Boolean(voting && l.vote) || l.value !== null || Boolean(l.hint || l.empty);
+  const lines = onHelp ? all.filter(shown) : all;
+  const missing = onHelp ? all.filter((l) => !shown(l)) : [];
   return (
     <View style={styles.table}>
       {lines.map((l, i) => {
+        const last = i === lines.length - 1 && missing.length === 0;
+        if (voting && l.vote) {
+          return <VoteRow key={l.label} line={l} vote={l.vote} voting={voting} last={last} />;
+        }
         const unknown = l.value === null;
         const content = (
           <>
@@ -405,7 +481,7 @@ export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: 
             </View>
           </>
         );
-        const rowStyle = [styles.factRow, i === lines.length - 1 && missing.length === 0 && styles.factRowLast];
+        const rowStyle = [styles.factRow, last && styles.factRowLast];
         return l.onPress ? (
           <Pressable key={l.label} onPress={l.onPress} accessibilityRole="link" style={rowStyle}>
             {content}
@@ -428,6 +504,209 @@ export function FactTable({ lines: all, onHelp }: { lines: FactLine[]; onHelp?: 
           </View>
           <Icon name="chevron-right" size={16} color={colors.accent} />
         </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const toneSoft: Record<Tone, string> = {
+  good: colors.successSoft,
+  okay: colors.warningSoft,
+  bad: colors.dangerSoft,
+  neutral: colors.bgMuted,
+  unknown: colors.bgMuted,
+};
+
+/** One fact as a row of answers: the one most members picked stands out, each shows its vote count. */
+function VoteRow({
+  line,
+  vote,
+  voting,
+  last,
+}: {
+  line: FactLine;
+  vote: NonNullable<FactLine['vote']>;
+  voting: FactVoting;
+  last: boolean;
+}) {
+  const { leadId, mineId } = voteState(voting, vote.key, vote.options, vote.fallback);
+  const followUp = line.followUp;
+  const hideFollowUp = followUp && (mineId ?? leadId) === voteId(followUp.hideWhen);
+  return (
+    <View style={[styles.voteRow, last && styles.factRowLast]}>
+      <View style={styles.factLabel}>
+        <Icon name={line.icon} size={15} color={colors.textMuted} />
+        <Text variant="small" tone="muted">
+          {line.label}
+        </Text>
+      </View>
+      <VoteChips factKey={vote.key} label={line.label} options={vote.options} fallback={vote.fallback} voting={voting} />
+      {line.hint && vote.fallback !== null && leadId === voteId(vote.fallback) ? (
+        <Text variant="caption" tone="faint">
+          {line.hint}
+        </Text>
+      ) : null}
+      {followUp && !hideFollowUp ? (
+        <>
+          <Text variant="caption" tone="muted">
+            {followUp.label}
+          </Text>
+          <VoteChips
+            factKey={followUp.key}
+            label={`${line.label} ${followUp.label}`}
+            options={followUp.options}
+            fallback={followUp.fallback}
+            voting={voting}
+          />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function voteState(voting: FactVoting, key: FactKey, options: VoteOption[], fallback: FactValue | null) {
+  const votes = factVotes(voting.entries, key);
+  const leading = leadingVote(
+    votes,
+    options.map((o) => o.value),
+    fallback,
+  );
+  return {
+    votes,
+    leadId: leading === null ? null : voteId(leading),
+    mineId: votes.mine === null ? null : voteId(votes.mine),
+  };
+}
+
+/** The answers to one fact as chips; a tap saves right away, tapping your answer again removes it. */
+function VoteChips({
+  factKey,
+  label,
+  options,
+  fallback,
+  voting,
+}: {
+  factKey: FactKey;
+  label: string;
+  options: VoteOption[];
+  fallback: FactValue | null;
+  voting: FactVoting;
+}) {
+  const { votes, leadId, mineId } = voteState(voting, factKey, options, fallback);
+  return (
+    <View style={styles.voteOptions}>
+      {options.map((o) => {
+        const id = voteId(o.value);
+        const n = votes.counts.get(id) ?? 0;
+        const lead = id === leadId;
+        const mine = id === mineId;
+        const ink = lead ? (o.tone === 'neutral' ? colors.text : toneColor[o.tone]) : mine ? colors.accent : colors.textMuted;
+        return (
+          <Pressable
+            key={id}
+            disabled={!voting.onVote}
+            onPress={() => voting.onVote?.(factKey, mine ? null : o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mine, disabled: !voting.onVote }}
+            accessibilityLabel={strings.place.voteA11y(label, o.label, n, mine)}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.voteChip,
+              lead && { backgroundColor: toneSoft[o.tone], borderColor: o.tone === 'neutral' ? colors.textMuted : ink },
+              mine && !lead && { borderColor: colors.accent },
+              pressed && styles.voteChipPressed,
+            ]}
+          >
+            {mine ? <Icon name="check" size={13} color={ink} /> : null}
+            <Text variant="smallStrong" style={{ color: ink }}>
+              {o.label}
+            </Text>
+            {n > 0 ? (
+              <View style={[styles.voteCount, { backgroundColor: lead || mine ? colors.surface : colors.bgMuted }]}>
+                <Text variant="caption" style={[styles.voteCountText, { color: ink }]}>
+                  {n}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const VOTE_ICONS: Partial<Record<FactKey, IconName>> = {
+  open_24_7: 'clock',
+  wifi: 'wifi',
+  internet_fee: 'credit-card',
+  laptops: 'monitor',
+  meeting_rooms: 'users',
+  phone_booths: 'phone',
+  outdoor_seating: 'sun',
+  price_range: 'dollar-sign',
+};
+
+/** Every fact members answer with a tap: the hard facts first, then the other chip facts of the place. */
+export function voteFactLines(place: Place, entries: PlaceFactEntry[]): FactLine[] {
+  const web = place.web_facts ?? {};
+  const facts = summarizeFacts(web, entries);
+  const lines = hardFacts(place, facts).filter((l) => l.vote);
+  const covered = new Set(lines.map((l) => l.vote!.key));
+  for (const key of FACT_KEYS) {
+    if (covered.has(key)) continue;
+    const choices = factChoices(key, web);
+    if (choices.length === 0) continue;
+    const summary = facts.find((f) => f.key === key) ?? null;
+    if (!factAppliesTo(key, place.category) && !summary && !entries.some((e) => e.is_own && e.key === key)) continue;
+    const wifiLine = key === 'internet_fee' ? lines.find((l) => l.vote?.key === 'wifi') : undefined;
+    if (wifiLine) {
+      wifiLine.followUp = {
+        key,
+        label: strings.place.internetFeeShort,
+        options: choices.map((c) => ({ ...c, tone: 'neutral' })),
+        fallback: voteFallback(summary),
+        hideWhen: false,
+      };
+      continue;
+    }
+    lines.push({
+      icon: VOTE_ICONS[key] ?? 'info',
+      label: strings.place.factLabels[key],
+      value: null,
+      tone: 'unknown',
+      vote: { key, options: choices.map((c) => ({ ...c, tone: 'neutral' })), fallback: voteFallback(summary) },
+    });
+  }
+  return lines;
+}
+
+/**
+ * All tap-to-answer facts of a place in one table, saved on every tap (see useFactVoting).
+ * Used on the review form and the thank-you screen.
+ */
+export function FactVotePanel({ place, voting, status }: { place: Place; voting: FactVoting; status: FactVoteStatus }) {
+  const lines = voteFactLines(place, voting.entries);
+  const pending = lines.some((l) =>
+    [l.vote?.key, l.followUp?.key].some((key) => key && factVotes(voting.entries, key).minePending),
+  );
+  return (
+    <View style={styles.box}>
+      <FactTable lines={lines} voting={voting} />
+      {status === 'error' ? (
+        <Text variant="caption" tone="danger">
+          {strings.place.hardFactsError}
+        </Text>
+      ) : status === 'saving' || status === 'saved' ? (
+        <View style={styles.voteStatus}>
+          {status === 'saved' ? <Icon name="check" size={14} color={colors.success} /> : null}
+          <Text variant="caption" style={{ color: status === 'saved' ? colors.success : colors.textMuted }}>
+            {status === 'saved' ? strings.place.hardFactsSaved : strings.place.hardFactsSaving}
+          </Text>
+        </View>
+      ) : pending ? (
+        <Text variant="caption" tone="muted">
+          {strings.place.hardFactsPending}
+        </Text>
       ) : null}
     </View>
   );
@@ -497,12 +776,57 @@ export function MeetingRoomsCard({ facts, onHelp }: { facts: FactSummary[]; onHe
   );
 }
 
-export function VenueFactsList({ facts, web, pendingNote }: { facts: FactSummary[]; web: WebFacts; pendingNote?: string | null }) {
+interface VenueFactRow {
+  key: FactKey;
+  summary: FactSummary | null;
+  /** Set when members answer this fact with a tap. */
+  options: VoteOption[] | null;
+}
+
+function venueFactRows(facts: FactSummary[], web: WebFacts, category: PlaceCategory, voting: boolean): VenueFactRow[] {
+  const options = (key: FactKey): VoteOption[] | null => {
+    if (!voting) return null;
+    const choices = factChoices(key, web);
+    return choices.length > 0 ? choices.map((c) => ({ ...c, tone: 'neutral' })) : null;
+  };
+  return FACT_KEYS.flatMap((key): VenueFactRow[] => {
+    const summary = facts.find((f) => f.key === key) ?? null;
+    if (summary) return [{ key, summary, options: options(key) }];
+    const opts = factAppliesTo(key, category) ? options(key) : null;
+    return opts ? [{ key, summary: null, options: opts }] : [];
+  });
+}
+
+/** The value members' chips compare against; price levels are averaged, so round them to a level. */
+function voteFallback(f: FactSummary | null): FactValue | null {
+  if (!f) return null;
+  return f.key === 'price_range' && typeof f.value === 'number' ? Math.round(f.value) : f.value;
+}
+
+/**
+ * Website and member facts, one row each. With `voting`, facts with fixed answers become chips
+ * that save on tap, and such facts nobody answered yet are listed too.
+ */
+export function VenueFactsList({
+  facts,
+  web,
+  category,
+  pendingNote,
+  voting,
+}: {
+  facts: FactSummary[];
+  web: WebFacts;
+  category: PlaceCategory;
+  pendingNote?: string | null;
+  voting?: FactVoting;
+}) {
   const [open, setOpen] = useState<FactKey | null>(null);
+  const rows = venueFactRows(facts, web, category, Boolean(voting?.onVote));
+  if (rows.length === 0) return <Text tone="muted">{strings.place.noVenueFacts}</Text>;
   return (
     <View style={styles.box}>
       <Text variant="caption" tone="muted">
-        {strings.place.venueFactsHint}
+        {voting?.onVote ? strings.place.venueFactsVoteHint : strings.place.venueFactsHint}
       </Text>
       {pendingNote ? (
         <Text variant="caption" tone="muted">
@@ -510,34 +834,43 @@ export function VenueFactsList({ facts, web, pendingNote }: { facts: FactSummary
         </Text>
       ) : null}
       <View style={styles.table}>
-        {facts.map((f, i) => {
-          const expanded = open === f.key;
+        {rows.map(({ key, summary: f, options }, i) => {
+          const expanded = open === key && f !== null;
+          const label = strings.place.factLabels[key];
           return (
-            <View key={f.key} style={[styles.venueFact, i === facts.length - 1 && styles.factRowLast]}>
+            <View key={key} style={[styles.venueFact, i === rows.length - 1 && styles.factRowLast]}>
               <Pressable
-                onPress={() => setOpen(expanded ? null : f.key)}
+                onPress={() => setOpen(expanded ? null : key)}
+                disabled={!f}
                 accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                style={styles.venueFactHead}
+                accessibilityState={{ expanded, disabled: !f }}
+                style={[styles.venueFactHead, options && styles.venueFactHeadVote]}
               >
                 <Text variant="small" tone="muted" style={styles.venueFactLabel}>
-                  {strings.place.factLabels[f.key]}
+                  {label}
                 </Text>
                 <View style={styles.factValue}>
-                  <Text variant="smallStrong" align="right">
-                    {f.display}
-                  </Text>
+                  {f && !options ? (
+                    <Text variant="smallStrong" align="right">
+                      {f.display}
+                    </Text>
+                  ) : null}
                   <Text variant="caption" tone="faint" align="right">
-                    {factCaption(f)}
+                    {f ? factCaption(f) : strings.place.factNoAnswer}
                   </Text>
-                  {f.note ? (
+                  {f?.note ? (
                     <Text variant="caption" tone="muted" align="right">
                       {f.note}
                     </Text>
                   ) : null}
                 </View>
-                <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textFaint} />
+                {f ? <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textFaint} /> : null}
               </Pressable>
+              {options && voting ? (
+                <View style={styles.venueFactVotes}>
+                  <VoteChips factKey={key} label={label} options={options} fallback={voteFallback(f)} voting={voting} />
+                </View>
+              ) : null}
               {expanded ? (
                 <View style={styles.sources}>
                   {f.sources.map((src) => (
@@ -755,6 +1088,60 @@ export function MenuGallery({
         ))}
       </ScrollView>
       <ImageViewer uri={open ? menuUrl(open.path) : null} onClose={() => setOpen(null)} />
+    </View>
+  );
+}
+
+const PRICES_COLLAPSED = 8;
+
+/** Prices from all read menu photos, grouped by menu section; the newest photo wins for repeated items. */
+export function MenuPriceList({ reads }: { reads: MenuPrices[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const c = strings.costs;
+  const seen = new Set<string>();
+  const rows: (MenuPriceItem & { currency: string })[] = [];
+  for (const r of reads) {
+    for (const item of r.items) {
+      const key = `${item.section ?? ''}|${item.name}|${item.note ?? ''}`.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push({ ...item, currency: r.currency });
+    }
+  }
+  if (rows.length === 0) return null;
+  const shown = expanded ? rows : rows.slice(0, PRICES_COLLAPSED);
+  const sections: { title: string; items: typeof rows }[] = [];
+  for (const row of shown) {
+    const title = row.section ?? c.pricesOther;
+    const last = sections.find((s) => s.title === title);
+    if (last) last.items.push(row);
+    else sections.push({ title, items: [row] });
+  }
+  return (
+    <View style={styles.box}>
+      <Text variant="caption" tone="muted">
+        {c.pricesHint}
+      </Text>
+      {sections.map((s) => (
+        <View key={s.title} style={styles.priceSection}>
+          {sections.length > 1 || s.title !== c.pricesOther ? <Text variant="smallStrong">{s.title}</Text> : null}
+          {s.items.map((item, i) => (
+            <View key={`${item.name}-${item.note ?? ''}-${i}`} style={styles.priceRow}>
+              <Text variant="small" style={styles.priceName}>
+                {item.note ? `${item.name} · ${item.note}` : item.name}
+              </Text>
+              <Text variant="small">{formatMoney(item.price, item.currency)}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+      {rows.length > PRICES_COLLAPSED ? (
+        <Pressable onPress={() => setExpanded(!expanded)} accessibilityRole="button" hitSlop={6}>
+          <Text variant="smallStrong" tone="accent">
+            {expanded ? c.pricesShowLess : c.pricesShowAll(rows.length)}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -977,6 +1364,22 @@ const styles = StyleSheet.create({
   box: {
     gap: spacing.md,
   },
+  priceSection: {
+    gap: spacing.xs,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  priceName: {
+    flexShrink: 1,
+  },
+  voteStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   barRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1076,6 +1479,40 @@ const styles = StyleSheet.create({
   factRowLast: {
     borderBottomWidth: 0,
   },
+  voteRow: {
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  voteOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  voteChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  voteChipPressed: {
+    opacity: 0.7,
+  },
+  voteCount: {
+    minWidth: 20,
+    paddingHorizontal: 5,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
+  voteCountText: {
+    fontWeight: '700',
+  },
   testRow: {
     gap: spacing.sm,
     paddingVertical: spacing.md,
@@ -1144,6 +1581,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
+  },
+  venueFactHeadVote: {
+    paddingBottom: spacing.sm,
+  },
+  venueFactVotes: {
+    paddingBottom: spacing.md,
   },
   meetingDetails: {
     gap: 4,

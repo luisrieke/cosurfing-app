@@ -2,27 +2,28 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
+import { LaptopHoursEditor, type LaptopWeek } from '@/components/hours';
 import { RequireAuth } from '@/components/RequireAuth';
 import { RewardSummary } from '@/components/RewardSummary';
-import { MenuGallery } from '@/components/place/PlaceSections';
+import { InviteToReview } from '@/components/place/InviteToReview';
+import { FactVotePanel, MenuGallery } from '@/components/place/PlaceSections';
 import { Stars } from '@/components/Reviews';
 import { ScoreBadge } from '@/components/ScoreBadge';
-import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
+import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, ProgressBar, Screen, Skeleton, Text, TopBar } from '@/components/ui';
+import { useFactVoting } from '@/hooks/useFactVoting';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   compactLaptopWeek,
   dayError,
   DAY_KEYS,
-  defaultPreset,
   fullLaptopWeek,
   isLaptopHours,
   isWeeklyHours,
   normalizeWeek,
-  presetHours,
   sameWeek,
   sortIntervals,
   weekError,
@@ -31,14 +32,9 @@ import {
 } from '@/lib/hours';
 import { noWorkNotice } from '@/lib/placeReports';
 import {
-  ACCESS_VALUES,
-  accessLabel,
-  CHOICE_FACT_VALUES,
-  choiceFactLabel,
   FACT_KEYS,
   dayPassCurrency,
   factAppliesTo,
-  formatFactValue,
   meetingRoomCurrency,
   summarizeFacts,
   type FactSummary,
@@ -46,8 +42,9 @@ import {
 import { FROM_MAP, placeHref, withFrom } from '@/lib/mapReturn';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
-  MAX_USER_PHOTOS_PER_UPLOAD,
+  MAX_REVIEW_PHOTOS,
   MenuLimitError,
+  REVIEW_PHOTO_UPLOADS_IN_PARALLEL,
   deletePlaceMenu,
   pickImages,
   uploadPlaceMenu,
@@ -61,11 +58,10 @@ import {
   getPlaceFacts,
   getPlaceMenus,
   getPlacesToRate,
-  parseOpeningHoursText,
-  savePlaceFacts,
+  savePlaceFact,
   upsertReview,
 } from '@/lib/queries';
-import { POINTS, reviewReward } from '@/lib/points';
+import { factsReward, POINTS, reviewReward } from '@/lib/points';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import {
@@ -105,45 +101,19 @@ const EMPTY: ReviewInput = {
   calls_ok: null,
 };
 
-/** Facts answered with chips; opening hours and the day pass price are typed. */
-function factChoices(key: FactKey, web: WebFacts): { value: FactValue; label: string }[] {
-  const yesNo = [
-    { value: true, label: strings.common.yes },
-    { value: false, label: strings.common.no },
-  ];
-  switch (key) {
-    case 'wifi':
-      return [yesNo[0]!, { value: 'unreliable', label: strings.review.wifiUnreliable }, yesNo[1]!];
-    case 'access':
-      return ACCESS_VALUES.map((value) => ({ value, label: accessLabel(value) }));
-    case 'laptops':
-      return [
-        { value: 'welcome', label: strings.place.laptopsWelcome },
-        { value: 'not_allowed', label: strings.place.laptopsNotAllowed },
-      ];
-    case 'price_range':
-      return [1, 2, 3, 4].map((level) => ({ value: level, label: formatFactValue('price_range', level, web) }));
-    case 'internet_fee':
-    case 'power_outlets':
-    case 'focus':
-    case 'calls':
-    case 'wheelchair':
-      return CHOICE_FACT_VALUES[key].map((value) => ({ value, label: choiceFactLabel(key, value) }));
-    case 'opening_hours':
-    case 'laptop_hours':
-    case 'day_pass':
-    case 'week_pass':
-    case 'month_pass':
-    case 'meeting_room_hour':
-    case 'meeting_room_details':
-      return [];
-    default:
-      return yesNo;
-  }
-}
+/** Facts typed into the form and saved with the review; every other fact is a chip that saves on tap. */
+const TYPED_FACT_KEYS = [
+  'opening_hours',
+  'laptop_hours',
+  'day_pass',
+  'week_pass',
+  'month_pass',
+  'meeting_room_hour',
+  'meeting_room_details',
+] as const satisfies readonly FactKey[];
+const isTypedFact = (key: FactKey): boolean => (TYPED_FACT_KEYS as readonly FactKey[]).includes(key);
 
 interface FactDraft {
-  choices: FactInput;
   /** Structured hours; null = no answer (yet). */
   hours: WeeklyHours | null;
   /** An earlier free-text answer, kept as is until it is converted or removed. */
@@ -169,7 +139,7 @@ const amountText = (v: FactValue | undefined): string =>
 const PASS_DRAFT_FIELD = { day_pass: 'dayPass', week_pass: 'weekPass', month_pass: 'monthPass' } as const;
 const PASS_NOTE_FIELD = { day_pass: 'dayNote', week_pass: 'weekNote', month_pass: 'monthNote' } as const;
 /** Price facts: menu photos sit after the last of these on the review form. */
-const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass', 'price_range'];
+const PRICE_FACT_KEYS: FactKey[] = ['day_pass', 'week_pass', 'month_pass'];
 const noteText = (v: FactValue | undefined): string => (v && typeof v === 'object' && 'note' in v && typeof v.note === 'string' ? v.note : '');
 const isPassKey = (key: FactKey): key is keyof typeof PASS_DRAFT_FIELD => key in PASS_DRAFT_FIELD;
 
@@ -178,9 +148,8 @@ function passText(v: FactValue | undefined): string {
 }
 
 function toDraft(input: FactInput): FactDraft {
-  const { opening_hours, laptop_hours, day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details, ...choices } = input;
+  const { opening_hours, laptop_hours, day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details } = input;
   return {
-    choices,
     hours: isWeeklyHours(opening_hours) ? normalizeWeek(opening_hours) : null,
     legacyHours: typeof opening_hours === 'string' ? opening_hours : null,
     laptop: isLaptopHours(laptop_hours) ? fullLaptopWeek(laptop_hours) : null,
@@ -202,8 +171,6 @@ const laptopKey = (w: LaptopWeek | null) => JSON.stringify(w ? compactLaptopWeek
 function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): FactDraft | null {
   const v = f.value;
   switch (f.key) {
-    case 'opening_hours':
-      return isWeeklyHours(v) ? { ...draft, hours: normalizeWeek(v), legacyHours: null } : null;
     case 'laptop_hours':
       return isLaptopHours(v) ? { ...draft, laptop: fullLaptopWeek(v) } : null;
     case 'day_pass':
@@ -220,12 +187,8 @@ function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): Fac
         : null;
     case 'meeting_room_details':
       return typeof v === 'string' ? { ...draft, meetingDetails: v } : null;
-    case 'price_range':
-      return typeof v === 'number'
-        ? { ...draft, choices: { ...draft.choices, price_range: Math.min(4, Math.max(1, Math.round(v))) } }
-        : null;
     default:
-      return { ...draft, choices: { ...draft.choices, [f.key]: v } };
+      return null;
   }
 }
 
@@ -246,10 +209,25 @@ function sameFactValue(a: FactDraft, b: FactDraft, key: FactKey): boolean {
     const note = (d: FactDraft) => d[PASS_NOTE_FIELD[key]].trim();
     return amount(a) === amount(b) && note(a) === note(b);
   }
-  return a.choices[key] === b.choices[key];
+  return false;
 }
 
 type ConfirmState = { next: FactDraft } | 'confirmed' | null;
+
+type PhotoUpload = { status: 'queued' | 'uploading' | 'done' | 'failed'; error?: string };
+
+/** The review and facts went through; only photos may still be uploading or need a retry. */
+interface SavedReview {
+  isNew: boolean;
+  bodyText: string;
+  first: boolean;
+  newFacts: number;
+}
+
+const THUMB_GAP = spacing.sm;
+/** Four columns on phones keep 25 photos to seven rows while the remove and retry targets stay tappable. */
+const THUMB_MIN_COLUMNS = 4;
+const THUMB_TARGET = 80;
 
 function confirmState(draft: FactDraft, f: FactSummary | undefined, web: WebFacts): ConfirmState {
   const next = f ? withConfirmedFact(draft, f, web) : null;
@@ -375,10 +353,15 @@ function ReviewScreen({
   const [hydrated, setHydrated] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  const [uploads, setUploads] = useState<Record<string, PhotoUpload>>({});
+  const [batch, setBatch] = useState<{ total: number; finished: number } | null>(null);
+  const [saved, setSaved] = useState<SavedReview | null>(null);
+  const [gridWidth, setGridWidth] = useState(0);
 
   const myFactsQuery = useQuery(`my-facts:${place?.id}:${user?.id}`, () => getMyFacts(user!.id, place!.id), Boolean(place && user));
   const factsQuery = useQuery(`facts:${place?.id}`, () => getPlaceFacts(place!.id), Boolean(place));
+  const factVoting = useFactVoting(place?.id, factsQuery.setData, factsQuery.refetch);
   const [facts, setFacts] = useState<FactDraft>(() => toDraft({}));
   const [factError, setFactError] = useState<{ key: FactKey; message: string } | null>(null);
   const [factsHydrated, setFactsHydrated] = useState(false);
@@ -389,8 +372,6 @@ function ReviewScreen({
   const [menuBusy, setMenuBusy] = useState<string | null>(null);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [menuSaved, setMenuSaved] = useState(0);
-  const [converting, setConverting] = useState(false);
-
   // Prefill from the existing review once it has loaded (state adjustment during render, no effect).
   if (!hydrated && mineQuery.data !== undefined) {
     if (own) setForm({ ...EMPTY, ...own, body: own.body ?? '' });
@@ -412,8 +393,79 @@ function ReviewScreen({
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
   const set = <K extends keyof ReviewInput>(key: K, value: ReviewInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
+  const pendingPhotos = photos.filter((uri) => uploads[uri]?.status !== 'done');
+  const failedPhotos = photos.filter((uri) => uploads[uri]?.status === 'failed');
+  const uploadedPhotos = photos.length - pendingPhotos.length;
+  const uploading = batch !== null;
+
+  const finish = async (info: SavedReview, sent: number, failed: string[], reasons: Record<string, PhotoUpload>) => {
+    // The thank-you screen shows the new level, so wait for the fresh points.
+    await refresh().catch(() => undefined);
+    setDone({
+      ...info,
+      photosSent: sent,
+      photosFailed: failed.length,
+      photoFailReason: failed.map((uri) => reasons[uri]?.error).find(Boolean) ?? null,
+    });
+  };
+
+  /** Uploads `uris` (a few at a time); goes on to the thank-you screen once every photo is through. */
+  const uploadPhotos = async (info: SavedReview, uris: string[]) => {
+    if (!user || !place) return;
+    const rightsAcceptedAt = new Date().toISOString();
+    const outcome: Record<string, PhotoUpload> = {};
+    setUploads((u) => ({ ...u, ...Object.fromEntries(uris.map((uri) => [uri, { status: 'queued' } as PhotoUpload])) }));
+    setBatch({ total: uris.length, finished: 0 });
+    await mapWithConcurrency(uris, REVIEW_PHOTO_UPLOADS_IN_PARALLEL, async (uri) => {
+      setUploads((u) => ({ ...u, [uri]: { status: 'uploading' } }));
+      try {
+        await uploadPlacePhoto(place.id, uri, 1000 + photos.indexOf(uri), { userId: user.id, rightsAcceptedAt });
+        outcome[uri] = { status: 'done' };
+      } catch (e) {
+        // The review is already saved; the photo stays on the form with a retry.
+        console.error('Photo upload failed', e);
+        outcome[uri] = { status: 'failed', error: e instanceof Error ? e.message : strings.common.somethingWentWrong };
+      }
+      setUploads((u) => ({ ...u, [uri]: outcome[uri]! }));
+      setBatch((b) => (b ? { ...b, finished: b.finished + 1 } : b));
+    });
+    setBatch(null);
+    const left = photos.filter((uri) => (outcome[uri] ?? uploads[uri])?.status !== 'done');
+    if (left.length === 0) await finish(info, photos.length, [], outcome);
+  };
+
+  const continueWithoutFailed = async () => {
+    if (!saved) return;
+    setBusy(true);
+    try {
+      await finish(saved, uploadedPhotos, pendingPhotos, uploads);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryPhoto = async (uri: string) => {
+    if (!saved || uploading) return;
+    setBusy(true);
+    try {
+      await uploadPhotos(saved, [uri]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async () => {
     if (!user || !place) return;
+    if (saved) {
+      setBusy(true);
+      try {
+        if (pendingPhotos.length > 0) await uploadPhotos(saved, pendingPhotos);
+        else await finish(saved, uploadedPhotos, [], uploads);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (form.rating < 1) {
       setError(strings.review.pickRating);
       return;
@@ -423,7 +475,7 @@ function ReviewScreen({
       setError(strings.review.minBody);
       return;
     }
-    const factInput: FactInput = { ...facts.choices };
+    const factInput: FactInput = {};
     const e = strings.hours.editor;
     if (facts.hours) {
       const bad = weekError(facts.hours);
@@ -513,53 +565,45 @@ function ReviewScreen({
     try {
       const first = !own && place.review_count === 0;
       await upsertReview(user.id, place.id, form, source);
-      // Only replace the stored facts once we know what they were, so a failed load never wipes them.
-      if (factsHydrated) await savePlaceFacts(place.id, factInput);
       const before = myFactsQuery.data ?? {};
-      const newFacts = factsHydrated
-        ? (Object.keys(factInput) as FactKey[]).filter((k) => factInput[k] !== undefined && before[k] === undefined).length
-        : 0;
-      const rightsAcceptedAt = new Date().toISOString();
-      let sent = 0;
-      let photoFailReason: string | null = null;
-      for (const [i, uri] of photos.entries()) {
-        setProgress(strings.photos.uploading(i + 1, photos.length));
-        try {
-          await uploadPlacePhoto(place.id, uri, 1000 + i, { userId: user.id, rightsAcceptedAt });
-          sent += 1;
-        } catch (e) {
-          // The review is already saved; report failed photos on the thanks screen instead.
-          console.error('Photo upload failed', e);
-          photoFailReason ??= e instanceof Error ? e.message : null;
+      // Chip facts are already saved on tap; only typed facts that changed go out here, one by one, so
+      // nothing else is touched. Skipped until we know what was stored, so a failed load never wipes them.
+      if (factsHydrated) {
+        for (const key of TYPED_FACT_KEYS) {
+          const next = factInput[key] ?? null;
+          if (JSON.stringify(next) !== JSON.stringify(before[key] ?? null)) await savePlaceFact(place.id, key, next);
         }
       }
-      // The thank-you screen shows the new level, so wait for the fresh points.
-      await refresh().catch(() => undefined);
-      setDone({
-        isNew: !own,
-        photosSent: sent,
-        photosFailed: photos.length - sent,
-        photoFailReason,
-        bodyText: form.body,
-        first,
-        newFacts,
-      });
+      const answered = new Set<FactKey>((Object.keys(factInput) as FactKey[]).filter((k) => factInput[k] !== undefined));
+      for (const e of factsQuery.data ?? []) {
+        if (e.is_own && !e.pending_delete && e.status !== 'rejected') answered.add(e.key);
+      }
+      const newFacts = factsHydrated ? [...answered].filter((k) => before[k] === undefined).length : 0;
+      const info: SavedReview = { isNew: !own, bodyText: form.body, first, newFacts };
+      setSaved(info);
+      if (photos.length > 0) await uploadPhotos(info, photos);
+      else await finish(info, 0, [], {});
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setBusy(false);
-      setProgress(null);
     }
   };
 
   const addPhotos = async () => {
     setPhotoError(null);
     try {
-      const { uris, skipped } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length);
-      if (uris.length > 0) setPhotos((p) => [...p, ...uris].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
-      if (skipped > 0) setPhotoError(strings.review.photosSkipped(MAX_USER_PHOTOS_PER_UPLOAD, skipped));
+      const { uris, skipped } = await pickImages(
+        MAX_REVIEW_PHOTOS - photos.length,
+        (count) => setPreparing({ done: 0, total: count }),
+        (done, total) => setPreparing({ done, total }),
+      );
+      if (uris.length > 0) setPhotos((p) => [...p, ...uris].slice(0, MAX_REVIEW_PHOTOS));
+      if (skipped > 0) setPhotoError(strings.review.photosSkipped(MAX_REVIEW_PHOTOS, skipped));
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+    } finally {
+      setPreparing(null);
     }
   };
 
@@ -608,24 +652,6 @@ function ReviewScreen({
       setMenuBusy(null);
       setMenuSaved(done);
       if (done > 0) void menusQuery.refetch(true);
-    }
-  };
-
-  const convertLegacyHours = async () => {
-    if (!facts.legacyHours) return;
-    setConverting(true);
-    setFactError(null);
-    try {
-      const res = await parseOpeningHoursText(facts.legacyHours);
-      if (res.ok) setFacts((f) => ({ ...f, hours: normalizeWeek(res.hours) }));
-      else {
-        const reason = strings.hours.reviewReasons[res.reason] ?? res.reason;
-        setFactError({ key: 'opening_hours', message: strings.hours.editor.importFailed(reason) });
-      }
-    } catch (err) {
-      setFactError({ key: 'opening_hours', message: err instanceof Error ? err.message : strings.common.somethingWentWrong });
-    } finally {
-      setConverting(false);
     }
   };
 
@@ -698,9 +724,10 @@ function ReviewScreen({
     const next = (nextQuery.data ?? []).filter((p) => p.id !== place.id).slice(0, 5);
     const reward = done.isNew
       ? reviewReward({ body: done.bodyText, first: done.first, photos: done.photosSent, facts: done.newFacts })
-      : null;
+      : factsReward(done.newFacts);
     return (
-      <Screen>
+      // Its own key, so the thank-you screen starts at the top instead of where the form was scrolled to.
+      <Screen key="done">
         <Head>
           <title>{`${strings.review.saved} · Cosurfing`}</title>
         </Head>
@@ -719,7 +746,6 @@ function ReviewScreen({
             points={profile?.points ?? reward.total}
             pending={profile?.points_pending ?? 0}
             note={done.first && !photosGoLive ? strings.review.rewardPending : null}
-            onContributeMore={nextSlug ? goNext : () => router.push(`/${place.city.slug}/rate?src=quick`)}
             onProfile={user ? () => router.push(`/u/${user.id}`) : undefined}
           />
         ) : null}
@@ -730,6 +756,20 @@ function ReviewScreen({
             body={done.photoFailReason ? `${strings.review.photosFailed(done.photosFailed)} ${done.photoFailReason}` : strings.review.photosFailed(done.photosFailed)}
           />
         ) : null}
+        {user ? <InviteToReview slug={slug} placeName={place.name} inviterId={user.id} /> : null}
+
+        <View style={styles.card}>
+          <View style={styles.block}>
+            <View style={styles.labelRow}>
+              <Text variant="heading">{strings.review.knowMoreTitle}</Text>
+              <PointsHint text={strings.review.pointsHintFacts} />
+            </View>
+            <Text variant="small" tone="muted">
+              {strings.review.knowMoreHint}
+            </Text>
+          </View>
+          <FactVotePanel place={place} voting={{ entries: factsQuery.data ?? [], onVote: factVoting.vote }} status={factVoting.status} />
+        </View>
 
         {nextSlug ? (
           <>
@@ -794,7 +834,7 @@ function ReviewScreen({
 
   const web = place.web_facts ?? {};
   const summaries = summarizeFacts(web, factsQuery.data ?? []);
-  const factKeys = FACT_KEYS.filter(
+  const factKeys = FACT_KEYS.filter(isTypedFact).filter(
     (k) => factAppliesTo(k, place.category) || summaries.some((s) => s.key === k) || myFactsQuery.data?.[k] !== undefined,
   );
   const lastPriceKey = [...factKeys].reverse().find((k) => PRICE_FACT_KEYS.includes(k)) ?? null;
@@ -828,13 +868,32 @@ function ReviewScreen({
     return state !== null && state !== 'confirmed';
   });
   const he = strings.hours.editor;
-  const setChoice = (key: FactKey, value: FactValue) =>
-    setFacts((f) => {
-      const choices = { ...f.choices };
-      if (choices[key] === value) delete choices[key];
-      else choices[key] = value;
-      return { ...f, choices };
-    });
+
+  const columns = gridWidth > 0 ? Math.max(THUMB_MIN_COLUMNS, Math.floor((gridWidth + THUMB_GAP) / (THUMB_TARGET + THUMB_GAP))) : 0;
+  const thumbSize = columns > 0 ? Math.floor((gridWidth - THUMB_GAP * (columns - 1)) / columns) : THUMB_TARGET;
+  const photoProgress = preparing ? (
+    <ProgressBar
+      value={preparing.total > 0 ? preparing.done / preparing.total : 0}
+      label={strings.photos.preparing(Math.min(preparing.done + 1, preparing.total), preparing.total)}
+    />
+  ) : batch ? (
+    <View style={styles.block}>
+      <ProgressBar
+        value={(photos.length - batch.total + batch.finished) / Math.max(1, photos.length)}
+        label={strings.review.photosUploaded(uploadedPhotos, photos.length)}
+      />
+      <Text variant="caption" tone="muted">
+        {strings.photos.keepOpen}
+      </Text>
+    </View>
+  ) : null;
+  const photoFailNotice =
+    saved && failedPhotos.length > 0 && !uploading ? (
+      <Notice
+        tone="danger"
+        body={[strings.review.photosFailed(failedPhotos.length), uploads[failedPhotos[0]!]?.error, strings.review.photosRetryHint].filter(Boolean).join(' ')}
+      />
+    ) : null;
 
   const photosCard = (
     <View style={styles.card}>
@@ -844,36 +903,66 @@ function ReviewScreen({
           {!own ? <PointsHint text={strings.review.pointsHintPhotos} /> : null}
         </View>
         <Text variant="caption" tone="muted">
-          {strings.review.photosHint} {strings.review.photosMax(MAX_USER_PHOTOS_PER_UPLOAD)}
+          {strings.review.photosHint} {strings.review.photosMax(MAX_REVIEW_PHOTOS)}
         </Text>
       </View>
       {photos.length > 0 ? (
-        <View style={styles.thumbs}>
-          {photos.map((uri) => (
-            <View key={uri} style={styles.thumb}>
-              <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
-              <Pressable
-                onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
-                disabled={busy}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel={strings.review.removePhoto}
-                style={styles.thumbRemove}
-              >
-                <Icon name="x" size={14} color={colors.surface} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
+        <>
+          <Text variant="caption" tone="muted">
+            {strings.review.photosCount(photos.length, MAX_REVIEW_PHOTOS)}
+          </Text>
+          <View style={styles.thumbs} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+            {photos.map((uri) => {
+              const state = uploads[uri]?.status;
+              return (
+                <View key={uri} style={[styles.thumb, { width: thumbSize, height: thumbSize }]}>
+                  <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                  {state === 'queued' || state === 'uploading' ? (
+                    <View style={styles.thumbOverlay}>{state === 'uploading' ? <ActivityIndicator color={colors.surface} /> : null}</View>
+                  ) : null}
+                  {state === 'failed' ? (
+                    <Pressable
+                      onPress={() => void retryPhoto(uri)}
+                      disabled={uploading}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.review.retryPhoto}
+                      style={[styles.thumbOverlay, styles.thumbFailed]}
+                    >
+                      <Icon name="refresh-cw" size={18} color={colors.surface} />
+                    </Pressable>
+                  ) : null}
+                  {state === 'done' ? (
+                    <View style={styles.thumbDone}>
+                      <Icon name="check" size={12} color={colors.surface} />
+                    </View>
+                  ) : state === 'queued' || state === 'uploading' ? null : (
+                    <Pressable
+                      onPress={() => setPhotos((p) => p.filter((u) => u !== uri))}
+                      disabled={busy || uploading}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.review.removePhoto}
+                      style={styles.thumbRemove}
+                    >
+                      <Icon name="x" size={14} color={colors.surface} />
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </>
       ) : null}
-      {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+      {photoProgress}
+      {photos.length < MAX_REVIEW_PHOTOS ? (
         <Button
           title={strings.review.addPhotos}
           icon="camera"
           variant="secondary"
           size="sm"
           onPress={addPhotos}
-          disabled={busy}
+          loading={preparing !== null}
+          disabled={busy || uploading}
           style={styles.selfStart}
         />
       ) : null}
@@ -884,16 +973,36 @@ function ReviewScreen({
         </Text>
       ) : null}
       {photoError ? <Notice tone="danger" body={photoError} /> : null}
+      {photoFailNotice}
     </View>
   );
+  const submitTitle = uploading
+    ? strings.review.photosUploadingButton(uploadedPhotos, photos.length)
+    : preparing
+      ? strings.review.photosPreparingButton
+      : saved
+        ? pendingPhotos.length > 0
+          ? strings.review.photosRetry(pendingPhotos.length)
+          : strings.review.photosDone
+        : own
+          ? strings.review.update
+          : strings.review.submit;
+  // While photos upload the button stays visible with its count instead of turning into a bare spinner.
   const submitButton = (
-    <Button
-      title={progress ?? (own ? strings.review.update : strings.review.submit)}
-      size="lg"
-      fullWidth
-      loading={busy}
-      onPress={submit}
-    />
+    <>
+      <Button
+        title={submitTitle}
+        icon={uploading ? undefined : saved && pendingPhotos.length > 0 ? 'refresh-cw' : undefined}
+        size="lg"
+        fullWidth
+        loading={busy && !uploading}
+        disabled={uploading || preparing !== null}
+        onPress={submit}
+      />
+      {saved && failedPhotos.length > 0 && !uploading ? (
+        <Button title={strings.review.photosContinue} variant="ghost" onPress={() => void continueWithoutFailed()} disabled={busy} />
+      ) : null}
+    </>
   );
 
   return (
@@ -925,44 +1034,44 @@ function ReviewScreen({
       {!own && place.review_count === 0 ? <Notice tone="success" body={strings.review.pointsHintFirst} /> : null}
 
       <View style={[styles.card, styles.essentials]}>
-        <View style={styles.block}>
-          <Text variant="heading">{strings.review.essentials}</Text>
-          <Text variant="caption" tone="muted">
-            {strings.review.essentialsHint}
-          </Text>
-        </View>
-        <View style={styles.block}>
-          <View style={styles.labelRow}>
-            <Text variant="smallStrong">{strings.review.rating}</Text>
-            {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+          <View style={styles.block}>
+            <Text variant="heading">{strings.review.essentials}</Text>
+            <Text variant="caption" tone="muted">
+              {strings.review.essentialsHint}
+            </Text>
           </View>
-          <Text variant="caption" tone="muted">
-            {strings.review.ratingHint}
-          </Text>
-          <View style={styles.starsRow}>
-            <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
-            {form.rating > 0 ? (
-              <Text variant="small" tone="muted">
-                {form.rating} / 5
-              </Text>
-            ) : null}
+          <View style={styles.block}>
+            <View style={styles.labelRow}>
+              <Text variant="smallStrong">{strings.review.rating}</Text>
+              {!own ? <PointsHint text={strings.review.pointsHintRating} /> : null}
+            </View>
+            <Text variant="caption" tone="muted">
+              {strings.review.ratingHint}
+            </Text>
+            <View style={styles.starsRow}>
+              <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
+              {form.rating > 0 ? (
+                <Text variant="small" tone="muted">
+                  {form.rating} / 5
+                </Text>
+              ) : null}
+            </View>
           </View>
+          <Input
+            label={strings.review.bodyLabel}
+            value={form.body}
+            onChangeText={(v) => set('body', v)}
+            placeholder={strings.review.bodyPlaceholder}
+            multiline
+            maxLength={2000}
+            error={error}
+            hint={
+              own
+                ? `${form.body.trim().length} / 2000`
+                : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
+            }
+          />
         </View>
-        <Input
-          label={strings.review.bodyLabel}
-          value={form.body}
-          onChangeText={(v) => set('body', v)}
-          placeholder={strings.review.bodyPlaceholder}
-          multiline
-          maxLength={2000}
-          error={error}
-          hint={
-            own
-              ? `${form.body.trim().length} / 2000`
-              : `${form.body.trim().length} / 2000 · ${strings.review.pointsHintText(form.body.trim().length, POINTS.longTextChars)}`
-          }
-        />
-      </View>
 
       {photosCard}
       {submitButton}
@@ -1013,6 +1122,12 @@ function ReviewScreen({
             {strings.review.factsHint}
           </Text>
         </View>
+        <FactVotePanel place={place} voting={{ entries: factsQuery.data ?? [], onVote: factVoting.vote }} status={factVoting.status} />
+        {factKeys.length > 0 ? (
+          <Text variant="caption" tone="muted">
+            {own ? strings.review.typedFactsHintUpdate : strings.review.typedFactsHint}
+          </Text>
+        ) : null}
         {confirmable.length >= 2 ? (
           <Button
             title={strings.review.confirmAllFacts}
@@ -1168,73 +1283,10 @@ function ReviewScreen({
           }
           if (key === 'opening_hours') {
             const myHoursPhotos = (menusQuery.data ?? []).filter((m) => m.kind === 'hours' && m.is_own);
-            const currentHours = place.hours;
             return (
               <View key={key} style={styles.block}>
                 <Text variant="small">{label}</Text>
                 {currentRow}
-                {facts.hours ? (
-                  <>
-                    <WeeklyHoursEditor
-                      value={facts.hours}
-                      onChange={(hours) => setFacts((f) => ({ ...f, hours }))}
-                      category={place.category}
-                    />
-                    <Button
-                      title={he.reviewRemove}
-                      icon="x"
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setFacts((f) => ({ ...f, hours: null }))}
-                      style={styles.selfStart}
-                    />
-                  </>
-                ) : (
-                  <>
-                    {facts.legacyHours ? (
-                      <View style={styles.legacy}>
-                        <Text variant="caption" tone="muted">
-                          {he.reviewOldText(facts.legacyHours)}
-                        </Text>
-                        <View style={styles.chips}>
-                          <Button
-                            title={he.reviewConvert}
-                            icon="refresh-cw"
-                            variant="secondary"
-                            size="sm"
-                            loading={converting}
-                            onPress={() => void convertLegacyHours()}
-                          />
-                          <Button
-                            title={he.reviewRemove}
-                            icon="x"
-                            variant="ghost"
-                            size="sm"
-                            onPress={() => setFacts((f) => ({ ...f, legacyHours: null }))}
-                          />
-                        </View>
-                      </View>
-                    ) : null}
-                    <View style={styles.chips}>
-                      <Button
-                        title={he.reviewAdd}
-                        icon="clock"
-                        variant="secondary"
-                        size="sm"
-                        onPress={() => setFacts((f) => ({ ...f, hours: presetHours(defaultPreset(place.category)) }))}
-                      />
-                      {currentHours ? (
-                        <Button
-                          title={he.reviewStartCurrent}
-                          icon="copy"
-                          variant="ghost"
-                          size="sm"
-                          onPress={() => setFacts((f) => ({ ...f, hours: normalizeWeek(currentHours) }))}
-                        />
-                      ) : null}
-                    </View>
-                  </>
-                )}
                 {errorText}
                 <Text variant="caption" tone="muted">
                   {strings.review.hoursPhotosHint}
@@ -1262,30 +1314,14 @@ function ReviewScreen({
               </View>
             );
           }
-          return (
-            <Fragment key={key}>
-              <View style={styles.block}>
-                <Text variant="small">{label}</Text>
-                {currentRow}
-                <View style={styles.chips}>
-                  {factChoices(key, web).map((c) => (
-                    <Chip
-                      key={String(c.value)}
-                      label={c.label}
-                      selected={facts.choices[key] === c.value}
-                      onPress={() => setChoice(key, c.value)}
-                    />
-                  ))}
-                </View>
-              </View>
-              {key === lastPriceKey ? menuPhotosSection : null}
-            </Fragment>
-          );
+          return null;
         })}
         {lastPriceKey ? null : menuPhotosSection}
       </View>
 
       {error ? <Notice tone="danger" body={error} /> : null}
+      {photoProgress}
+      {photoFailNotice}
       {submitButton}
       {nextSlug ? (
         <Button title={strings.review.queueSkip} variant="ghost" icon="skip-forward" onPress={goNext} disabled={busy} />
@@ -1413,11 +1449,9 @@ const styles = StyleSheet.create({
   thumbs: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: THUMB_GAP,
   },
   thumb: {
-    width: 80,
-    height: 80,
     borderRadius: radius.md,
     overflow: 'hidden',
     backgroundColor: colors.bgMuted,
@@ -1425,6 +1459,26 @@ const styles = StyleSheet.create({
   thumbImage: {
     width: '100%',
     height: '100%',
+  },
+  thumbOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlay,
+  },
+  thumbFailed: {
+    backgroundColor: 'rgba(201, 71, 61, 0.7)',
+  },
+  thumbDone: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   thumbRemove: {
     position: 'absolute',
@@ -1439,12 +1493,6 @@ const styles = StyleSheet.create({
   },
   selfStart: {
     alignSelf: 'flex-start',
-  },
-  legacy: {
-    gap: spacing.xs,
-    padding: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
   },
   currentRow: {
     flexDirection: 'row',

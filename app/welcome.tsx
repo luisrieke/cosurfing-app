@@ -2,25 +2,24 @@ import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AddPhotos } from '@/components/place/AddPhotos';
+import { FounderFollowCard } from '@/components/follow/FounderFollow';
 import { RequireAuth } from '@/components/RequireAuth';
-import { Stars } from '@/components/Reviews';
 import { SearchField } from '@/components/SearchField';
-import { Button, CategoryBadge, Icon, Input, Notice, Screen, Skeleton, Text } from '@/components/ui';
+import { Button, Icon, Input, Notice, Screen, Text } from '@/components/ui';
 import { useDebounced } from '@/hooks/useDebounced';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { FOUNDER_ID, founderAsked } from '@/lib/founder';
 import { deleteAvatar, pickImage, uploadAvatar } from '@/lib/photoUpload';
-import { getCitiesByIds, getPlacesToRate, listCities, updateProfile, upsertReview } from '@/lib/queries';
+import { getCitiesByIds, listCities, updateProfile } from '@/lib/queries';
 import { avatarUrl } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CityListItem } from '@/lib/types';
 
-const GOAL = 3;
 const MAX_CITIES = 3;
 
 type PickedCity = Pick<CityListItem, 'id' | 'name' | 'slug' | 'country_name'>;
@@ -37,12 +36,10 @@ function WelcomeScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { user, profile, refresh } = useAuth();
-  const [step, setStep] = useState<'profile' | 'rate' | 'details'>('profile');
+  const [step, setStep] = useState<'profile' | 'founder'>('profile');
   const [name, setName] = useState(profile?.display_name ?? '');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<PickedCity[] | null>(null);
-  const [rated, setRated] = useState<Record<string, number>>({});
-  const [bodies, setBodies] = useState<Record<string, string>>({});
   const [avatarPath, setAvatarPath] = useState<string | null>(profile?.avatar_path ?? null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,11 +58,9 @@ function WelcomeScreen() {
     setQuery('');
   };
   const cityNav = useListNavigation({ items: results, getKey: (c) => c.id, onPick: addCity });
-  const placesQuery = useQuery(`welcome-rate:${selectedCity?.id}`, () => getPlacesToRate(selectedCity!.id, 20), step !== 'profile' && Boolean(selectedCity));
 
   const safeRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : null;
-  const ratedCount = Object.keys(rated).length;
-  const ratedPlaces = (placesQuery.data ?? []).filter((p) => rated[p.id]);
+  const askFounder = user?.id !== FOUNDER_ID && !founderAsked(user);
 
   const saveProfile = async () => {
     if (!user) return;
@@ -79,7 +74,7 @@ function WelcomeScreen() {
         email_nudges: emailNudges,
       });
       void refresh();
-      if (selectedCity) setStep('rate');
+      if (askFounder) setStep('founder');
       else await finish();
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
@@ -105,68 +100,6 @@ function WelcomeScreen() {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setAvatarBusy(false);
-    }
-  };
-
-  const rate = async (placeId: string, value: number) => {
-    if (!user) return;
-    setRated((r) => ({ ...r, [placeId]: value }));
-    try {
-      await upsertReview(user.id, placeId, {
-        rating: value,
-        body: '',
-        wifi_rating: null,
-        power_rating: null,
-        quiet_rating: null,
-        comfort_rating: null,
-        value_rating: null,
-        staff_rating: null,
-        welcome_rating: null,
-        calls_ok: null,
-      }, 'welcome');
-    } catch {
-      setRated((r) => {
-        const next = { ...r };
-        delete next[placeId];
-        return next;
-      });
-      setError(strings.common.somethingWentWrong);
-    }
-  };
-
-  const saveDetails = async () => {
-    if (!user) return;
-    const written = ratedPlaces
-      .map((p) => ({ place: p, body: (bodies[p.id] ?? '').trim() }))
-      .filter((w) => w.body.length > 0);
-    if (written.some((w) => w.body.length < 3)) {
-      setError(strings.review.minBody);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await Promise.all(
-        written.map((w) =>
-          upsertReview(user.id, w.place.id, {
-            rating: rated[w.place.id] ?? 0,
-            body: w.body,
-            wifi_rating: null,
-            power_rating: null,
-            quiet_rating: null,
-            comfort_rating: null,
-            value_rating: null,
-            staff_rating: null,
-            welcome_rating: null,
-            calls_ok: null,
-          }, 'welcome'),
-        ),
-      );
-      await finish();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -300,92 +233,11 @@ function WelcomeScreen() {
             </Text>
           </Pressable>
           <Button title={strings.welcome.continue} size="lg" fullWidth loading={busy} onPress={() => void saveProfile()} />
-          <Button title={strings.welcome.rateSkip} variant="ghost" onPress={() => void finish()} />
-        </View>
-      ) : step === 'rate' ? (
-        <View style={styles.form}>
-          <View style={styles.block}>
-            <Text variant="heading">{strings.welcome.rateTitle(selectedCity?.name ?? '')}</Text>
-            <Text tone="muted">{strings.welcome.rateBody}</Text>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${Math.min(1, ratedCount / GOAL) * 100}%` }]} />
-            </View>
-            <Text variant="caption" tone="muted">
-              {strings.welcome.rated(Math.min(ratedCount, GOAL))}
-            </Text>
-          </View>
-          {placesQuery.loading ? (
-            <Skeleton height={240} />
-          ) : (
-            <ScrollView style={styles.list} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-              {(placesQuery.data ?? []).map((p) => (
-                <View key={p.id} style={styles.placeRow}>
-                  <View style={styles.flex}>
-                    <Text variant="bodyStrong" numberOfLines={1}>
-                      {p.name}
-                    </Text>
-                    <View style={styles.meta}>
-                      <CategoryBadge category={p.category} />
-                      {p.address ? (
-                        <Text variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
-                          {p.address}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                  <Stars value={rated[p.id] ?? 0} size={22} onChange={(v) => void rate(p.id, v)} />
-                </View>
-              ))}
-            </ScrollView>
-          )}
-          <Button
-            title={ratedCount > 0 ? strings.welcome.continue : strings.welcome.finish}
-            size="lg"
-            fullWidth
-            variant={ratedCount >= GOAL ? 'primary' : 'secondary'}
-            onPress={() => (ratedCount > 0 ? setStep('details') : void finish())}
-          />
-          {ratedCount < GOAL ? <Button title={strings.welcome.rateSkip} variant="ghost" onPress={() => void finish()} /> : null}
+          <Button title={strings.welcome.skip} variant="ghost" onPress={() => (askFounder ? setStep('founder') : void finish())} />
         </View>
       ) : (
         <View style={styles.form}>
-          <View style={styles.block}>
-            <Text variant="heading">{strings.welcome.detailsTitle}</Text>
-            <Text tone="muted">{strings.welcome.detailsBody}</Text>
-          </View>
-          {ratedPlaces.map((p) => (
-            <View key={p.id} style={styles.detailCard}>
-              <View style={styles.placeRow}>
-                <View style={styles.flex}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {p.name}
-                  </Text>
-                  <View style={styles.meta}>
-                    <CategoryBadge category={p.category} />
-                    {p.address ? (
-                      <Text variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
-                        {p.address}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-                <Stars value={rated[p.id] ?? 0} size={18} />
-              </View>
-              <View style={styles.detailBody}>
-                <Input
-                  label={`${strings.review.bodyLabel} (${strings.common.optional})`}
-                  value={bodies[p.id] ?? ''}
-                  onChangeText={(v) => setBodies((b) => ({ ...b, [p.id]: v }))}
-                  placeholder={strings.review.bodyPlaceholder}
-                  multiline
-                  maxLength={2000}
-                />
-                {user ? <AddPhotos placeId={p.id} userId={user.id} onSignIn={() => undefined} /> : null}
-              </View>
-            </View>
-          ))}
-          <Button title={strings.welcome.detailsSave} size="lg" fullWidth loading={busy} onPress={() => void saveDetails()} />
-          <Button title={strings.welcome.rateSkip} variant="ghost" onPress={() => void finish()} disabled={busy} />
+          <FounderFollowCard onDone={() => void finish()} />
         </View>
       )}
     </Screen>
@@ -456,44 +308,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.bgSubtle,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.bgMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.accent,
-  },
-  list: {
-    maxHeight: 440,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  placeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  detailCard: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  detailBody: {
-    gap: spacing.md,
-    padding: spacing.md,
   },
 });

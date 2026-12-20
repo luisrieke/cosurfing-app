@@ -1,3 +1,4 @@
+import type { ActivityCounts, ActivityEvent } from './activity';
 import type { CheckIn, CheckInInput, ProfileCheckIn } from './checkIns';
 import { searchDistrictCandidates } from './citySearch';
 import type { WeeklyHours } from './hours';
@@ -23,6 +24,7 @@ import type {
   Area,
   Collection,
   CollectionChoice,
+  CollectionPlace,
   AreaLink,
   City,
   CityContributor,
@@ -39,7 +41,10 @@ import type {
   DiscoveryOverview,
   DiscoveryStatus,
   FactInput,
+  FactKey,
+  FactValue,
   GlobalRankedPlace,
+  LatLng,
   MapCity,
   MapPlace,
   PlaceCard,
@@ -50,6 +55,7 @@ import type {
   PlaceContacts,
   PlaceEvidence,
   PlaceFactEntry,
+  MenuPrices,
   PlaceMenu,
   PlaceOffer,
   PlaceStatus,
@@ -72,7 +78,13 @@ import type {
   ProfileTrip,
   PublicProfile,
   RelationshipStatus,
+  TripDetail,
+  TripEmailInvite,
   TripInput,
+  TripInvite,
+  TripInvitee,
+  TripJoinPreview,
+  TripOrganizer,
   UserCollection,
   PendingContribution,
   RankedPlace,
@@ -709,6 +721,13 @@ export async function getPlaceMenus(placeId: string): Promise<PlaceMenu[]> {
   return (data ?? []) as PlaceMenu[];
 }
 
+/** Prices read from the place's menu photos, newest photo first. */
+export async function getMenuPrices(placeId: string): Promise<MenuPrices[]> {
+  const { data, error } = await requireSupabase().rpc('place_menu_prices', { p_place: placeId });
+  throwIf(error);
+  return (data ?? []) as MenuPrices[];
+}
+
 /** Wi-Fi notes, newest first; content stays hidden from visitors without an account. */
 export async function getPlaceWifiNotes(placeId: string): Promise<PlaceWifiNote[]> {
   const { data, error } = await requireSupabase().rpc('get_place_wifi_notes', { p_place_id: placeId });
@@ -750,11 +769,15 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
   };
 }
 
-/** A member's travels; empty for visitors without an account. */
+function withMembers<T extends ProfileTrip>(trip: T): T {
+  return { ...trip, members: trip.members ?? [] };
+}
+
+/** A member's travels, including trips they joined; empty for visitors without an account. */
 export async function getProfileTrips(userId: string): Promise<ProfileTrip[]> {
   const { data, error } = await requireSupabase().rpc('get_profile_trips', { p_user: userId });
   throwIf(error);
-  return (data ?? []) as ProfileTrip[];
+  return ((data ?? []) as ProfileTrip[]).map(withMembers);
 }
 
 /**
@@ -767,12 +790,119 @@ export async function getScratchCells(userId: string | null): Promise<number[]> 
   return ((data ?? []) as number[]).map(Number).filter(Number.isFinite);
 }
 
-export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<void> {
-  const sb = requireSupabase();
-  const { error } = tripId
-    ? await sb.from('trips').update(input).eq('id', tripId)
-    : await sb.from('trips').insert({ ...input, user_id: userId });
+/** Null when the trip does not exist or the visitor has no account. */
+export async function getTrip(tripId: string): Promise<TripDetail | null> {
+  const { data, error } = await requireSupabase().rpc('get_trip', { p_trip: tripId });
   throwIf(error);
+  const row = ((data ?? []) as TripDetail[])[0];
+  return row ? withMembers(row) : null;
+}
+
+/** Invites a member onto a trip you are on; they see it in their activity and Travels tab. */
+export async function inviteToTrip(tripId: string, userId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('invite_to_trip', { p_trip: tripId, p_user: userId });
+  throwIf(error);
+}
+
+/** Accepting makes the trip yours too; declining drops the invite. */
+export async function respondToTripInvite(tripId: string, accept: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('respond_to_trip_invite', { p_trip: tripId, p_accept: accept });
+  throwIf(error);
+}
+
+/**
+ * Leave a trip (your own id), remove a member (as the owner) or take back an invite you sent.
+ * The member's photos of the trip go too; returns their files so the caller can delete them.
+ */
+export async function removeTripMember(tripId: string, userId: string): Promise<{ path: string; thumb_path: string }[]> {
+  const { data, error } = await requireSupabase().rpc('remove_trip_member', { p_trip: tripId, p_user: userId });
+  throwIf(error);
+  return Array.isArray(data) ? (data as { path: string; thumb_path: string }[]) : [];
+}
+
+/** Invites someone by email address; they get a personal link to join, with or without an account. */
+export async function inviteToTripByEmail(tripId: string, email: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('invite_to_trip_by_email', { p_trip: tripId, p_email: email });
+  throwIf(error);
+}
+
+/** Pending email invites of a trip; only the owner and whoever sent them see them. */
+export async function getTripEmailInvites(tripId: string): Promise<TripEmailInvite[]> {
+  const { data, error } = await requireSupabase().rpc('get_trip_email_invites', { p_trip: tripId });
+  throwIf(error);
+  return (data ?? []) as TripEmailInvite[];
+}
+
+export async function cancelTripEmailInvite(inviteId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('cancel_trip_email_invite', { p_invite: inviteId });
+  throwIf(error);
+}
+
+/** The token of the trip's join link; `reset` (owner only) replaces it so the old link stops working. */
+export async function getTripInviteLink(tripId: string, reset = false): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('get_trip_invite_link', { p_trip: tripId, p_reset: reset });
+  throwIf(error);
+  return data as string;
+}
+
+/** The trip behind a join link; null when the link is not valid (anymore). Works signed out. */
+export async function getTripJoinPreview(token: string): Promise<TripJoinPreview | null> {
+  const { data, error } = await requireSupabase().rpc('get_trip_invite', { p_token: token });
+  throwIf(error);
+  return ((data ?? []) as TripJoinPreview[])[0] ?? null;
+}
+
+/** Joins the trip behind a join link and returns its id. */
+export async function joinTrip(token: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('join_trip', { p_token: token });
+  throwIf(error);
+  return data as string;
+}
+
+export async function getMyTripInvites(): Promise<TripInvite[]> {
+  const { data, error } = await requireSupabase().rpc('get_my_trip_invites');
+  throwIf(error);
+  return (data ?? []) as TripInvite[];
+}
+
+/** Members to invite onto a trip: your connections without a query, name matches (connections first) with one. */
+export async function searchTripInvitees(tripId: string, q: string, limit = 20): Promise<TripInvitee[]> {
+  const { data, error } = await requireSupabase().rpc('search_trip_invitees', { p_trip: tripId, p_q: q, p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as TripInvitee[];
+}
+
+/** Returns the trip's id (the new one when creating). */
+export async function saveTrip(userId: string, input: TripInput, tripId?: string): Promise<string> {
+  const sb = requireSupabase();
+  if (tripId) {
+    const { error } = await sb.from('trips').update(input).eq('id', tripId);
+    throwIf(error);
+    return tripId;
+  }
+  const { data, error } = await sb.from('trips').insert({ ...input, user_id: userId }).select('id').single();
+  throwIf(error);
+  return (data as { id: string }).id;
+}
+
+/** Replaces the places and organizers of one of your trips (up to 10 each, in this order). */
+export async function setTripLinks(tripId: string, placeIds: string[], organizerIds: string[]): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_trip_links', { p_trip: tripId, p_places: placeIds, p_organizers: organizerIds });
+  throwIf(error);
+}
+
+/** Organizers whose name contains the query, for tagging a trip. */
+export async function searchOrganizers(q: string, limit = 5): Promise<TripOrganizer[]> {
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const { data, error } = await requireSupabase()
+    .from('retreat_organizers')
+    .select('id, slug, name, logo_url')
+    .ilike('name', `%${term.replace(/[\\%_]/g, '\\$&')}%`)
+    .order('name')
+    .limit(limit);
+  throwIf(error);
+  return (data ?? []) as TripOrganizer[];
 }
 
 export async function deleteTrip(tripId: string): Promise<void> {
@@ -791,7 +921,13 @@ export async function setPhotoLike(photoId: string, liked: boolean): Promise<{ l
 export async function getUserCollections(userId: string): Promise<UserCollection[]> {
   const { data, error } = await requireSupabase().rpc('get_user_collections', { p_user: userId });
   throwIf(error);
-  return ((data ?? []) as UserCollection[]).map((c) => ({ ...c, place_count: Number(c.place_count) }));
+  const rows = (data ?? []) as (Omit<UserCollection, 'cover_full_url'> & { cover_full_path?: string | null })[];
+  const signed = await signedPhotoUrls(rows.map((r) => r.cover_full_path).filter((p): p is string => Boolean(p)));
+  return rows.map(({ cover_full_path, ...c }) => ({
+    ...c,
+    place_count: Number(c.place_count),
+    cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+  }));
 }
 
 export async function getProfilePlaces(userId: string): Promise<ProfilePlace[]> {
@@ -868,29 +1004,273 @@ export interface FeedPost {
   photos: FeedPhoto[];
   review: FeedReview | null;
   speed_tests: FeedSpeedTest[];
+  /** The viewer follows the author. */
+  author_followed: boolean;
+  like_count: number;
+  liked: boolean;
+  repost_count: number;
+  /** The viewer reposted the post. */
+  reposted: boolean;
+  /** In the "following" timeline: the member whose repost put the post there (latest one). */
+  reposted_by_id: string | null;
+  reposted_by_name: string | null;
+  reposted_at: string | null;
+  /**
+   * 'trip_join': in the "following" timeline, the author joined the trip of trip_owner_id (key
+   * `trip_join:${trip}:${member}`). It has no place, photos, likes, reposts or comments.
+   */
+  kind: 'post' | 'trip_join';
+  trip_id: string | null;
+  trip_name: string | null;
+  trip_country_code: string | null;
+  trip_country_name: string | null;
+  trip_starts_on: string | null;
+  trip_ends_on: string | null;
+  trip_owner_id: string | null;
+  trip_owner_name: string | null;
+  trip_owner_avatar_path: string | null;
 }
+
+/** 'all': everyone's posts. 'following': the viewer's timeline (people they follow, plus their own posts). */
+export type FeedScope = 'all' | 'following';
 
 type FeedRow = Omit<FeedPost, 'id'> & { post_key: string; total_count: number | string };
 
-export async function getFeed(offset: number, limit: number): Promise<Page<FeedPost>> {
-  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit });
+function feedPost({ post_key, total_count: _total, ...row }: FeedRow): FeedPost {
+  return {
+    ...row,
+    id: post_key,
+    author_points: row.author_points === null ? null : Number(row.author_points),
+    author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
+    photos: row.photos ?? [],
+    author_followed: Boolean(row.author_followed),
+    like_count: Number(row.like_count ?? 0),
+    liked: Boolean(row.liked),
+    repost_count: Number(row.repost_count ?? 0),
+    reposted: Boolean(row.reposted),
+    reposted_by_id: row.reposted_by_id ?? null,
+    reposted_by_name: row.reposted_by_name ?? null,
+    reposted_at: row.reposted_at ?? null,
+    kind: row.kind === 'trip_join' ? 'trip_join' : 'post',
+    trip_id: row.trip_id ?? null,
+    trip_name: row.trip_name ?? null,
+    trip_country_code: row.trip_country_code ?? null,
+    trip_country_name: row.trip_country_name ?? null,
+    trip_starts_on: row.trip_starts_on ?? null,
+    trip_ends_on: row.trip_ends_on ?? null,
+    trip_owner_id: row.trip_owner_id ?? null,
+    trip_owner_name: row.trip_owner_name ?? null,
+    trip_owner_avatar_path: row.trip_owner_avatar_path ?? null,
+    speed_tests: (row.speed_tests ?? []).map((t) => ({
+      ...t,
+      download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
+      upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
+    })),
+  };
+}
+
+export async function getFeed(offset: number, limit: number, scope: FeedScope = 'all'): Promise<Page<FeedPost>> {
+  const { data, error } = await requireSupabase().rpc('get_feed', { p_offset: offset, p_limit: limit, p_scope: scope });
   throwIf(error);
   const rows = (data ?? []) as FeedRow[];
   return {
     total: rows[0] ? Number(rows[0].total_count) : offset,
-    items: rows.map(({ post_key, total_count: _total, ...row }) => ({
-      ...row,
-      id: post_key,
-      author_points: row.author_points === null ? null : Number(row.author_points),
-      author_points_pending: row.author_points_pending === null ? null : Number(row.author_points_pending),
-      photos: row.photos ?? [],
-      speed_tests: (row.speed_tests ?? []).map((t) => ({
-        ...t,
-        download_mbps: t.download_mbps === null ? null : Number(t.download_mbps),
-        upload_mbps: t.upload_mbps === null ? null : Number(t.upload_mbps),
-      })),
-    })),
+    items: rows.map(feedPost),
   };
+}
+
+/** One feed post by key, for its shareable page; null when it is gone or hidden. */
+export async function getFeedPost(postKey: string): Promise<FeedPost | null> {
+  const { data, error } = await requireSupabase().rpc('get_feed_post', { p_post: postKey });
+  throwIf(error);
+  const row = ((data ?? []) as FeedRow[])[0];
+  return row ? feedPost(row) : null;
+}
+
+export interface PostComment {
+  id: string;
+  user_id: string;
+  display_name: string;
+  avatar_path: string | null;
+  points: number;
+  points_pending: number;
+  is_guide: boolean;
+  body: string;
+  /** 'pending' only for the viewer's own comments while the filter or a person checks them. */
+  status: 'visible' | 'pending';
+  created_at: string;
+  /** The viewer wrote the comment or the post. */
+  can_delete: boolean;
+}
+
+/** Comments under a post, oldest first; empty for visitors without an account. */
+export async function getPostComments(postKey: string): Promise<PostComment[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_comments', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as PostComment[]).map((c) => ({ ...c, points: Number(c.points ?? 0), points_pending: Number(c.points_pending ?? 0) }));
+}
+
+/** Returns the new comment's id. It stays pending until the filter (or a person) has checked it. */
+export async function addPostComment(postKey: string, body: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('add_post_comment', { p_post: postKey, p_body: body });
+  throwIf(error);
+  return data as string;
+}
+
+export async function deletePostComment(commentId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('delete_post_comment', { p_comment: commentId });
+  throwIf(error);
+}
+
+/** Visible comment counts by post key; posts without comments are missing. */
+export async function getPostCommentCounts(postKeys: string[]): Promise<Map<string, number>> {
+  if (postKeys.length === 0) return new Map();
+  const { data, error } = await requireSupabase().rpc('get_post_comment_counts', { p_posts: postKeys });
+  throwIf(error);
+  return new Map(((data ?? []) as { post_key: string; comment_count: number }[]).map((r) => [r.post_key, Number(r.comment_count)]));
+}
+
+export interface PendingComment {
+  id: string;
+  post_key: string;
+  user_id: string;
+  display_name: string;
+  body: string;
+  ai_label: string | null;
+  ai_reason: string | null;
+  ai_checked_at: string | null;
+  created_at: string;
+  place_name: string | null;
+  retreat_name: string | null;
+}
+
+export async function adminGetPendingComments(): Promise<PendingComment[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_pending_comments');
+  throwIf(error);
+  return (data ?? []) as PendingComment[];
+}
+
+export async function adminDecideComment(commentId: string, decision: 'approve' | 'reject', reason: ModerationReason = 'rules'): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_decide_comment', { p_comment: commentId, p_decision: decision, p_reason: reason });
+  throwIf(error);
+}
+
+export async function setPostRepost(postKey: string, reposted: boolean): Promise<{ reposted: boolean; repost_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_post_repost', { p_post: postKey, p_reposted: reposted });
+  throwIf(error);
+  const row = ((data ?? []) as { reposted: boolean; repost_count: number }[])[0];
+  return { reposted: Boolean(row?.reposted), repost_count: Number(row?.repost_count ?? 0) };
+}
+
+/** Likes or unlikes a feed post (by its key); returns the new state. */
+export async function setPostLike(postKey: string, liked: boolean): Promise<{ liked: boolean; like_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_post_like', { p_post: postKey, p_liked: liked });
+  throwIf(error);
+  const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+  return { liked: Boolean(row?.liked), like_count: Number(row?.like_count ?? 0) };
+}
+
+/** Who liked a feed post, newest first; signed-in visitors only. */
+export async function getPostLikers(postKey: string): Promise<FollowMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_post_likers', { p_post: postKey });
+  throwIf(error);
+  return ((data ?? []) as FollowMember[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Activity: likes on your posts and photos, new followers
+// ---------------------------------------------------------------------------
+
+export async function getActivity(limit = 150): Promise<ActivityEvent[]> {
+  const { data, error } = await requireSupabase().rpc('get_activity', { p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as ActivityEvent[];
+}
+
+/** Likes, new followers and trip invites or joins since the activity was last opened. */
+export async function getActivityCounts(): Promise<ActivityCounts> {
+  const { data, error } = await requireSupabase().rpc('get_activity_counts');
+  throwIf(error);
+  const row = ((data ?? []) as ActivityCounts[])[0];
+  return { likes: Number(row?.likes ?? 0), follows: Number(row?.follows ?? 0), trips: Number(row?.trips ?? 0) };
+}
+
+export async function markActivitySeen(): Promise<void> {
+  const { error } = await requireSupabase().rpc('mark_activity_seen');
+  throwIf(error);
+}
+
+// ---------------------------------------------------------------------------
+// Following friends
+// ---------------------------------------------------------------------------
+
+export interface FollowInfo {
+  follower_count: number;
+  following_count: number;
+  is_following: boolean;
+  follows_you: boolean;
+}
+
+export interface FollowMember {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  points: number;
+  points_pending: number;
+  is_guide: boolean;
+  is_following: boolean;
+}
+
+export interface FollowSuggestion extends Omit<FollowMember, 'is_following'> {
+  reason: 'follows_you' | 'friends' | 'active';
+  /** For 'friends': how many people the viewer follows follow this member. */
+  mutual_count: number;
+}
+
+export async function getFollowInfo(userId: string): Promise<FollowInfo> {
+  const { data, error } = await requireSupabase().rpc('get_follow_info', { p_user: userId });
+  throwIf(error);
+  const row = ((data ?? []) as FollowInfo[])[0];
+  return {
+    follower_count: Number(row?.follower_count ?? 0),
+    following_count: Number(row?.following_count ?? 0),
+    is_following: Boolean(row?.is_following),
+    follows_you: Boolean(row?.follows_you),
+  };
+}
+
+/** Follows or unfollows a member; returns the new state and their follower count. */
+export async function setFollow(userId: string, follow: boolean): Promise<{ following: boolean; follower_count: number }> {
+  const { data, error } = await requireSupabase().rpc('set_follow', { p_user: userId, p_follow: follow });
+  throwIf(error);
+  const row = ((data ?? []) as { following: boolean; follower_count: number }[])[0];
+  return { following: Boolean(row?.following), follower_count: Number(row?.follower_count ?? 0) };
+}
+
+/** A profile's followers or the members it follows; signed-in visitors only. */
+export async function getFollows(userId: string, kind: 'followers' | 'following'): Promise<FollowMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_follows', { p_user: userId, p_kind: kind });
+  throwIf(error);
+  return ((data ?? []) as FollowMember[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+  }));
+}
+
+export async function getFollowSuggestions(limit = 12): Promise<FollowSuggestion[]> {
+  const { data, error } = await requireSupabase().rpc('get_follow_suggestions', { p_limit: limit });
+  throwIf(error);
+  return ((data ?? []) as FollowSuggestion[]).map((m) => ({
+    ...m,
+    points: Number(m.points ?? 0),
+    points_pending: Number(m.points_pending ?? 0),
+    mutual_count: Number(m.mutual_count ?? 0),
+  }));
 }
 
 export async function getPendingContributions(): Promise<PendingContribution[]> {
@@ -932,11 +1312,6 @@ export async function moderateContribution(input: {
     p_user_id: input.userId ?? null,
     p_key: input.key ?? null,
   });
-  throwIf(error);
-}
-
-export async function setGuideRevoked(userId: string, revoked: boolean): Promise<void> {
-  const { error } = await requireSupabase().rpc('set_guide_revoked', { p_user: userId, p_revoked: revoked });
   throwIf(error);
 }
 
@@ -1038,7 +1413,18 @@ function collectionError(error: { message: string } | null): void {
 export async function getCollection(slug: string): Promise<Collection | null> {
   const { data, error } = await requireSupabase().rpc('get_collection', { p_slug: slug });
   throwIf(error);
-  return (data as Collection | null) ?? null;
+  type Row = Omit<Collection, 'places'> & { places: (Omit<CollectionPlace, 'cover_full_url'> & { cover_full_path?: string | null })[] };
+  const row = data as Row | null;
+  if (!row) return null;
+  const signed = await signedPhotoUrls(row.places.map((p) => p.cover_full_path).filter((p): p is string => Boolean(p)));
+  return {
+    ...row,
+    places: row.places.map(({ cover_full_path, ...p }) => ({
+      ...p,
+      cover_full_url: cover_full_path ? (signed.get(cover_full_path) ?? null) : null,
+      photos: p.photos ?? [],
+    })),
+  };
 }
 
 export async function getMyCollectionsForPlace(placeId: string): Promise<CollectionChoice[]> {
@@ -1190,6 +1576,12 @@ export async function savePlaceFacts(placeId: string, facts: FactInput): Promise
   throwIf(error);
 }
 
+/** Sets one of the user's facts for a place, or removes it with `null`; the other facts stay. */
+export async function savePlaceFact(placeId: string, key: FactKey, value: FactValue | null): Promise<void> {
+  const { error } = await requireSupabase().rpc('save_place_fact', { p_place_id: placeId, p_key: key, p_value: value });
+  throwIf(error);
+}
+
 /** Members delete their own offers, admins any. */
 export async function deleteOffer(offerId: string): Promise<void> {
   const { error } = await requireSupabase().from('place_offers').delete().eq('id', offerId);
@@ -1211,6 +1603,29 @@ export async function updateProfile(
   },
 ): Promise<void> {
   const { error } = await requireSupabase().from('profiles').update(patch).eq('id', userId);
+  throwIf(error);
+}
+
+/** Email types a member can turn off one by one; 'all' is off while every email is paused. */
+export type EmailPreferenceKind = 'all' | 'new_follower' | 'trip_invite' | 'review_live' | 'visit_prompt' | 'impact_digest';
+
+export async function getEmailPreferences(): Promise<Record<EmailPreferenceKind, boolean>> {
+  const { data, error } = await requireSupabase().rpc('get_email_preferences');
+  throwIf(error);
+  const prefs: Record<EmailPreferenceKind, boolean> = {
+    all: true,
+    new_follower: true,
+    trip_invite: true,
+    review_live: true,
+    visit_prompt: false,
+    impact_digest: false,
+  };
+  for (const row of (data ?? []) as { kind: EmailPreferenceKind; enabled: boolean }[]) prefs[row.kind] = Boolean(row.enabled);
+  return prefs;
+}
+
+export async function setEmailPreference(kind: EmailPreferenceKind, enabled: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_email_preference', { p_kind: kind, p_enabled: enabled });
   throwIf(error);
 }
 
@@ -1312,10 +1727,18 @@ export async function createReport(
   body: string,
   kind: PlaceReport['kind'] = 'other',
   reason: PlaceReport['reason'] = null,
+  position: LatLng | null = null,
 ): Promise<void> {
   const { error } = await requireSupabase()
     .from('place_reports')
-    .insert({ user_id: userId, place_id: placeId, body: body.trim(), kind, ...(kind === 'no_work' ? { reason } : {}) });
+    .insert({
+      user_id: userId,
+      place_id: placeId,
+      body: body.trim(),
+      kind,
+      ...(kind === 'no_work' ? { reason } : {}),
+      ...(kind === 'location' && position ? { lat: position.lat, lng: position.lng } : {}),
+    });
   if (error?.code === '23505') return;
   throwIf(error);
 }
@@ -1494,6 +1917,21 @@ export async function adminGetReports(): Promise<(PlaceReport & { place: Place |
     .order('created_at', { ascending: false });
   throwIf(error);
   return (data ?? []) as (PlaceReport & { place: Place | null })[];
+}
+
+/** Moves the place's pin to where a "pin on the map" correction put it, locks it, and resolves the correction. */
+export async function adminApplyReportPin(report: Pick<PlaceReport, 'id' | 'place_id'> & LatLng): Promise<void> {
+  const sb = requireSupabase();
+  const { data: place, error: placeError } = await sb.from('places').select('locked_fields').eq('id', report.place_id).single();
+  throwIf(placeError);
+  const locked = [...new Set([...((place?.locked_fields as string[] | null) ?? []), 'lat', 'lng'])];
+  const { error } = await sb
+    .from('places')
+    .update({ lat: report.lat, lng: report.lng, locked_fields: locked })
+    .eq('id', report.place_id);
+  throwIf(error);
+  const { error: statusError } = await sb.from('place_reports').update({ status: 'resolved' }).eq('id', report.id);
+  throwIf(statusError);
 }
 
 export interface PendingPhoto {

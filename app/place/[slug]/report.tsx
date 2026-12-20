@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { PinPickerMap } from '@/components/place/PinPickerMap';
 import { RequireAuth } from '@/components/RequireAuth';
 import { Button, Chip, EmptyState, Icon, Input, Notice, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
@@ -12,7 +13,7 @@ import { isReportKind, NO_WORK_REASON_ORDER, NO_WORK_REASONS, REPORT_KIND_ORDER,
 import { createReport, getPlaceBySlug, getPlaceContacts } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { NoWorkReason, PlaceReportKind } from '@/lib/types';
+import type { LatLng, NoWorkReason, PlaceReportKind } from '@/lib/types';
 
 export default function ReportRoute() {
   const { slug, kind, from } = useLocalSearchParams<{ slug: string; kind?: string; from?: string }>();
@@ -47,9 +48,12 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [pin, setPin] = useState<LatLng | null>(null);
 
   const noWork = kind === 'no_work';
   const closed = kind === 'closed';
+  const location = kind === 'location';
+  const pinMoved = location && pin !== null && place !== null && (pin.lat !== place.lat || pin.lng !== place.lng);
   const quick = noWork || closed;
   const title = noWork ? strings.report.noWorkTitle : closed ? strings.report.closedTitle : strings.report.title;
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
@@ -60,16 +64,23 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
       setError(strings.report.noWorkWhy);
       return;
     }
-    const fallback = noWork && reason ? NO_WORK_REASONS[reason].body : kind === 'closed' ? strings.report.closedBody : null;
+    const fallback =
+      noWork && reason
+        ? NO_WORK_REASONS[reason].body
+        : closed
+          ? strings.report.closedBody
+          : pinMoved
+            ? strings.report.pinMovedBody
+            : null;
     const text = fallback && body.trim().length < 5 ? fallback : body;
     if (text.trim().length < 5) {
-      setError(strings.report.minBody);
+      setError(location ? strings.report.pinMoveOrDescribe : strings.report.minBody);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await createReport(user.id, place.id, text, kind, noWork ? reason : null);
+      await createReport(user.id, place.id, text, kind, noWork ? reason : null, pinMoved ? pin : null);
       setSent(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
@@ -121,7 +132,9 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
                   : strings.report.noWorkSent
                 : closed
                   ? strings.report.closedSent
-                  : strings.report.sent
+                  : pinMoved && (isAdmin || isLocalGuide)
+                    ? strings.report.pinApplied
+                    : strings.report.sent
             }
           />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
@@ -179,14 +192,32 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
               {strings.report.currentValue(current)}
             </Text>
           ) : null}
+          {location ? (
+            <PinPickerMap
+              position={pin ?? { lat: place.lat, lng: place.lng }}
+              category={place.category}
+              excludeId={place.id}
+              moved={pinMoved}
+              onChange={(next) => {
+                setPin(next);
+                setError(null);
+              }}
+              onReset={() => setPin(null)}
+              resetLabel={strings.report.pinBackToCurrent}
+              idleHint={strings.report.pinIdleHint}
+              movedHint={isAdmin || isLocalGuide ? strings.report.pinMovedHintTrusted : strings.report.pinMovedHint}
+              height={220}
+              editHeight={380}
+            />
+          ) : null}
           <Input
             value={body}
             onChangeText={setBody}
-            placeholder={info.placeholder}
+            placeholder={pinMoved ? strings.report.locationOptionalPlaceholder : info.placeholder}
             multiline
             maxLength={1000}
             error={error}
-            autoFocus={!quick}
+            autoFocus={!quick && !location}
           />
           <Button
             title={noWork ? strings.report.noWorkSubmit : closed ? strings.report.closedSubmit : strings.report.submit}

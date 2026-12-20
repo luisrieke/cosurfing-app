@@ -22,7 +22,8 @@ export type HoursStatus = 'structured' | 'needs_review' | 'text_only';
 export type HoursFlag = 'holidays' | 'date_exceptions';
 
 export type LaptopMode = 'all' | 'specific' | 'none' | 'unknown';
-export type LaptopDay = { mode: 'all' | 'none' | 'unknown' } | { mode: 'specific'; ranges: Interval[] };
+/** `busy`: the part of `ranges` where laptops are fine but the place is busy (a subset of `ranges`). */
+export type LaptopDay = { mode: 'all' | 'none' | 'unknown' } | { mode: 'specific'; ranges: Interval[]; busy?: Interval[] };
 /** A missing day is unknown. */
 export type LaptopHours = Partial<Record<DayKey, LaptopDay>>;
 export type LaptopSource = 'venue' | 'team' | 'community';
@@ -83,11 +84,14 @@ export function isLaptopHours(v: unknown): v is LaptopHours {
     if (!(DAY_KEYS as readonly string[]).includes(k) || !day || typeof day !== 'object') return false;
     const d = day as { mode?: unknown; ranges?: unknown };
     if (d.mode === 'specific') {
+      const keys = Object.keys(d);
+      const busy = (d as { busy?: unknown }).busy;
       return (
-        Object.keys(d).length === 2 &&
+        keys.every((k) => k === 'mode' || k === 'ranges' || k === 'busy') &&
         Array.isArray(d.ranges) &&
         d.ranges.length > 0 &&
-        dayError(d.ranges as Interval[]) === null
+        dayError(d.ranges as Interval[]) === null &&
+        (busy === undefined || (Array.isArray(busy) && busy.length > 0 && dayError(busy as Interval[]) === null))
       );
     }
     return Object.keys(d).length === 1 && (d.mode === 'all' || d.mode === 'none' || d.mode === 'unknown');
@@ -416,7 +420,10 @@ export function cloneIntervals(intervals: Interval[]): Interval[] {
 }
 
 export function cloneLaptopDay(day: LaptopDay): LaptopDay {
-  return day.mode === 'specific' ? { mode: 'specific', ranges: cloneIntervals(day.ranges) } : { mode: day.mode };
+  if (day.mode !== 'specific') return { mode: day.mode };
+  return day.busy?.length
+    ? { mode: 'specific', ranges: cloneIntervals(day.ranges), busy: cloneIntervals(day.busy) }
+    : { mode: 'specific', ranges: cloneIntervals(day.ranges) };
 }
 
 export function sameIntervals(a: Interval[], b: Interval[]): boolean {
@@ -445,7 +452,9 @@ export function compactLaptopWeek(week: Record<DayKey, LaptopDay>): LaptopHours 
   for (const d of DAY_KEYS) {
     const day = week[d];
     if (day.mode === 'unknown') continue;
-    out[d] = day.mode === 'specific' ? { mode: 'specific', ranges: sortIntervals(day.ranges) } : { mode: day.mode };
+    if (day.mode !== 'specific') out[d] = { mode: day.mode };
+    else if (day.busy?.length) out[d] = { mode: 'specific', ranges: sortIntervals(day.ranges), busy: sortIntervals(day.busy) };
+    else out[d] = { mode: 'specific', ranges: sortIntervals(day.ranges) };
   }
   return Object.keys(out).length ? out : null;
 }
@@ -523,4 +532,183 @@ export function nextIntervalFor(intervals: Interval[]): Interval | null {
   if (lastEnd >= DAY_MINUTES - 60 || intervals.length >= MAX_INTERVALS_PER_DAY) return null;
   const start = Math.min(lastEnd + 60, DAY_MINUTES - 60);
   return [start, Math.min(start + 180, DAY_MINUTES)];
+}
+
+// ---------------------------------------------------------------------------
+// Hour grid: one dot per weekday and hour, for the place page and the editor
+// ---------------------------------------------------------------------------
+
+/**
+ * good: open, laptops welcome. busy: open and laptops fine, but busy. too_busy: open, but no place
+ * for laptops (too busy or not allowed). open: open, nobody told us about laptops. closed.
+ */
+export type HourCell = 'good' | 'busy' | 'too_busy' | 'open' | 'closed';
+export type HourGrid = Record<DayKey, HourCell[]>;
+export const HOUR_CELLS: HourCell[] = ['good', 'busy', 'too_busy', 'open', 'closed'];
+
+export function emptyGrid(): HourGrid {
+  const out = {} as HourGrid;
+  for (const d of DAY_KEYS) out[d] = Array.from({ length: 24 }, (): HourCell => 'closed');
+  return out;
+}
+
+function inRanges(ranges: Range[], m: number): boolean {
+  return ranges.some(([s, e]) => s <= m && m < e);
+}
+
+/** Where laptops are fine but the place is busy, as week ranges. */
+export function laptopBusyRanges(laptop: LaptopHours | null | undefined): Range[] {
+  if (!laptop) return [];
+  return mergeRanges(
+    DAY_KEYS.flatMap((d, i) => {
+      const day = laptop[d];
+      return day?.mode === 'specific' && day.busy ? dayRanges(i, day.busy) : [];
+    }),
+  );
+}
+
+/** Laptops are welcome at `minute`, but the place is busy then. */
+export function isBusyAt(laptop: LaptopHours | null | undefined, minute: number): boolean {
+  return inRanges(laptopBusyRanges(laptop), ((minute % WEEK_MINUTES) + WEEK_MINUTES) % WEEK_MINUTES);
+}
+
+/**
+ * The week as hour dots. A dot shows the middle of its hour (10:30 for 10–11), so 08:30–18:00 is
+ * open from the 8 o'clock dot on. Overnight hours show on the next day's row.
+ */
+export function hourGrid(hours: WeeklyHours | null | undefined, laptop: LaptopHours | null | undefined, category: string): HourGrid {
+  const grid = emptyGrid();
+  if (!hours) return grid;
+  const open = weekRanges(hours);
+  const ok = laptopWeekRanges(laptop, hours, category);
+  const busy = laptopBusyRanges(laptop);
+  const unknown = laptop
+    ? mergeRanges(DAY_KEYS.flatMap((d, i) => (laptopDay(laptop, d).mode === 'unknown' ? dayRanges(i, hours[d]) : [])))
+    : [];
+  DAY_KEYS.forEach((d, i) => {
+    for (let hour = 0; hour < 24; hour++) {
+      const m = i * DAY_MINUTES + hour * 60 + 30;
+      let cell: HourCell;
+      if (!inRanges(open, m)) cell = 'closed';
+      else if (!ok) cell = 'open';
+      else if (inRanges(ok, m)) cell = inRanges(busy, m) ? 'busy' : 'good';
+      else if (inRanges(unknown, m)) cell = 'open';
+      else cell = 'too_busy';
+      grid[d][hour] = cell;
+    }
+  });
+  return grid;
+}
+
+/** First and last hour (exclusive) with an open dot on any day; a working day when nothing is open. */
+export function gridHourSpan(grid: HourGrid): [number, number] {
+  let start = 24;
+  let end = 0;
+  for (const d of DAY_KEYS) {
+    grid[d].forEach((c, hour) => {
+      if (c === 'closed') return;
+      start = Math.min(start, hour);
+      end = Math.max(end, hour + 1);
+    });
+  }
+  return start < end ? [start, end] : [8, 20];
+}
+
+function cellRuns(cells: HourCell[], match: (c: HourCell) => boolean): Interval[] {
+  const out: Interval[] = [];
+  let start: number | null = null;
+  for (let hour = 0; hour <= 24; hour++) {
+    const on = hour < 24 && match(cells[hour]!);
+    if (on && start === null) start = hour;
+    if (!on && start !== null) {
+      out.push([start * 60, hour * 60]);
+      start = null;
+    }
+  }
+  return out;
+}
+
+function hasOvernight(intervals: Interval[]): boolean {
+  return intervals.some(([, e]) => e > DAY_MINUTES);
+}
+
+function laptopOvernight(day: LaptopDay): boolean {
+  return day.mode === 'specific' && hasOvernight(day.ranges);
+}
+
+/**
+ * Days to rebuild from the grid when `edited` days were changed. An overnight interval shows on the
+ * next day's row, so the day it starts on and the day it ends on are rebuilt together.
+ */
+export function daysToRebuild(
+  edited: Iterable<DayKey>,
+  hours: WeeklyHours | null | undefined,
+  laptop: Record<DayKey, LaptopDay>,
+): DayKey[] {
+  const out = new Set<DayKey>(edited);
+  const spills = (d: DayKey) => Boolean(hours && hasOvernight(hours[d])) || laptopOvernight(laptop[d]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const d of [...out]) {
+      const i = dayIndex(d);
+      const prev = DAY_KEYS[(i + 6) % 7]!;
+      const next = DAY_KEYS[(i + 1) % 7]!;
+      if (!out.has(prev) && spills(prev)) {
+        out.add(prev);
+        grew = true;
+      }
+      if (!out.has(next) && spills(d)) {
+        out.add(next);
+        grew = true;
+      }
+    }
+  }
+  return DAY_KEYS.filter((d) => out.has(d));
+}
+
+export type GridDayError = IntervalError | 'mixed_unknown';
+
+/** One day of the laptop policy from its dots; `previous` is kept for a closed day when it was all or none. */
+export function laptopDayFromCells(cells: HourCell[], previous: LaptopDay): LaptopDay | 'mixed_unknown' {
+  const open = cells.filter((c) => c !== 'closed');
+  if (!open.length) return previous.mode === 'all' || previous.mode === 'none' ? { mode: previous.mode } : { mode: 'unknown' };
+  const unknown = open.filter((c) => c === 'open').length;
+  if (unknown === open.length) return { mode: 'unknown' };
+  if (unknown > 0) return 'mixed_unknown';
+  if (open.every((c) => c === 'good')) return { mode: 'all' };
+  if (open.every((c) => c === 'too_busy')) return { mode: 'none' };
+  const ranges = cellRuns(cells, (c) => c === 'good' || c === 'busy');
+  const busy = cellRuns(cells, (c) => c === 'busy');
+  return busy.length ? { mode: 'specific', ranges, busy } : { mode: 'specific', ranges };
+}
+
+/**
+ * Opening and laptop hours after editing the grid. Only `days` are rebuilt from the dots (whole
+ * hours); every other day keeps its exact times.
+ */
+export function scheduleFromGrid(
+  grid: HourGrid,
+  days: DayKey[],
+  hours: WeeklyHours | null | undefined,
+  laptop: Record<DayKey, LaptopDay>,
+): { hours: WeeklyHours; laptop: Record<DayKey, LaptopDay>; error: { day: DayKey; error: GridDayError } | null } {
+  const outHours = hours ? normalizeWeek(hours) : emptyWeek();
+  const outLaptop = { ...laptop };
+  let error: { day: DayKey; error: GridDayError } | null = null;
+  for (const d of days) {
+    const cells = grid[d];
+    outHours[d] = cellRuns(cells, (c) => c !== 'closed');
+    const day = laptopDayFromCells(cells, laptop[d]);
+    if (day === 'mixed_unknown') {
+      error ??= { day: d, error: 'mixed_unknown' };
+      continue;
+    }
+    outLaptop[d] = day;
+    const bad =
+      dayError(outHours[d]) ??
+      (day.mode === 'specific' ? (dayError(day.ranges) ?? (day.busy ? dayError(day.busy) : null)) : null);
+    if (bad) error ??= { day: d, error: bad };
+  }
+  return { hours: outHours, laptop: outLaptop, error };
 }

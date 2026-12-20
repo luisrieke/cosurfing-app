@@ -1,11 +1,16 @@
 import Head from 'expo-router/head';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { ActivityHeart } from '@/components/activity/ActivityHeart';
+import { MakeGuideForm } from '@/components/admin/MakeGuideForm';
+import { FollowButton } from '@/components/follow/FollowButton';
+import { FollowListModal } from '@/components/follow/PeopleListModal';
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
 import { CheckInsList } from '@/components/profile/CheckInsList';
+import { CollectionStory } from '@/components/profile/CollectionStory';
 import { PhotoGrid } from '@/components/profile/PhotoGrid';
 import { PhotoPostViewer } from '@/components/profile/PhotoPostViewer';
 import { ScratchMapTab } from '@/components/profile/ScratchMapTab';
@@ -34,6 +39,8 @@ import { localIsoDate } from '@/lib/retreats';
 import { formatDate } from '@/lib/format';
 import { signUpHref } from '@/lib/funnel';
 import {
+  adminRemoveLocalGuide,
+  getFollowInfo,
   getProfileCheckIns,
   getProfilePhotos,
   getProfilePlaces,
@@ -42,17 +49,16 @@ import {
   getPublicProfile,
   getScratchCells,
   getUserCollections,
-  setGuideRevoked,
   setPhotoLike,
   unlockReview,
 } from '@/lib/queries';
 import { shareLink, siteLink } from '@/lib/share';
 import { formatPercent, scratchStats } from '@/lib/scratchMap';
-import { compactCount, visibleProfileLinks } from '@/lib/social';
-import { avatarUrl, signedPhotoUrls } from '@/lib/storage';
+import { compactCount, formatTripDates, tripPlace, visibleProfileLinks } from '@/lib/social';
+import { avatarUrl, signedPhotoUrls, signedTripPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
-import type { PlaceCategory, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
+import type { PlaceCategory, ProfileGridPhoto, ProfileLinkKey, ProfilePhotoRow } from '@/lib/types';
 
 type Tab = 'photos' | 'world' | 'travels' | 'collections' | 'places' | 'reviews';
 
@@ -97,7 +103,7 @@ function Stat({ value, label, onPress }: { value: number; label: string; onPress
 
 function ProfileScreen({ userId }: { userId: string }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; list?: string }>();
   const tab: Tab = isTab(params.tab) ? params.tab : 'photos';
   const setTab = (next: Tab) => router.setParams({ tab: next === 'photos' ? undefined : next });
 
@@ -110,7 +116,19 @@ function ProfileScreen({ userId }: { userId: string }) {
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const scratch = useQuery(`profile-scratch:${userId}:${viewer}`, () => getScratchCells(userId), Boolean(userId));
+  const refetchTrips = trips.refetch;
+  const ownProfile = Boolean(viewer) && viewer === userId;
+  // Coming back from a trip page or the editor: show the new photos and details without a spinner.
+  useFocusEffect(
+    useCallback(() => {
+      if (ownProfile) void refetchTrips(true);
+    }, [ownProfile, refetchTrips]),
+  );
   const collections = useQuery(`profile-collections:${userId}:${viewer}`, () => getUserCollections(userId), Boolean(userId));
+  const follow = useQuery(`profile-follow:${userId}:${viewer}`, () => getFollowInfo(userId), Boolean(userId));
+  const [followList, setFollowList] = useState<'followers' | 'following' | null>(
+    params.list === 'followers' || params.list === 'following' ? params.list : null,
+  );
   const photoRows = useMemo(() => photos.data ?? [], [photos.data]);
   const slow = useSlowConnection();
   // Public previews are 24px placeholders. Full files live in a private bucket, so the grid
@@ -120,13 +138,50 @@ function ProfileScreen({ userId }: { userId: string }) {
     () => signedPhotoUrls(photoRows.map((p) => p.full_path)),
     photoRows.length > 0 && !slow,
   );
+  // Trip photos join the grid for signed-in visitors (trips are members-only), newest first.
+  // On shared trips only the photos this member added count as theirs.
+  const gridPhotos = useMemo<ProfileGridPhoto[]>(() => {
+    const tripPhotos = (trips.data ?? []).flatMap((t) =>
+      (t.photos ?? []).filter((p) => (p.user_id ?? t.user_id) === userId).map((p) => ({
+        kind: 'trip' as const,
+        id: p.id,
+        trip_id: t.id,
+        trip_label: tripPlace(t),
+        trip_dates: formatTripDates(t.starts_on, t.ends_on),
+        path: p.path,
+        thumb_path: p.thumb_path,
+        created_at: p.created_at ?? t.starts_on,
+      })),
+    );
+    const placePhotos = photoRows.map((p) => ({ kind: 'place' as const, ...p }));
+    if (tripPhotos.length === 0) return placePhotos;
+    return [...placePhotos, ...tripPhotos].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }, [photoRows, trips.data, userId]);
+  const tripPhotoCount = gridPhotos.length - photoRows.length;
+  const tripThumbPaths = gridPhotos.flatMap((p) => (p.kind === 'trip' ? [p.thumb_path] : []));
+  // Same key as the Travels tab, so both share the signed thumbnails.
+  const tripThumbs = useQuery(
+    `trip-thumbs:${tripThumbPaths.join(',')}`,
+    () => signedTripPhotoUrls(tripThumbPaths),
+    Boolean(user) && tripThumbPaths.length > 0,
+  );
   const mapRef = useRef<MapHandle>(null);
   const [revoking, setRevoking] = useState(false);
+  const [composingGuide, setComposingGuide] = useState(false);
+  const [guideNote, setGuideNote] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState<string | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
+  const openedPhoto = openPhoto !== null ? gridPhotos[openPhoto] : undefined;
+  const openTripPath = openedPhoto?.kind === 'trip' ? openedPhoto.path : '';
+  const tripFull = useQuery(`trip-photo-full:${openTripPath}`, () => signedTripPhotoUrls([openTripPath]), Boolean(openTripPath));
+  const tripUrls = useMemo(
+    () => new Map([...(tripThumbs.data ?? []), ...(tripFull.data ?? [])]),
+    [tripThumbs.data, tripFull.data],
+  );
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [story, setStory] = useState<string | null>(null);
 
   const markers = useMemo(
     () =>
@@ -189,14 +244,26 @@ function ProfileScreen({ userId }: { userId: string }) {
   const collectionRows = collections.data ?? [];
   const seen = scratch.data ? formatPercent(scratchStats(scratch.data).percent) : null;
 
-  const toggleRevoke = async () => {
-    setRevoking(true);
-    try {
-      await setGuideRevoked(person.id, !person.guide_revoked);
-      await profile.refetch();
-    } finally {
-      setRevoking(false);
+  const removeGuide = () => {
+    const run = async () => {
+      setRevoking(true);
+      try {
+        await adminRemoveLocalGuide(person.id);
+        setGuideNote(null);
+        await profile.refetch();
+      } finally {
+        setRevoking(false);
+      }
+    };
+    const question = strings.admin.members.removeConfirm(person.display_name);
+    if (Platform.OS === 'web') {
+      if (window.confirm(question)) void run();
+      return;
     }
+    Alert.alert(question, undefined, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.profile.removeGuide, style: 'destructive', onPress: () => void run() },
+    ]);
   };
 
   const unlock = async (reviewId: string) => {
@@ -233,6 +300,8 @@ function ProfileScreen({ userId }: { userId: string }) {
     setTimeout(() => setShareNote(null), 2000);
   };
 
+  const followInfo = follow.data ?? { follower_count: 0, following_count: 0, is_following: false, follows_you: false };
+
   const totalLikes =
     person.like_count +
     Object.entries(likes).reduce((sum, [id, s]) => {
@@ -246,7 +315,7 @@ function ProfileScreen({ userId }: { userId: string }) {
         <title>{`${person.display_name} · Cosurfing`}</title>
         {person.bio ? <meta name="description" content={person.bio} /> : null}
       </Head>
-      <TopBar title={person.display_name} onBack={back} />
+      <TopBar title={person.display_name} onBack={back} right={own ? <ActivityHeart /> : undefined} />
 
       <View style={styles.header}>
         <View style={styles.identity}>
@@ -260,10 +329,10 @@ function ProfileScreen({ userId }: { userId: string }) {
             <UserAvatar name={person.display_name} path={person.avatar_path} size={88} />
           </Pressable>
           <View style={styles.stats}>
-            <Stat value={person.photo_count} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
-            <Stat value={Math.max(0, totalLikes)} label={strings.profile.statLikes} />
+            <Stat value={person.photo_count + tripPhotoCount} label={strings.profile.statPhotos} onPress={() => setTab('photos')} />
+            <Stat value={followInfo.follower_count} label={strings.follow.followers} onPress={() => setFollowList('followers')} />
+            <Stat value={followInfo.following_count} label={strings.follow.followingStat} onPress={() => setFollowList('following')} />
             <Stat value={person.country_count} label={strings.profile.statCountries} onPress={() => setTab('travels')} />
-            <Stat value={person.collection_count} label={strings.profile.statCollections} onPress={() => setTab('collections')} />
           </View>
         </View>
 
@@ -271,6 +340,7 @@ function ProfileScreen({ userId }: { userId: string }) {
           <Text variant="heading">{person.display_name}</Text>
           <View style={styles.inline}>
             <LevelMark points={person.points} pending={person.points_pending} guide={person.is_guide} />
+            {followInfo.follows_you && !own ? <Badge label={strings.follow.followsYou} tone="neutral" icon="user-check" /> : null}
             {person.first_review_count > 0 ? (
               <Badge label={strings.profile.firstReviews(person.first_review_count)} tone="warning" icon="flag" />
             ) : null}
@@ -296,6 +366,14 @@ function ProfileScreen({ userId }: { userId: string }) {
                 <Icon name="heart" size={14} color={colors.textMuted} />
                 <Text variant="small" tone="muted">
                   {strings.relationship[person.relationship_status]}
+                </Text>
+              </View>
+            ) : null}
+            {totalLikes > 0 ? (
+              <View style={styles.meta}>
+                <Icon name="thumbs-up" size={14} color={colors.textMuted} />
+                <Text variant="small" tone="muted">
+                  {strings.profile.likes(totalLikes)}
                 </Text>
               </View>
             ) : null}
@@ -329,6 +407,21 @@ function ProfileScreen({ userId }: { userId: string }) {
         </View>
 
         <View style={styles.actions}>
+          {!own ? (
+            <FollowButton
+              userId={person.id}
+              following={followInfo.is_following}
+              followsYou={followInfo.follows_you}
+              onChange={(following, count) =>
+                follow.setData((prev) => {
+                  const base = prev ?? followInfo;
+                  const delta = following === base.is_following ? 0 : following ? 1 : -1;
+                  return { ...base, is_following: following, follower_count: count ?? Math.max(0, base.follower_count + delta) };
+                })
+              }
+              style={styles.action}
+            />
+          ) : null}
           {own ? (
             <Button title={strings.profile.editProfile} variant="secondary" size="sm" onPress={() => router.push('/account/profile')} style={styles.action} />
           ) : null}
@@ -342,19 +435,46 @@ function ProfileScreen({ userId }: { userId: string }) {
           />
           {!own ? <ReportButton type="profile" id={person.id} /> : null}
         </View>
-        {isAdmin ? (
-          <Button
-            title={person.guide_revoked ? strings.profile.allowAutoPublish : strings.profile.stopAutoPublish}
-            variant="ghost"
-            size="sm"
-            loading={revoking}
-            onPress={() => void toggleRevoke()}
-            style={styles.selfStart}
-          />
+        {guideNote ? <Notice tone="success" body={guideNote} /> : null}
+        {isAdmin && !own ? (
+          composingGuide ? (
+            <MakeGuideForm
+              userId={person.id}
+              onDone={() => {
+                setComposingGuide(false);
+                setGuideNote(strings.admin.members.done(person.display_name));
+                void profile.refetch();
+              }}
+              onCancel={() => setComposingGuide(false)}
+            />
+          ) : person.is_guide ? (
+            <Button
+              title={strings.profile.removeGuide}
+              icon="x"
+              variant="ghost"
+              size="sm"
+              loading={revoking}
+              onPress={removeGuide}
+              style={styles.selfStart}
+            />
+          ) : (
+            <Button
+              title={strings.admin.members.makeGuide}
+              icon="award"
+              size="sm"
+              onPress={() => {
+                setGuideNote(null);
+                setComposingGuide(true);
+              }}
+              style={styles.selfStart}
+            />
+          )
         ) : null}
 
-        <CollectionHighlights collections={collectionRows} />
+        <CollectionHighlights collections={collectionRows} onOpen={setStory} />
       </View>
+
+      <FollowListModal userId={person.id} kind={followList} onClose={() => setFollowList(null)} onChange={() => void follow.refetch()} />
 
       <ImageViewer uri={avatarOpen && person.avatar_path ? avatarUrl(person.avatar_path) : null} onClose={() => setAvatarOpen(false)} />
 
@@ -382,13 +502,20 @@ function ProfileScreen({ userId }: { userId: string }) {
       {tab === 'photos' ? (
         photos.loading && !photos.data ? (
           <Skeleton height={240} />
-        ) : photoRows.length === 0 ? (
+        ) : gridPhotos.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="camera" size={22} color={colors.textMuted} />
             <Text tone="muted">{strings.profile.emptyPhotos}</Text>
           </View>
         ) : (
-          <PhotoGrid photos={photoRows} fullUrls={fullPhotos.data} likes={likes} own={own} onOpen={setOpenPhoto} />
+          <PhotoGrid
+            photos={gridPhotos}
+            fullUrls={fullPhotos.data}
+            tripThumbs={tripThumbs.data}
+            likes={likes}
+            own={own}
+            onOpen={setOpenPhoto}
+          />
         )
       ) : null}
 
@@ -408,10 +535,13 @@ function ProfileScreen({ userId }: { userId: string }) {
         ) : (
           <TravelsTab
             trips={trips.data ?? []}
+            profileId={userId}
             own={own}
             signedIn={Boolean(user)}
-            onAdd={() => router.push('/account/profile')}
+            onAdd={() => router.push('/account/trips?new=1')}
+            onEdit={() => router.push('/account/trips')}
             onSignUp={() => router.push(signUpHref(`/u/${userId}?tab=travels`))}
+            onTripsChanged={() => void refetchTrips(true)}
           />
         )
       ) : null}
@@ -515,10 +645,24 @@ function ProfileScreen({ userId }: { userId: string }) {
         )
       ) : null}
 
+      <CollectionStory
+        slug={story}
+        onClose={() => setStory(null)}
+        onOpenPlace={(placeSlug) => {
+          setStory(null);
+          router.push(`/place/${placeSlug}`);
+        }}
+        onOpenList={(slug) => {
+          setStory(null);
+          router.push(`/collections/${slug}`);
+        }}
+      />
+
       <PhotoPostViewer
-        photos={photoRows}
+        photos={gridPhotos}
         index={openPhoto}
         fullUrls={fullPhotos.data}
+        tripUrls={tripUrls}
         likes={likes}
         onLike={(photo, liked) => void like(photo, liked)}
         onIndex={setOpenPhoto}
@@ -526,6 +670,10 @@ function ProfileScreen({ userId }: { userId: string }) {
         onOpenPlace={(photo) => {
           setOpenPhoto(null);
           router.push(`/place/${photo.place_slug}`);
+        }}
+        onOpenTrip={(tripId) => {
+          setOpenPhoto(null);
+          router.push(`/trip/${tripId}`);
         }}
       />
     </Screen>

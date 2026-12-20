@@ -21,7 +21,8 @@ import { placeHref, withFrom } from '@/lib/mapReturn';
 import { defaultPreset, normalizeWeek, presetHours, weekError } from '@/lib/hours';
 import {
   MAX_MENU_PHOTOS_PER_UPLOAD,
-  MAX_USER_PHOTOS_PER_UPLOAD,
+  MAX_SUGGESTION_PHOTOS,
+  SUGGESTION_PHOTOS_GOAL,
   pickImages,
   releasePickedImage,
   takePhoto,
@@ -47,6 +48,8 @@ const POSITION_OPTIONS: Location.LocationOptions & PositionOptions = {
   timeout: 20000,
 };
 const LOW_ACCURACY_M = 100;
+/** Below this many photos the form asks again, right above the submit button. */
+const FEW_PHOTOS = 3;
 // Confirming the map without really dragging it keeps the GPS fix and its accuracy.
 const PIN_MOVE_MIN_M = 2;
 
@@ -54,7 +57,7 @@ const o = strings.owner.options;
 const p = strings.place;
 const ACCESS_OPTIONS = (['open', 'registration', 'on_request', 'application', 'members'] as const).map((a) => [a, strings.owner.accessOptions[a]!] as const);
 const WIFI_OPTIONS = [['yes', p.wifi_yes], ['no', p.wifi_no]] as const;
-const INTERNET_FEE_OPTIONS = [['no', p.internetFee_no], ['customers', p.internetFee_customers], ['yes', p.internetFee_yes]] as const;
+const INTERNET_FEE_OPTIONS = [['no', p.internetFee_no], ['signup', p.internetFee_signup], ['customers', p.internetFee_customers], ['yes', p.internetFee_yes]] as const;
 const POWER_OPTIONS = [['plenty', p.power_plenty], ['some', p.power_some], ['none', p.power_none]] as const;
 const FOCUS_OPTIONS = [['great', p.focus_great], ['okay', p.focus_okay], ['poor', p.focus_poor]] as const;
 const CALLS_OPTIONS = [['yes', p.calls_yes], ['limited', p.calls_limited], ['no', p.calls_no]] as const;
@@ -281,11 +284,12 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
     try {
       if (source === 'camera') {
         const uri = await takePhoto();
-        if (uri) setPhotos((p) => [...p, uri].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
+        if (uri) setPhotos((p) => [...p, uri].slice(0, MAX_SUGGESTION_PHOTOS));
         return;
       }
-      const { uris } = await pickImages(MAX_USER_PHOTOS_PER_UPLOAD - photos.length, () => setPhotoBusy(true));
-      setPhotos((p) => [...p, ...uris].slice(0, MAX_USER_PHOTOS_PER_UPLOAD));
+      const { uris, skipped } = await pickImages(MAX_SUGGESTION_PHOTOS - photos.length, () => setPhotoBusy(true));
+      setPhotos((p) => [...p, ...uris].slice(0, MAX_SUGGESTION_PHOTOS));
+      if (skipped > 0) setPhotoError(strings.suggest.photosSkipped(MAX_SUGGESTION_PHOTOS, skipped));
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
@@ -431,6 +435,7 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
     setStep('details');
   };
 
+  const photoButtonVariant = photos.length === 0 ? 'primary' : 'secondary';
   const pinMoved = Boolean(position?.gps);
   // A hand-placed pin has no GPS accuracy; the phone's fix is kept so "Back to GPS" can restore it.
   const movePin = (next: LatLng) => {
@@ -614,9 +619,11 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                 <Text variant="smallStrong">
                   {strings.suggest.photos}
                   <Text variant="small" tone="muted">
-                    {'  '}optional
+                    {'  '}
+                    {strings.suggest.photosMoreIsBetter}
                   </Text>
                 </Text>
+                <PhotoCoach count={photos.length} />
                 {photos.length > 0 ? (
                   <View style={styles.thumbs}>
                     {photos.map((uri) => (
@@ -638,20 +645,16 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                       </View>
                     ))}
                   </View>
-                ) : (
-                  <Text variant="small" tone="muted">
-                    {strings.suggest.photosHint}
-                  </Text>
-                )}
+                ) : null}
                 {photoError ? <Notice tone="danger" body={photoError} /> : null}
-                {photos.length < MAX_USER_PHOTOS_PER_UPLOAD ? (
+                {photos.length < MAX_SUGGESTION_PHOTOS ? (
                   <View style={styles.chips}>
                     {Platform.OS === 'web' ? (
-                      <Button title={strings.suggest.addPhotos} icon="camera" variant="secondary" size="sm" loading={photoBusy} onPress={() => addPhotos('library')} />
+                      <Button title={strings.suggest.addPhotos} icon="camera" variant={photoButtonVariant} size="md" loading={photoBusy} onPress={() => addPhotos('library')} />
                     ) : (
                       <>
-                        <Button title={strings.suggest.takePhoto} icon="camera" variant="secondary" size="sm" onPress={() => addPhotos('camera')} />
-                        <Button title={strings.suggest.choosePhotos} icon="image" variant="secondary" size="sm" loading={photoBusy} onPress={() => addPhotos('library')} />
+                        <Button title={strings.suggest.takePhoto} icon="camera" variant={photoButtonVariant} size="md" onPress={() => addPhotos('camera')} />
+                        <Button title={strings.suggest.choosePhotos} icon="image" variant="secondary" size="md" loading={photoBusy} onPress={() => addPhotos('library')} />
                       </>
                     )}
                   </View>
@@ -832,6 +835,19 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
                 </View>
               </View>
 
+              {photos.length < FEW_PHOTOS ? (
+                <Notice tone="plus" body={photos.length === 0 ? strings.suggest.photosNudge : strings.suggest.photosNudgeFew(photos.length)}>
+                  <Button
+                    title={strings.suggest.addPhotos}
+                    icon="camera"
+                    variant="plus"
+                    size="sm"
+                    loading={photoBusy}
+                    onPress={() => addPhotos('library')}
+                    style={styles.selfStart}
+                  />
+                </Notice>
+              ) : null}
               {error ? <Notice tone="danger" body={error} /> : null}
               <Text variant="small" tone="muted">
                 {strings.suggest.researchNote}{' '}
@@ -918,6 +934,26 @@ function SheetPhotos({
         <Button title={addLabel} icon="camera" variant="secondary" size="sm" loading={loading} onPress={onAdd} style={styles.selfStart} />
       ) : null}
     </View>
+  );
+}
+
+/** Pushes people to add more photos, with a progress bar towards SUGGESTION_PHOTOS_GOAL. */
+function PhotoCoach({ count }: { count: number }) {
+  const s = strings.suggest;
+  if (count === 0) return <Notice tone="plus" title={s.photosEmptyTitle} body={s.photosEmptyBody(MAX_SUGGESTION_PHOTOS)} />;
+  const [title, body] =
+    count >= MAX_SUGGESTION_PHOTOS
+      ? [s.photosMaxTitle(MAX_SUGGESTION_PHOTOS), s.photosMaxBody]
+      : count >= SUGGESTION_PHOTOS_GOAL
+        ? [s.photosGoalTitle(count), s.photosGoalBody(MAX_SUGGESTION_PHOTOS - count)]
+        : [s.photosProgressTitle(count, SUGGESTION_PHOTOS_GOAL), s.photosProgressBody(SUGGESTION_PHOTOS_GOAL - count)];
+  const progress = Math.min(1, count / SUGGESTION_PHOTOS_GOAL);
+  return (
+    <Notice tone={count >= SUGGESTION_PHOTOS_GOAL ? 'success' : 'plus'} title={title} body={body}>
+      <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: SUGGESTION_PHOTOS_GOAL, now: Math.min(count, SUGGESTION_PHOTOS_GOAL) }}>
+        <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: count >= SUGGESTION_PHOTOS_GOAL ? colors.success : colors.plus }]} />
+      </View>
+    </Notice>
   );
 }
 
@@ -1120,6 +1156,17 @@ const styles = StyleSheet.create({
   },
   selfStart: {
     alignSelf: 'flex-start',
+  },
+  progressTrack: {
+    height: 6,
+    marginTop: spacing.xs,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: colors.bgMuted,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   summary: {
     gap: 2,

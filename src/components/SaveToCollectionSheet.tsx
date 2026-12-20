@@ -11,8 +11,9 @@ import { colors, radius, spacing } from '@/lib/theme';
 import type { CollectionChoice } from '@/lib/types';
 
 /**
- * Opens whenever a member saves a place: the private Saved list on top, then their public collections
- * with a check each, and a quick "New collection" form that creates one with this place in it.
+ * Opens whenever a member saves a place. Saving always means picking a collection: the member's
+ * collections with a check each, and a quick "New collection" form that creates one with this place
+ * in it. The place counts as saved (favorites) while it is in at least one of them.
  */
 export function SaveToCollectionSheet({
   visible,
@@ -27,7 +28,7 @@ export function SaveToCollectionSheet({
 }) {
   const router = useRouter();
   const { isDesktop } = useBreakpoint();
-  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const { user, favoriteIds, setFavorite } = useAuth();
   const [choices, setChoices] = useState<CollectionChoice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -69,6 +70,8 @@ export function SaveToCollectionSheet({
     setChoices((prev) => prev?.map((x) => (x.id === c.id ? { ...x, has_place: on, place_count: x.place_count + (on ? 1 : -1) } : x)) ?? null);
     try {
       await setCollectionPlace(c.id, placeId, on);
+      if (on) void setFavorite(placeId, true);
+      else if (!choices?.some((x) => x.id !== c.id && x.has_place)) void setFavorite(placeId, false);
     } catch (e) {
       setError((e as Error).message);
       setChoices((prev) => prev?.map((x) => (x.id === c.id ? c : x)) ?? null);
@@ -84,6 +87,7 @@ export function SaveToCollectionSheet({
     try {
       const created = await createCollection(user.id, { title, description });
       await setCollectionPlace(created.id, placeId, true);
+      void setFavorite(placeId, true);
       setChoices((prev) => [
         { id: created.id, slug: created.slug, title: title.trim(), place_count: 1, has_place: true },
         ...(prev ?? []),
@@ -98,7 +102,8 @@ export function SaveToCollectionSheet({
     }
   };
 
-  const saved = favoriteIds.has(placeId);
+  // Saved before collections were required: still saved, but in none of them yet.
+  const looseSave = favoriteIds.has(placeId) && choices !== null && !choices.some((c) => c.has_place);
 
   return (
     <Modal visible={visible} transparent animationType={isDesktop ? 'fade' : 'slide'} onRequestClose={close}>
@@ -122,20 +127,21 @@ export function SaveToCollectionSheet({
             </View>
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-              <Row
-                icon="bookmark"
-                iconColor={saved ? colors.accent : colors.textMuted}
-                title={strings.collections.savedList}
-                subtitle={strings.collections.savedListHint}
-                checked={saved}
-                onPress={() => void toggleFavorite(placeId)}
-              />
-
-              <Text variant="smallStrong" tone="muted" style={styles.groupTitle}>
+              <Text variant="smallStrong" tone="muted">
                 {strings.collections.addTo}
               </Text>
 
               {error ? <Notice tone="danger" body={error} /> : null}
+
+              {looseSave ? (
+                <Notice body={strings.collections.looseSave}>
+                  <Pressable onPress={() => void setFavorite(placeId, false)} accessibilityRole="button" hitSlop={6}>
+                    <Text variant="smallStrong" tone="accent">
+                      {strings.collections.unsave}
+                    </Text>
+                  </Pressable>
+                </Notice>
+              ) : null}
 
               {choices === null && !error ? (
                 <ActivityIndicator color={colors.accent} style={styles.loading} />
@@ -143,8 +149,6 @@ export function SaveToCollectionSheet({
                 (choices ?? []).map((c) => (
                   <Row
                     key={c.id}
-                    icon="folder"
-                    iconColor={colors.accent}
                     title={c.title}
                     subtitle={strings.collections.placeCount(c.place_count)}
                     checked={c.has_place}
@@ -217,8 +221,6 @@ export function SaveToCollectionSheet({
 }
 
 function Row({
-  icon,
-  iconColor,
   title,
   subtitle,
   checked,
@@ -226,8 +228,6 @@ function Row({
   onPress,
   onOpen,
 }: {
-  icon: 'bookmark' | 'folder';
-  iconColor: string;
   title: string;
   subtitle: string;
   checked: boolean;
@@ -246,7 +246,7 @@ function Row({
         accessibilityLabel={title}
       >
         <View style={styles.rowIcon}>
-          <Icon name={icon} size={18} color={iconColor} />
+          <Icon name="folder" size={18} color={colors.accent} />
         </View>
         <View style={styles.rowText}>
           <Text variant="bodyStrong" numberOfLines={1}>
@@ -315,9 +315,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: spacing.sm,
-  },
-  groupTitle: {
-    marginTop: spacing.sm,
   },
   loading: {
     paddingVertical: spacing.md,

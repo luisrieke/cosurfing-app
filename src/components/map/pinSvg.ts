@@ -37,7 +37,15 @@ export function pinRingColor(mine: MyPlaceContribution | undefined): string | nu
   return null;
 }
 
-export function pinLabel({ name, mine, forbidden, dormant, count }: Pick<MapMarker, 'name' | 'mine' | 'forbidden' | 'dormant' | 'count'>): string {
+export function pinLabel({
+  name,
+  category,
+  mine,
+  forbidden,
+  dormant,
+  count,
+}: Pick<MapMarker, 'name' | 'category' | 'mine' | 'forbidden' | 'dormant' | 'count'>): string {
+  if (count && count > 1 && category !== 'retreat') return strings.map.pinStack(name, count);
   if (forbidden) return strings.map.pinWorkForbidden(name);
   if (dormant) return strings.retreats.pinNothingSoon(name);
   if (count && count > 1) return strings.retreats.pinDates(name, count);

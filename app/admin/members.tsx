@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AdminShell } from '@/components/admin/AdminShell';
+import { MakeGuideForm } from '@/components/admin/MakeGuideForm';
 import { UserAvatar } from '@/components/UserBadge';
-import { Badge, Button, Card, Chip, Input, Notice, Skeleton, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Notice, Skeleton, Text } from '@/components/ui';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
-import { adminGetMembers, adminRemoveLocalGuide, adminSetLocalGuide, type AdminMember } from '@/lib/queries';
+import { adminGetMembers, adminRemoveLocalGuide, type AdminMember } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
 
@@ -80,7 +81,6 @@ function MemberCard({ member: m, onChanged }: { member: AdminMember; onChanged: 
   const a = strings.admin.members;
   const now = useNow().getTime();
   const [composing, setComposing] = useState(false);
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,27 +89,8 @@ function MemberCard({ member: m, onChanged }: { member: AdminMember; onChanged: 
   const isNew = now - new Date(m.joined_at).getTime() < NEW_DAYS * 24 * 60 * 60 * 1000;
 
   const open = () => {
-    setMessage(a.defaultMessage(name));
     setError(null);
     setComposing(true);
-  };
-
-  const grant = async () => {
-    if (message.trim().length < 3) {
-      setError(a.needMessage);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await adminSetLocalGuide(m.user_id, message.trim());
-      setComposing(false);
-      onChanged(a.done(label));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
   };
 
   const remove = () =>
@@ -174,13 +155,14 @@ function MemberCard({ member: m, onChanged }: { member: AdminMember; onChanged: 
       ) : null}
 
       {composing ? (
-        <View style={styles.compose}>
-          <Input label={a.messageLabel} hint={a.messageHint} value={message} onChangeText={setMessage} multiline maxLength={2000} />
-          <View style={styles.actions}>
-            <Button title={a.confirm} size="sm" icon="send" loading={busy} onPress={() => void grant()} />
-            <Button title={a.cancel} size="sm" variant="ghost" onPress={() => setComposing(false)} disabled={busy} />
-          </View>
-        </View>
+        <MakeGuideForm
+          userId={m.user_id}
+          onDone={() => {
+            setComposing(false);
+            onChanged(a.done(label));
+          }}
+          onCancel={() => setComposing(false)}
+        />
       ) : (
         <View style={styles.actions}>
           {m.guide !== 'manual' ? <Button title={a.makeGuide} size="sm" icon="award" onPress={open} disabled={busy} /> : null}
@@ -212,9 +194,6 @@ const styles = StyleSheet.create({
   badges: {
     alignItems: 'flex-end',
     gap: spacing.xs,
-  },
-  compose: {
-    gap: spacing.sm,
   },
   actions: {
     flexDirection: 'row',
