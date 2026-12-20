@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type MapHandle, PlacesMap } from '@/components/map';
 import { Icon, Skeleton, Text } from '@/components/ui';
-import { cellsBounds, formatPercent, scratchStats } from '@/lib/scratchMap';
+import { cellsBounds, cellsOfPoints, formatPercent, type ScratchPoint, scratchStats } from '@/lib/scratchMap';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -11,12 +11,13 @@ const WORLD = { lat: 25, lng: 10 };
 const PADDING = { top: 32, right: 32, bottom: 32, left: 32 };
 
 /** A member's scratch map: grey blind spots, clear where they were active, and how much of the Earth they have seen. */
-export function ScratchMapTab({ cells, loading, own, name }: { cells: number[] | null; loading: boolean; own: boolean; name: string }) {
+export function ScratchMapTab({ points, loading, own, name }: { points: ScratchPoint[] | null; loading: boolean; own: boolean; name: string }) {
   const mapRef = useRef<MapHandle>(null);
+  const cells = points ? cellsOfPoints(points) : null;
   const bounds = cells ? cellsBounds(cells) : null;
   const boundsKey = bounds ? `${bounds.north},${bounds.south},${bounds.east},${bounds.west}` : '';
 
-  // The cells are about 20 km wide, too small to see on a world map: frame the discovered areas.
+  // Clearings are a few km wide, too small to see on a world map: frame the discovered areas.
   useEffect(() => {
     if (!bounds) return;
     const timer = setTimeout(() => mapRef.current?.fitBounds(bounds, PADDING, 9), 400);
@@ -25,7 +26,7 @@ export function ScratchMapTab({ cells, loading, own, name }: { cells: number[] |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boundsKey]);
 
-  if (loading && !cells) return <Skeleton height={320} />;
+  if (loading && !points) return <Skeleton height={320} />;
   const stats = scratchStats(cells ?? []);
   const percent = formatPercent(stats.percent);
   return (
@@ -55,7 +56,7 @@ export function ScratchMapTab({ cells, loading, own, name }: { cells: number[] |
         onSelect={() => {}}
         userLocation={null}
         showControls
-        fog={cells ?? []}
+        fog={points ?? []}
         style={styles.map}
       />
       {stats.cells === 0 ? <Text tone="muted">{own ? strings.scratch.emptyOwn : strings.scratch.emptyOther}</Text> : null}

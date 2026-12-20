@@ -28,6 +28,46 @@ export function cellOf(lat: number, lng: number): number {
   return y * CELL_COLUMNS + x;
 }
 
+/** A place where a member was active (from get_scratch_points, rounded to about 100 m). */
+export interface ScratchPoint {
+  lat: number;
+  lng: number;
+}
+
+/** The cells the points fall into, without duplicates: what "% of the Earth" is counted in. */
+export function cellsOfPoints(points: readonly ScratchPoint[]): number[] {
+  const cells = new Set<number>();
+  for (const p of points) {
+    if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) cells.add(cellOf(p.lat, p.lng));
+  }
+  return [...cells].sort((a, b) => a - b);
+}
+
+/** GeoJSON points for the map's soft clearings. */
+export function pointsGeoJson(points: readonly ScratchPoint[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: 'FeatureCollection',
+    features: points.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } })),
+  };
+}
+
+/** Earth's circumference at the equator in metres, for metres-to-pixels at a zoom level. */
+const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
+
+/**
+ * A clearing's radius in screen pixels per zoom level (Web Mercator, 512 px tiles), as interpolate stops:
+ * `radiusM` metres at latitude `lat`, but never under `minPx` (so a visit still shows as a dot on the
+ * world map) or over `maxPx` (the blur gets expensive, and the screen is clear by then anyway).
+ */
+export function clearingRadiusStops(radiusM: number, lat: number, minPx: number, maxPx: number): number[] {
+  const stops: number[] = [];
+  for (let z = 0; z <= 22; z++) {
+    const metresPerPx = (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** z);
+    stops.push(z, Math.round(Math.min(maxPx, Math.max(minPx, radiusM / metresPerPx)) * 10) / 10);
+  }
+  return stops;
+}
+
 export function cellXY(cell: number): { x: number; y: number } {
   return { x: cell % CELL_COLUMNS, y: Math.floor(cell / CELL_COLUMNS) };
 }

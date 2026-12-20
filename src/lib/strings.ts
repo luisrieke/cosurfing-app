@@ -1970,8 +1970,8 @@ export const strings = {
     areas: (n: number, km2: number) =>
       `${n === 1 ? '1 area' : `${n.toLocaleString('en-US')} areas`} discovered · about ${Math.round(km2).toLocaleString('en-US')} km²`,
     explain:
-      'Grey areas are blind spots. Every place where you leave a review, photos or a speed test, check in or travel to clears its part of the map (squares of about 20 km, share of the Earth’s land).',
-    emptyOwn: 'Your map is still all grey. Review a place, add photos or check in to clear your first spot.',
+      'Grey areas are blind spots. Every place where you leave a review, photos or a speed test, check in or travel to clears a circle around it on the map. The share counts areas of about 20 km against the Earth’s land.',
+    emptyOwn: 'Your map is still all grey. Review a place, add photos or check in to clear your first circle.',
     emptyOther: 'No places discovered yet.',
     openMyMap: 'My map of the world',
   },

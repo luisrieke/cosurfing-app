@@ -7,11 +7,14 @@ import {
   CELL_ROWS,
   cellAreaKm2,
   cellsBounds,
+  cellsOfPoints,
+  clearingRadiusStops,
   cellOf,
   cellXY,
   fogGeoJson,
   fogPolygons,
   formatPercent,
+  pointsGeoJson,
   scratchStats,
   signedArea,
   traceRings,
@@ -131,5 +134,34 @@ describe('fog', () => {
       [20, 10],
       [20.6, 10.8],
     ]);
+  });
+});
+
+describe('points', () => {
+  it('counts each cell once', () => {
+    const cells = cellsOfPoints([
+      { lat: 52.52, lng: 13.4 },
+      { lat: 52.53, lng: 13.41 }, // same 0.2° cell
+      { lat: 48.14, lng: 11.58 },
+      { lat: Number.NaN, lng: 1 },
+    ]);
+    assert.deepEqual(cells, [cellOf(48.14, 11.58), cellOf(52.52, 13.4)].sort((a, b) => a - b));
+  });
+
+  it('builds GeoJSON points as lng, lat', () => {
+    const geo = pointsGeoJson([{ lat: 52.5, lng: 13.4 }]);
+    assert.deepEqual(geo.features[0]!.geometry.coordinates, [13.4, 52.5]);
+  });
+
+  it('keeps clearings a fixed size on the ground, within the pixel limits', () => {
+    const stops = clearingRadiusStops(6000, 50, 16, 900);
+    assert.equal(stops.length, 46); // zoom 0..22, value per zoom
+    const at = (z: number) => stops[z * 2 + 1]!;
+    assert.equal(at(0), 16); // a dot on the world map
+    assert.equal(at(22), 900); // capped when zoomed in
+    // In between, one zoom level doubles the radius in pixels.
+    assert.ok(Math.abs(at(11) / at(10) - 2) < 0.01);
+    // 6 km at 50° N on zoom 10: 6000 / (40075017 · cos 50° / 512 / 1024) ≈ 122 px.
+    assert.ok(Math.abs(at(10) - 122) < 1);
   });
 });

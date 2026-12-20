@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'reac
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker, Polygon, type Region } from 'react-native-maps';
 
-import { fogPolygons, type LngLat } from '@/lib/scratchMap';
+import { cellsOfPoints, fogPolygons, type LngLat } from '@/lib/scratchMap';
 import { colors } from '@/lib/theme';
 import type { LatLng } from '@/lib/types';
 
@@ -46,7 +46,8 @@ export const PlacesMap = forwardRef<MapHandle, MapProps>(function PlacesMap(
   markersRef.current = markers;
   const regionRef = useRef<Region>(initialRegion);
   const fogShapes = useMemo(
-    () => (fog ? fogPolygons(fog).map((p) => ({ outer: toCoords(p.outer), holes: p.holes.map(toCoords) })) : []),
+    // Native maps have no heatmap to draw soft round clearings with; the veil leaves the visited cells clear.
+    () => (fog ? fogPolygons(cellsOfPoints(fog)).map((p) => ({ outer: toCoords(p.outer), holes: p.holes.map(toCoords) })) : []),
     [fog],
   );
 
