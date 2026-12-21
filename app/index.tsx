@@ -53,9 +53,9 @@ import type { CityListItem, LatLng, MapPlace, PlaceCard, PlaceCategory, PlaceSea
 const MIN_ZOOM = 9;
 // 300 filled up in central Paris before the neighbourhood cafés (no reviews yet) could appear.
 const LIMIT = 500;
-const NEAR_ME_ZOOM = 14;
+const NEAR_ME_ZOOM = 15;
 /** In dense areas "Near me" zooms in further, up to this level, until about NEAR_ME_TARGET places are in view. */
-const NEAR_ME_MAX_ZOOM = 16;
+const NEAR_ME_MAX_ZOOM = 17;
 const NEAR_ME_TARGET = 80;
 // MapLibre (web) uses 512px tiles, react-native-maps' zoom maths 256px.
 const TILE_SIZE = Platform.OS === 'web' ? 512 : 256;
