@@ -11,6 +11,7 @@
   remote_images = [
     "https://(upload|thumb)\\.wikimedia\\.org/.*",
     "https://[a-z0-9]+\\.supabase\\.co/storage/v1/object/public/.*",
+    "https://[a-z0-9]+\\.supabase\\.co/storage/v1/object/sign/place-photos/.*",
   ]
 
 # Removed pages (leaderboard, Plus subscription, cancel and withdrawal pages) go to the home page.
