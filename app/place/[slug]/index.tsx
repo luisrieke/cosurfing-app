@@ -347,6 +347,7 @@ export default function PlaceScreen() {
   const venueFacts = summarizeFacts(webFacts, factsQuery.data ?? []);
   const access = effectiveAccess(place.access, venueFacts);
   const hardFactLines = hardFacts(place, venueFacts);
+  const hardFactKeys = new Set(hardFactLines.flatMap((l) => (l.vote ? [l.vote.key] : [])));
   const hardFactsPending = hardFactLines.some((l) => l.vote && factVotes(factsQuery.data ?? [], l.vote.key).minePending);
   const voteFrom = (section: 'hard' | 'venue'): FactVoting['onVote'] =>
     canReview
@@ -901,7 +902,7 @@ export default function PlaceScreen() {
                     </Section>
                   ) : null}
 
-                  {venueFacts.length > 0 || canReview ? (
+                  {venueFacts.some((f) => !hardFactKeys.has(f.key)) || canReview ? (
                     <Section
                       title={strings.place.venueFacts}
                       right={
@@ -914,6 +915,7 @@ export default function PlaceScreen() {
                         facts={venueFacts}
                         web={webFacts}
                         category={place.category}
+                        exclude={hardFactKeys}
                         voting={{ entries: factsQuery.data ?? [], onVote: voteFrom('venue') }}
                         pendingNote={
                           (factsQuery.data ?? []).some(
