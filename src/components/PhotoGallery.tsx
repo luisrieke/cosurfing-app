@@ -173,7 +173,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
                 <Text variant="small" style={styles.lockSubtext}>
                   {strings.funnel.photosEndBody}
                 </Text>
-                <Button title={strings.funnel.gateCta} size="sm" onPress={onSignIn} />
+                <Button title={strings.funnel.gateCta} size="sm" onPress={onSignIn} style={styles.centerSelf} />
               </View>
             </View>
           </View>
@@ -293,6 +293,9 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
     marginBottom: spacing.xs,
+  },
+  centerSelf: {
+    alignSelf: 'center',
   },
   video: {
     backgroundColor: '#000',
