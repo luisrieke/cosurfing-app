@@ -32,11 +32,9 @@ interface PhotoGalleryProps {
   loading?: boolean;
   /** Called after an admin deleted a photo. */
   onDeleted?: () => void;
-  /** Opens sign-in; photos past FREE_PHOTOS are blurred for signed-out visitors. */
+  /** Opens sign-up; signed-out visitors get a sign-up page after the last photo. */
   onSignIn?: () => void;
 }
-
-const FREE_PHOTOS = 2;
 
 function confirm(message: string, onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -60,11 +58,12 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { isDesktop } = useBreakpoint();
   const { isAdmin, user } = useAuth();
-  const isLocked = (i: number) => !user && i >= FREE_PHOTOS;
-  const lockedCount = user ? 0 : Math.max(0, photos.length - FREE_PHOTOS);
+  const signUpPage = !user && Boolean(onSignIn);
+  const lastPage = photos.length - (signUpPage ? 0 : 1);
+  const onSignUpPage = signUpPage && index >= photos.length;
   const reach = useSlowConnection() ? 0 : 1;
   const loadUpTo = Math.max(reached, index) + reach;
-  const showArrows = Platform.OS === 'web' && isDesktop && photos.length > 1;
+  const showArrows = Platform.OS === 'web' && isDesktop && lastPage > 0;
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / Math.max(width, 1));
@@ -104,7 +103,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
     });
 
   const goTo = (i: number) => {
-    const next = Math.max(0, Math.min(photos.length - 1, i));
+    const next = Math.max(0, Math.min(lastPage, i));
     scrollRef.current?.scrollTo({ x: next * width, animated: true });
   };
 
@@ -134,52 +133,51 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
         scrollEventThrottle={32}
         style={{ width, height }}
       >
-        {photos.map((photo, i) =>
-          isLocked(i) ? (
-            <View key={photo.id} style={{ width, height }}>
-              <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={30} />
-              <View style={styles.lockScrim}>
-                <View style={styles.lockCard}>
-                  <Icon name="lock" size={22} color="#fff" />
-                  <Text variant="heading" style={styles.lockText}>
-                    {strings.place.photosLockedTitle}
-                  </Text>
-                  <Text variant="small" style={styles.lockSubtext}>
-                    {strings.place.photosLockedBody(lockedCount)}
-                  </Text>
-                  {onSignIn ? <Button title={strings.place.photosLockedCta} size="sm" onPress={onSignIn} /> : null}
+        {photos.map((photo, i) => (
+          <View key={photo.id} style={{ width, height }}>
+            <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} />
+            {photo.full_url && i <= loadUpTo ? (
+              <Image
+                source={{ uri: photo.full_url }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={200}
+                priority={i === index ? 'high' : 'low'}
+              />
+            ) : null}
+            {photo.video_url && playing === photo.id ? (
+              <PlaceVideo uri={photo.video_url} style={[StyleSheet.absoluteFill, styles.video]} />
+            ) : photo.video_url ? (
+              <Pressable
+                onPress={() => setPlaying(photo.id)}
+                accessibilityRole="button"
+                accessibilityLabel={strings.photos.playVideo}
+                style={styles.playScrim}
+              >
+                <View style={styles.playButton}>
+                  <Icon name="play" size={28} color={colors.text} />
                 </View>
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+        {signUpPage && onSignIn ? (
+          <View style={{ width, height }}>
+            <Image source={{ uri: photos[photos.length - 1]!.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={30} />
+            <View style={styles.lockScrim}>
+              <View style={styles.lockCard}>
+                <Icon name="user-plus" size={22} color="#fff" />
+                <Text variant="heading" style={styles.lockText}>
+                  {strings.funnel.photosEndTitle}
+                </Text>
+                <Text variant="small" style={styles.lockSubtext}>
+                  {strings.funnel.photosEndBody}
+                </Text>
+                <Button title={strings.funnel.gateCta} size="sm" onPress={onSignIn} style={styles.centerSelf} />
               </View>
             </View>
-          ) : (
-            <View key={photo.id} style={{ width, height }}>
-              <Image source={{ uri: photo.preview_url }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} />
-              {photo.full_url && i <= loadUpTo ? (
-                <Image
-                  source={{ uri: photo.full_url }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
-                  transition={200}
-                  priority={i === index ? 'high' : 'low'}
-                />
-              ) : null}
-              {photo.video_url && playing === photo.id ? (
-                <PlaceVideo uri={photo.video_url} style={[StyleSheet.absoluteFill, styles.video]} />
-              ) : photo.video_url ? (
-                <Pressable
-                  onPress={() => setPlaying(photo.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={strings.photos.playVideo}
-                  style={styles.playScrim}
-                >
-                  <View style={styles.playButton}>
-                    <Icon name="play" size={28} color={colors.text} />
-                  </View>
-                </Pressable>
-              ) : null}
-            </View>
-          ),
-        )}
+          </View>
+        ) : null}
       </ScrollView>
       {showArrows && index > 0 ? (
         <Pressable
@@ -191,7 +189,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
           <Icon name="chevron-left" size={22} color={colors.text} />
         </Pressable>
       ) : null}
-      {showArrows && index < photos.length - 1 ? (
+      {showArrows && index < lastPage ? (
         <Pressable
           onPress={() => goTo(index + 1)}
           accessibilityRole="button"
@@ -201,7 +199,7 @@ export function PhotoGallery({ photos: allPhotos, category, width, height, loadi
           <Icon name="chevron-right" size={22} color={colors.text} />
         </Pressable>
       ) : null}
-      {current && !isLocked(Math.min(index, photos.length - 1)) ? (
+      {current && !onSignUpPage ? (
         <View style={styles.actions}>
           {isAdmin ? (
             <Pressable
@@ -295,6 +293,9 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
     marginBottom: spacing.xs,
+  },
+  centerSelf: {
+    alignSelf: 'center',
   },
   video: {
     backgroundColor: '#000',
