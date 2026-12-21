@@ -73,9 +73,10 @@ interface CityRow {
 
 interface PlaceRow {
   name: string;
+  category: string;
   description: string | null;
   city: { name: string; cover_url: string | null } | null;
-  place_photos: { preview_path: string }[];
+  place_photos: { preview_path: string; full_path: string | null }[];
 }
 
 interface RankedRow {
@@ -103,6 +104,8 @@ type Lookup = (api: Api, origin: string) => Promise<Meta | null>;
 interface Api {
   rest<T>(query: string): Promise<T[]>;
   rpc<T>(fn: string, args: Record<string, unknown>): Promise<T>;
+  /** Signed URL of a private storage object, signed as a signed-out visitor so storage RLS applies. */
+  sign(bucket: string, path: string, expiresIn: number): Promise<string>;
 }
 
 export default async (req: Request, context: Context) => {
@@ -176,7 +179,43 @@ function supabaseApi(supabaseUrl: string, anonKey: string): Api {
       if (!res.ok) throw new Error(`Supabase ${res.status}`);
       return (await res.json()) as T;
     },
+    async sign(bucket: string, path: string, expiresIn: number) {
+      const res = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${objectPath(path)}`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn }),
+        signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(`Supabase ${res.status}`);
+      const { signedURL } = (await res.json()) as { signedURL: string };
+      return `${supabaseUrl}/storage/v1${signedURL}`;
+    },
   };
+}
+
+function objectPath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+// The Image CDN fetches the photo when a crawler first asks for it and keeps the result, but the
+// page HTML (and with it this URL) can be served from the CDN cache for a day, and chat apps fetch
+// previews again later, so the signature outlives both by far.
+const SHARE_PHOTO_EXPIRES_IN = 30 * 24 * 3600;
+
+/**
+ * Link-preview image of a place photo: the 1600px full photo, so WhatsApp & co. get a sharp 1200x630
+ * image instead of an upscaled 24px blur preview. Café full photos are for signed-in members
+ * (get_place_cards, get_collection), so cafés, and any photo storage refuses to sign, keep the preview.
+ */
+async function sharePhotoUrl(
+  api: Api,
+  photo: { preview_path: string; full_path?: string | null } | undefined,
+  category: string | null,
+): Promise<string | null> {
+  if (!photo) return null;
+  const preview = `${Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL')}/storage/v1/object/public/place-previews/${objectPath(photo.preview_path)}`;
+  if (!photo.full_path || category === 'cafe') return preview;
+  return api.sign('place-photos', photo.full_path, SHARE_PHOTO_EXPIRES_IN).catch(() => preview);
 }
 
 const year = () => new Date().getFullYear();
@@ -397,7 +436,7 @@ async function areaMeta(api: Api, origin: string, slug: string, category: Ranked
 
 async function publishedPlace(api: Api, slug: string): Promise<PlaceRow | null> {
   const [place] = await api.rest<PlaceRow>(
-    'places?select=name,description,city:cities(name,cover_url),place_photos(preview_path)' +
+    'places?select=name,category,description,city:cities(name,cover_url),place_photos(preview_path,full_path)' +
       `&slug=eq.${encodeURIComponent(slug)}&status=eq.published` +
       '&place_photos.status=eq.approved&place_photos.order=sort_order.asc&place_photos.limit=1&limit=1',
   );
@@ -407,21 +446,18 @@ async function publishedPlace(api: Api, slug: string): Promise<PlaceRow | null> 
 async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
   const place = await publishedPlace(api, slug);
   if (!place) return null;
-  return placeRowMeta(place);
+  return placeRowMeta(api, place);
 }
 
-function placeRowMeta(place: PlaceRow): Meta {
+async function placeRowMeta(api: Api, place: PlaceRow): Promise<Meta> {
   const cityName = place.city?.name ?? '';
-  const photo = place.place_photos[0]?.preview_path;
-  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  const photo = await sharePhotoUrl(api, place.place_photos[0], place.category);
   return {
     title: cityName ? `${place.name} · ${cityName} · Cosurfing` : `${place.name} · Cosurfing`,
     description:
       place.description ??
       `${place.name}${cityName ? ` in ${cityName}` : ''}: Wi‑Fi, power outlets, opening hours and reviews from remote workers.`,
-    image: photo
-      ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}`
-      : (place.city?.cover_url ?? null),
+    image: photo ?? place.city?.cover_url ?? null,
     imageAlt: place.name,
   };
 }
@@ -439,7 +475,7 @@ async function inviteMeta(api: Api, slug: string, segment: string): Promise<Meta
   const fullName = inviter[0]?.display_name?.trim();
   const name = fullName ? firstName(fullName) : null;
   return {
-    ...placeRowMeta(place),
+    ...(await placeRowMeta(api, place)),
     title: name ? `${name} invited you to review ${place.name}` : `You’re invited to review ${place.name}`,
     description: `Worked from ${place.name}? Add your rating on Cosurfing and help other remote workers find a good place to work. Takes a minute.`,
     noindex: true,
@@ -643,6 +679,7 @@ interface CollectionRow {
     review_count: number;
     download_median_mbps: number | null;
     cover_preview_path: string | null;
+    cover_full_path: string | null;
     note: string | null;
   }[];
 }
@@ -656,8 +693,10 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
   const title = collectionSeoTitle(collection.title, where);
   const description = collection.description ?? collectionSeoDescription(places.length, where, collection.owner.display_name);
   const url = `${origin}/collections/${collection.slug}`;
-  const cover = places.find((p) => p.cover_preview_path)?.cover_preview_path;
-  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
+  const coverPlace = places.find((p) => p.cover_preview_path);
+  const cover = coverPlace
+    ? await sharePhotoUrl(api, { preview_path: coverPlace.cover_preview_path!, full_path: coverPlace.cover_full_path }, coverPlace.category)
+    : null;
   const cities = [...new Map(places.map((p) => [p.city_slug, p])).values()];
   const items = places
     .map((p) => {
@@ -673,7 +712,7 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
   return {
     title: `${title} · Cosurfing`,
     description,
-    image: cover ? `${supabaseUrl}/storage/v1/object/public/place-previews/${cover.split('/').map(encodeURIComponent).join('/')}` : null,
+    image: cover,
     imageAlt: collection.title,
     noindex: collection.hidden || places.length < COLLECTION_INDEX_MIN_PLACES,
     body: page(h1, description, [
@@ -718,11 +757,12 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
 
 interface FeedPostRow {
   place_name: string | null;
+  place_category: string | null;
   city_name: string | null;
   country_name: string | null;
   retreat_name: string | null;
   retreat_location: string | null;
-  photos: { preview_path: string }[] | null;
+  photos: { preview_path: string; full_path: string | null }[] | null;
   review: { rating: number } | null;
 }
 
@@ -741,12 +781,10 @@ async function postMeta(api: Api, segment: string): Promise<Meta | null> {
     photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : null,
   ].filter(Boolean) as string[];
   const description = `${facts.length ? `${facts.join(' · ')} by a remote worker` : 'Shared by a remote worker'}${where ? ` · ${where}` : ''}. See it on Cosurfing.`;
-  const photo = photos[0]?.preview_path;
-  const supabaseUrl = Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL');
   return {
     title: `${name} on Cosurfing`,
     description,
-    image: photo ? `${supabaseUrl}/storage/v1/object/public/place-previews/${photo.split('/').map(encodeURIComponent).join('/')}` : null,
+    image: await sharePhotoUrl(api, photos[0], post.place_category),
     imageAlt: name,
     noindex: true,
   };
