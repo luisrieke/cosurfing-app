@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,7 @@ import { UserAvatar } from '@/components/UserBadge';
 import { CategoryBadge, Icon, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { signUpHref } from '@/lib/funnel';
 import { getCollection } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
 import { strings } from '@/lib/strings';
@@ -52,7 +54,7 @@ function buildSegments(places: CollectionPlace[]): Segment[] {
 /**
  * A collection played like an Instagram story: up to five photos per place, or a still map of the
  * place when it has none. Tap right or left to step, swipe sideways to skip a place, hold to pause,
- * swipe down to close.
+ * swipe down to close. Signed-out viewers get a sign-up page after the last place.
  */
 export function CollectionStory({
   slug,
@@ -85,6 +87,8 @@ function Story({
   onOpenList?: (slug: string) => void;
 }) {
   const { user } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const stageWidth = Math.min(screen.width, STAGE_MAX_WIDTH, Math.round(screen.height * 0.6));
@@ -96,6 +100,7 @@ function Story({
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState<number | null>(null);
   const [restart, setRestart] = useState(0);
+  const [ended, setEnded] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
   const progressValue = useRef(0);
   const mapRef = useRef<MapHandle>(null);
@@ -123,16 +128,30 @@ function Story({
     }
   }, [segment, collection]);
 
+  const finish = useCallback(() => {
+    if (user) onClose();
+    else setEnded(true);
+  }, [user, onClose]);
+
+  const signUp = useCallback(() => {
+    onClose();
+    router.push(signUpHref(pathname));
+  }, [onClose, router, pathname]);
+
   const next = useCallback(() => {
     if (segments.length === 0) return;
-    if (index < segments.length - 1) setIndex(index + 1);
-    else onClose();
-  }, [index, segments.length, onClose]);
+    if (ended) onClose();
+    else if (index < segments.length - 1) setIndex(index + 1);
+    else finish();
+  }, [index, segments.length, ended, onClose, finish]);
 
   const prev = useCallback(() => {
-    if (index > 0) setIndex(index - 1);
+    if (ended) {
+      setEnded(false);
+      setRestart((n) => n + 1);
+    } else if (index > 0) setIndex(index - 1);
     else setRestart((n) => n + 1);
-  }, [index]);
+  }, [index, ended]);
 
   const skipPlace = useCallback(
     (direction: 1 | -1) => {
@@ -140,10 +159,10 @@ function Story({
       const target = segment.placeIndex + direction;
       const first = segments.findIndex((s) => s.placeIndex === target);
       if (first >= 0) setIndex(first);
-      else if (direction === 1) onClose();
+      else if (direction === 1) finish();
       else setRestart((n) => n + 1);
     },
-    [segment, segments, onClose],
+    [segment, segments, finish],
   );
 
   // Declared before the timer so that on a step its reset runs after the old timer's cleanup.
@@ -153,7 +172,7 @@ function Story({
   }, [index, restart, progress]);
 
   useEffect(() => {
-    if (!ready || paused) return;
+    if (!ready || paused || ended) return;
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: SEGMENT_MS * (1 - progressValue.current),
@@ -164,7 +183,7 @@ function Story({
       if (finished) next();
     });
     return () => progress.stopAnimation((v) => (progressValue.current = v));
-  }, [ready, paused, index, restart, next, progress]);
+  }, [ready, paused, ended, index, restart, next, progress]);
 
   useEffect(() => {
     const upcoming = segments.slice(index + 1, index + 3).flatMap((s) => {
@@ -267,6 +286,31 @@ function Story({
           accessibilityHint={strings.collections.storyHint}
         />
 
+        {ended ? (
+          <View style={styles.endScrim}>
+            <View style={styles.endCard}>
+              <Icon name="user-plus" size={28} color="#fff" />
+              <Text variant="title" style={[styles.white, styles.centered]}>
+                {strings.funnel.storyEndTitle}
+              </Text>
+              <Text style={[styles.faint, styles.centered]}>{strings.funnel.storyEndBody}</Text>
+              <Pressable
+                onPress={signUp}
+                accessibilityRole="link"
+                style={({ pressed }) => [styles.open, styles.endCta, pressed && styles.openPressed]}
+              >
+                <Text variant="bodyStrong">{strings.funnel.gateCta}</Text>
+                <Icon name="chevron-right" size={18} color={colors.text} />
+              </Pressable>
+              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} style={styles.later}>
+                <Text variant="smallStrong" style={styles.faint}>
+                  {strings.funnel.interstitialLater}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         <LinearGradient
           colors={['rgba(0,0,0,0.65)', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0)']}
           style={[styles.top, { paddingTop: insets.top + spacing.sm }]}
@@ -276,8 +320,8 @@ function Story({
             <View style={styles.bars} pointerEvents="none">
               {Array.from({ length: segment.photoCount }, (_, i) => (
                 <View key={i} style={styles.bar}>
-                  {i < segment.photoIndex ? <View style={[styles.barFill, styles.full]} /> : null}
-                  {i === segment.photoIndex ? <Animated.View style={[styles.barFill, { width: barWidth }]} /> : null}
+                  {i < segment.photoIndex || ended ? <View style={[styles.barFill, styles.full]} /> : null}
+                  {i === segment.photoIndex && !ended ? <Animated.View style={[styles.barFill, { width: barWidth }]} /> : null}
                 </View>
               ))}
             </View>
@@ -316,7 +360,7 @@ function Story({
           </View>
         </LinearGradient>
 
-        {segment ? (
+        {segment && !ended ? (
           <LinearGradient
             colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.78)']}
             style={[styles.bottom, { paddingBottom: insets.bottom + spacing.xl }]}
@@ -487,6 +531,33 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.85)',
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowRadius: 4,
+  },
+  endScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  endCard: {
+    alignItems: 'center',
+    gap: spacing.md,
+    maxWidth: 340,
+    width: '100%',
+  },
+  endCta: {
+    alignSelf: 'stretch',
+    marginTop: spacing.sm,
+  },
+  later: {
+    padding: spacing.xs,
+  },
+  centered: {
+    textAlign: 'center',
   },
   center: {
     position: 'absolute',
