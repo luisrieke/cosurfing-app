@@ -783,13 +783,20 @@ interface VenueFactRow {
   options: VoteOption[] | null;
 }
 
-function venueFactRows(facts: FactSummary[], web: WebFacts, category: PlaceCategory, voting: boolean): VenueFactRow[] {
+function venueFactRows(
+  facts: FactSummary[],
+  web: WebFacts,
+  category: PlaceCategory,
+  voting: boolean,
+  exclude?: ReadonlySet<FactKey>,
+): VenueFactRow[] {
   const options = (key: FactKey): VoteOption[] | null => {
     if (!voting) return null;
     const choices = factChoices(key, web);
     return choices.length > 0 ? choices.map((c) => ({ ...c, tone: 'neutral' })) : null;
   };
   return FACT_KEYS.flatMap((key): VenueFactRow[] => {
+    if (exclude?.has(key)) return [];
     const summary = facts.find((f) => f.key === key) ?? null;
     if (summary) return [{ key, summary, options: options(key) }];
     const opts = factAppliesTo(key, category) ? options(key) : null;
@@ -813,15 +820,18 @@ export function VenueFactsList({
   category,
   pendingNote,
   voting,
+  exclude,
 }: {
   facts: FactSummary[];
   web: WebFacts;
   category: PlaceCategory;
   pendingNote?: string | null;
   voting?: FactVoting;
+  /** Facts another section of the page already asks for. */
+  exclude?: ReadonlySet<FactKey>;
 }) {
   const [open, setOpen] = useState<FactKey | null>(null);
-  const rows = venueFactRows(facts, web, category, Boolean(voting?.onVote));
+  const rows = venueFactRows(facts, web, category, Boolean(voting?.onVote), exclude);
   if (rows.length === 0) return <Text tone="muted">{strings.place.noVenueFacts}</Text>;
   return (
     <View style={styles.box}>

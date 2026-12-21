@@ -519,7 +519,7 @@ export const strings = {
     membersOnlyTitle: 'Not open to the public',
     membersOnlyBody:
       'You need a membership, a contract or a booking to work here. Do not just walk in: check with the space before you come.',
-    venueFacts: 'Venue facts',
+    venueFacts: 'More facts',
     factsPending: 'Your change is under review. The current answer stays up until it is accepted.',
     venueFactsHint:
       'From the venue’s website and people who worked here. Prices show the average, everything else what most people say. Tap a fact to see who added it.',
