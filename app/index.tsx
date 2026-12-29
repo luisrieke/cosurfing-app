@@ -1,8 +1,18 @@
 import { Image } from 'expo-image';
 import Head from 'expo-router/head';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clusterCities, type MapCluster, type MapHandle, type MapViewport, PlacesMap } from '@/components/map';
@@ -64,6 +74,9 @@ const DISTRICT_MAX_ZOOM = 15;
 /** A picked place lands this many pixels below the center: the search and filters on top cover more than the sheet below. */
 const PLACE_OFFSET = -100;
 const NO_POINTS: ScratchPoint[] = [];
+/** Phone: how long the filters stay open once places show, before they fold away. */
+const FILTERS_AUTO_COLLAPSE_MS = 4000;
+const FOLD_MS = 280;
 
 const DEFAULT_VIEW = { center: { lat: 48.5, lng: 10 }, zoom: 4 };
 /** Desktop: the list of places in view sits left of the map. */
@@ -115,6 +128,57 @@ function mostCommonCity(places: MapPlace[]): MapPlace['city'] {
 }
 
 const chipGlass = glassSurface('strong', { flat: true });
+
+function useFold(open: boolean) {
+  const [anim] = useState(() => new Animated.Value(open ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: open ? 1 : 0,
+      duration: FOLD_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [anim, open]);
+  return anim;
+}
+
+/** Slides its content up into nothing and back, keeping the content's own height when open. */
+function Foldable({ open, children }: { open: boolean; children: ReactNode }) {
+  const anim = useFold(open);
+  const [height, setHeight] = useState(0);
+  return (
+    <Animated.View
+      pointerEvents={open ? 'box-none' : 'none'}
+      aria-hidden={!open}
+      style={[
+        styles.foldable,
+        {
+          height: height ? anim.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) : undefined,
+          // Takes back the gap of the column it sits in, so nothing is left over when folded.
+          marginTop: anim.interpolate({ inputRange: [0, 1], outputRange: [-spacing.sm, 0] }),
+          opacity: anim,
+        },
+      ]}
+    >
+      <Animated.View
+        pointerEvents="box-none"
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        style={{ transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}
+      >
+        {children}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function FoldChevron({ open }: { open: boolean }) {
+  const anim = useFold(open);
+  return (
+    <Animated.View style={{ transform: [{ rotate: anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+      <Icon name="chevron-down" size={14} color={colors.textMuted} />
+    </Animated.View>
+  );
+}
 
 /** A map filter that doubles as the legend: it shows the pin color and icon of its category. */
 function LegendChip({
@@ -191,6 +255,9 @@ export default function HomeScreen() {
   const [workNow, setWorkNow] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [requery, setRequery] = useState(0);
+  // Phone: the filters show at first, then fold away so the map is not hidden behind them.
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersTouched = useRef(false);
 
   // The stack can hand an already mounted map new coordinates (e.g. "Show map" on a city page).
   const presetKey = `${params.lat ?? ''},${params.lng ?? ''},${params.zoom ?? ''}`;
@@ -213,13 +280,19 @@ export default function HomeScreen() {
     [picked, filtering],
   );
   const shownCategories = useMemo(() => PLACE_CATEGORIES.filter((c) => !hidden.has(c)), [hidden]);
-  const toggleCategory = (category: MarkerKind) =>
+  const toggleCategory = (category: MarkerKind) => {
+    filtersTouched.current = true;
     setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(category)) next.delete(category);
       else next.add(category);
       return next.size === MAP_KINDS.length ? new Set() : next;
     });
+  };
+  const toggleFilter = (set: (on: boolean) => void, on: boolean) => {
+    filtersTouched.current = true;
+    set(!on);
+  };
 
   // On web the address bar follows the camera, so a copied or shared link opens the same view.
   // The start view is left out of the address: writing the default view would make a reload skip
@@ -246,6 +319,26 @@ export default function HomeScreen() {
   );
 
   const zoomedIn = viewport !== null && viewport.zoom >= MIN_ZOOM;
+
+  useEffect(() => {
+    if (sidebar || !zoomedIn || filtersTouched.current) return;
+    const timer = setTimeout(() => {
+      if (!filtersTouched.current) setFiltersOpen(false);
+      filtersTouched.current = true;
+    }, FILTERS_AUTO_COLLAPSE_MS);
+    return () => clearTimeout(timer);
+  }, [sidebar, zoomedIn]);
+
+  const selectPin = useCallback(
+    (id: string | null) => {
+      setSelectedId(id);
+      if (id && !sidebar) {
+        filtersTouched.current = true;
+        setFiltersOpen(false);
+      }
+    },
+    [sidebar],
+  );
 
   useEffect(() => {
     if (!viewport || viewport.zoom < MIN_ZOOM || !isSupabaseConfigured) return;
@@ -603,15 +696,45 @@ export default function HomeScreen() {
         {zoomedIn ? (
           <>
             {user && favoriteIds.size > 0 ? (
-              <Chip label={strings.saved.filter} icon="bookmark" selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
+              <Chip label={strings.saved.filter} icon="bookmark" selected={savedOnly} onPress={() => toggleFilter(setSavedOnly, savedOnly)} />
             ) : null}
-            <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => setReviewed(!reviewed)} />
-            <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => setOpenNow(!openNow)} />
-            <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => setWorkNow(!workNow)} />
+            <Chip label={strings.explore.reviewed} icon="star" selected={reviewed} onPress={() => toggleFilter(setReviewed, reviewed)} />
+            <Chip label={strings.hours.filterOpenNow} icon="clock" selected={openNow} onPress={() => toggleFilter(setOpenNow, openNow)} />
+            <Chip label={strings.hours.filterWorkNow} icon="monitor" selected={workNow} onPress={() => toggleFilter(setWorkNow, workNow)} />
           </>
         ) : null}
       </View>
     ) : null;
+
+  const activeFilters = picked.size + (zoomedIn ? Number(reviewed) + Number(openNow) + Number(workNow) + Number(savedOnly) : 0);
+  const filtersButton = legend ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: filtersOpen }}
+      accessibilityLabel={filtersOpen ? strings.map.hideFilters : strings.map.showFilters(activeFilters)}
+      onPress={() => {
+        filtersTouched.current = true;
+        setFiltersOpen((open) => !open);
+      }}
+      style={({ pressed }) => [
+        styles.filtersButton,
+        chipGlass,
+        activeFilters > 0 && { borderColor: colors.accent },
+        pressed && { backgroundColor: colors.surface },
+      ]}
+    >
+      <Icon name="sliders" size={14} color={colors.text} />
+      <Text variant="smallStrong">{strings.map.filters}</Text>
+      {activeFilters > 0 ? (
+        <View style={styles.filtersCount}>
+          <Text variant="caption" style={styles.filtersCountText}>
+            {activeFilters}
+          </Text>
+        </View>
+      ) : null}
+      <FoldChevron open={filtersOpen} />
+    </Pressable>
+  ) : null;
 
   const notices = (
     <>
@@ -788,7 +911,7 @@ export default function HomeScreen() {
         markers={allMarkers}
         clusters={clusters}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={selectPin}
         onClusterPress={openCluster}
         userLocation={location.location}
         onMoveEnd={onMoveEnd}
@@ -828,8 +951,9 @@ export default function HomeScreen() {
           <View pointerEvents="box-none" style={styles.topRow}>
             {statusPill}
             {nearMeButton}
+            {filtersButton}
           </View>
-          {legend}
+          {legend ? <Foldable open={filtersOpen}>{legend}</Foldable> : null}
           {notices}
         </View>
       )}
@@ -916,6 +1040,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  foldable: {
+    width: '100%',
+    maxWidth: 720,
+    overflow: 'hidden',
+  },
+  filtersButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  filtersCount: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+  },
+  filtersCountText: {
+    color: colors.onAccent,
+    fontWeight: '700',
   },
   legendChip: {
     flexDirection: 'row',
