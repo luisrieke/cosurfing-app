@@ -1483,6 +1483,10 @@ export const strings = {
       hotel: 'Hotel lobbies',
       retreat: 'Pop-ups',
     },
+    filters: 'Filters',
+    showFilters: (active: number) =>
+      active === 0 ? 'Show filters' : active === 1 ? 'Show filters, 1 filter on' : `Show filters, ${active} filters on`,
+    hideFilters: 'Hide filters',
     toggleCategory: (label: string, picked: boolean, filtering: boolean) =>
       !filtering ? `Show only ${label} on the map` : picked ? `Stop showing ${label} on the map` : `Also show ${label} on the map`,
     pinMineReviewed: (name: string) => `${name}, you reviewed this place`,
