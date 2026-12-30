@@ -64,9 +64,16 @@ const MIN_ZOOM = 9;
 // 300 filled up in central Paris before the neighbourhood cafés (no reviews yet) could appear.
 const LIMIT = 500;
 const NEAR_ME_ZOOM = 15;
-/** In dense areas "Near me" zooms in further, up to this level, until about NEAR_ME_TARGET places are in view. */
-const NEAR_ME_MAX_ZOOM = 17;
-const NEAR_ME_TARGET = 80;
+/**
+ * In dense areas "Near me" zooms in further, up to this level, until at most NEAR_ME_TARGET places are in view
+ * and hardly any of their pins cover each other.
+ */
+const NEAR_ME_MAX_ZOOM = 18;
+const NEAR_ME_TARGET = 40;
+/** Pins closer than this many pixels cover each other (the round pin body is 32px wide). */
+const PIN_PX = 32;
+/** Places in the same building never separate, so a few overlapping pins are fine. */
+const NEAR_ME_MAX_OVERLAP = 0.2;
 // MapLibre (web) uses 512px tiles, react-native-maps' zoom maths 256px.
 const TILE_SIZE = Platform.OS === 'web' ? 512 : 256;
 const PLACE_ZOOM = 16;
@@ -539,12 +546,27 @@ export default function HomeScreen() {
           found = await getPlacesInBounds(viewBounds(here, fetchedAt, f.width, f.height), f.shownCategories, LIMIT, f);
           if (found.length < LIMIT) break;
         }
-        const inView = (z: number) => {
+        const cosLat = Math.cos((here.lat * Math.PI) / 180);
+        const crowded = (z: number) => {
           const b = viewBounds(here, z, f.width, f.height);
-          return found.filter((p) => p.lat <= b.north && p.lat >= b.south && p.lng <= b.east && p.lng >= b.west).length;
+          const shown = found.filter((p) => p.lat <= b.north && p.lat >= b.south && p.lng <= b.east && p.lng >= b.west);
+          if (shown.length > NEAR_ME_TARGET) return true;
+          const pxPerLng = (TILE_SIZE * 2 ** z) / 360;
+          const pxPerLat = pxPerLng / cosLat;
+          let overlapping = 0;
+          for (const a of shown) {
+            const covered = shown.some((o) => {
+              if (o === a) return false;
+              const dy = (o.lat - a.lat) * pxPerLat;
+              const dx = (o.lng - a.lng) * pxPerLng;
+              return dx * dx + dy * dy < PIN_PX * PIN_PX;
+            });
+            if (covered) overlapping++;
+          }
+          return overlapping > shown.length * NEAR_ME_MAX_OVERLAP;
         };
         zoom = Math.min(fetchedAt, NEAR_ME_MAX_ZOOM);
-        while (zoom < NEAR_ME_MAX_ZOOM && inView(zoom) > NEAR_ME_TARGET) zoom += 0.5;
+        while (zoom < NEAR_ME_MAX_ZOOM && crowded(zoom)) zoom += 0.5;
       } catch {
         zoom = NEAR_ME_ZOOM;
       }
