@@ -61,16 +61,20 @@ export function TimeField({
 }
 
 const styles = StyleSheet.create({
+  // Safari scrolls the text of an input vertically, clipping its top, once the text is wider than the
+  // field: the width fits all 7 allowed characters, and the line height fills the content box exactly.
   input: {
-    width: 76,
+    width: 88,
     height: 40,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
     color: colors.text,
     fontSize: 16,
+    lineHeight: 20,
     fontFamily,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
