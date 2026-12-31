@@ -47,6 +47,12 @@
   to = "/"
   status = 301
 
+# Merged duplicate places: the old link goes to the entry that was kept.
+[[redirects]]
+  from = "/place/handbestand-berlin"
+  to = "/place/handbestand-altbuchhandel-und-kaffeehaus-berlin"
+  status = 301
+
 # Single-page app: every route is handled by Expo Router on the client.
 [[redirects]]
   from = "/*"
