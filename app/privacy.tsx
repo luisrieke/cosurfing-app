@@ -46,6 +46,7 @@ const CLAUSES: LegalClause[] = [
       'To create an account we need your email address. We send you a one-time code to sign in. We store the date and the version of the Terms of Use you accepted. Legal basis: Art. 6 (1) (b) GDPR (contract).',
       'During onboarding you can add a display name, a profile picture and your home cities. Your display name, profile picture, level, points and your published places, reviews, photos and collections are shown on your public profile and next to your contributions. Collections are public lists of places: anyone with the link can see them with your display name, and search engines can list them. The places you save to your Saved list stay private. Travels you add to your profile (destination, dates, note, places, organizers and trip photos) are only shown to signed-in members, never to visitors without an account or to search engines. Your email address is never shown to other users.',
       'Sign-in and account emails are sent through Supabase.',
+      'Under Account → AI assistants you can create personal keys that let an AI app of your choice read your saved places and trips and save or remove places for you. We store the key’s name, its last four characters, a hash of the key, and when it was created and last used. The app you connect receives this data at your request and processes it under its own privacy policy. You can delete a key at any time. Legal basis: Art. 6 (1) (b) GDPR.',
     ],
   },
   {

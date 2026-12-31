@@ -1400,6 +1400,40 @@ export async function setFavorite(userId: string, placeId: string, on: boolean):
 }
 
 // ---------------------------------------------------------------------------
+// Personal keys for the MCP server (supabase/functions/mcp)
+// ---------------------------------------------------------------------------
+
+export interface McpKey {
+  id: string;
+  name: string;
+  /** Last four characters of the key. */
+  hint: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export async function getMcpKeys(): Promise<McpKey[]> {
+  const { data, error } = await requireSupabase()
+    .from('mcp_keys')
+    .select('id, name, hint, created_at, last_used_at')
+    .order('created_at', { ascending: false });
+  throwIf(error);
+  return (data ?? []) as McpKey[];
+}
+
+/** Returns the key itself; only its hash is stored, so it cannot be read again. */
+export async function createMcpKey(name: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('create_mcp_key', { p_name: name });
+  throwIf(error);
+  return data as string;
+}
+
+export async function deleteMcpKey(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('mcp_keys').delete().eq('id', id);
+  throwIf(error);
+}
+
+// ---------------------------------------------------------------------------
 // Collections: public lists of places (/collections/<slug>)
 // ---------------------------------------------------------------------------
 

@@ -302,6 +302,12 @@ function AccountScreen() {
         </Pressable>
       </Section>
 
+      <Section title={strings.mcp.title}>
+        <AdminList>
+          <AdminRow icon="cpu" title={strings.mcp.connect} subtitle={strings.mcp.accountHint} onPress={() => router.push('/account/mcp')} />
+        </AdminList>
+      </Section>
+
       <Section title={strings.account.favorites}>
         {favorites.loading && !favorites.data ? (
           <Skeleton height={56} />

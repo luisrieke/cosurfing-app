@@ -2,4 +2,4 @@
 export const TERMS_VERSION = '2026-12-18';
 export const TERMS_UPDATED = 'December 18, 2026';
 
-export const PRIVACY_UPDATED = 'December 18, 2026';
+export const PRIVACY_UPDATED = 'December 31, 2026';
