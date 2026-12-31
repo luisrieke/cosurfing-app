@@ -7,10 +7,10 @@ import { RequireAuth } from '@/components/RequireAuth';
 import { Button, Card, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
+import { env } from '@/lib/env';
 import { formatDate } from '@/lib/format';
 import { createMcpKey, deleteMcpKey, getMcpKeys } from '@/lib/queries';
 import { strings } from '@/lib/strings';
-import { functionUrl } from '@/lib/supabase';
 import { colors, radius, spacing } from '@/lib/theme';
 
 const s = strings.mcp;
@@ -26,7 +26,7 @@ export default function McpRoute() {
 function McpScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const url = functionUrl('mcp');
+  const url = `${env.siteUrl.replace(/\/$/, '')}/mcp`;
   const keys = useQuery(`mcp-keys:${user?.id}`, getMcpKeys, Boolean(user));
   const [name, setName] = useState('');
   const [newKey, setNewKey] = useState<string | null>(null);
