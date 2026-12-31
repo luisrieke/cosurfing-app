@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { LaptopHoursEditor, type LaptopWeek, WeeklyHoursEditor } from '@/components/hours';
+import { WeeklyHoursEditor } from '@/components/hours';
 import { MAX_VIDEO_MB, MediaDropZone, useMediaUpload } from '@/components/place/useMediaUpload';
 import { VenueOffersEditor } from '@/components/place/VenueOffersEditor';
 import { RequireAuth } from '@/components/RequireAuth';
@@ -13,19 +13,14 @@ import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { normalizeWebsite } from '@/lib/format';
 import {
-  compactLaptopWeek,
-  DAY_KEYS,
-  dayError,
   defaultPreset,
-  fullLaptopWeek,
   normalizeWeek,
   presetHours,
   sameWeek,
-  sortIntervals,
   weekError,
   type WeeklyHours,
 } from '@/lib/hours';
-import { formatLaptopWeekSummary, formatWeekSummary } from '@/lib/hoursText';
+import { formatWeekSummary } from '@/lib/hoursText';
 import { MAX_PLACE_MEDIA_PER_UPLOAD } from '@/lib/photoUpload';
 import { type OwnerPatch, ownerGetPhotos, ownerGetPlace, ownerHidePhoto, ownerReorderPhotos, ownerUpdatePlace } from '@/lib/queries';
 import { previewUrl, signedPhotoUrls } from '@/lib/storage';
@@ -109,7 +104,6 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
   const he = h.editor;
   const coliving = place.category === 'coliving';
   const nonGuest = coliving || place.category === 'active' || place.category === 'hotel';
-  const showLaptop = place.category === 'cafe' || place.category === 'library';
 
   const [description, setDescription] = useState(place.description ?? '');
   const [website, setWebsite] = useState(place.website ?? '');
@@ -129,9 +123,6 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
 
   const venueHours = place.hours_source === 'venue' && place.hours ? normalizeWeek(place.hours) : null;
   const [hours, setHours] = useState<WeeklyHours | null>(venueHours);
-  const venueLaptop = place.laptop_source === 'venue' ? fullLaptopWeek(place.laptop_hours) : null;
-  const [laptop, setLaptop] = useState<LaptopWeek | null>(venueLaptop);
-  const [laptopTouched, setLaptopTouched] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,25 +173,6 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
       if (!venueHours || !sameWeek(hours, venueHours)) patch.hours = normalizeWeek(hours);
     } else if (venueHours) {
       patch.hours = null;
-    }
-
-    if (laptopTouched) {
-      if (laptop) {
-        const badDay = DAY_KEYS.find((d) => {
-          const day = laptop[d];
-          return day.mode === 'specific' && dayError(sortIntervals(day.ranges)) !== null;
-        });
-        if (badDay) {
-          const day = laptop[badDay];
-          const err = day.mode === 'specific' ? dayError(sortIntervals(day.ranges)) : null;
-          return setError(he.invalidDay(h.dayLong[badDay], err ? (he.errors[err] ?? '') : ''));
-        }
-        const compact = compactLaptopWeek(laptop);
-        if (!compact) return setError(he.laptopEmpty);
-        patch.laptop_hours = compact;
-      } else if (venueLaptop) {
-        patch.laptop_hours = null;
-      }
     }
 
     if (Object.keys(patch).length === 0) {
@@ -297,52 +269,6 @@ function Editor({ place, saved, onSaved, onEdit }: { place: OwnerPlace; saved: b
           </View>
         )}
       </Section>
-
-      {showLaptop ? (
-        <Section title={o.sectionLaptop}>
-          <Text variant="small" tone="muted">
-            {o.laptopHint}
-          </Text>
-          {laptop ? (
-            <View style={styles.block}>
-              <LaptopHoursEditor
-                value={laptop}
-                onChange={(v) => {
-                  setLaptopTouched(true);
-                  edit(setLaptop)(v);
-                }}
-                hours={hours ?? place.hours}
-              />
-              <Button
-                title={o.laptopReset}
-                icon="rotate-ccw"
-                variant="ghost"
-                size="sm"
-                onPress={() => {
-                  setLaptopTouched(true);
-                  edit(setLaptop)(null);
-                }}
-                style={styles.selfStart}
-              />
-            </View>
-          ) : (
-            <View style={styles.block}>
-              {place.laptop_hours ? <Text variant="small">{formatLaptopWeekSummary(place.laptop_hours)}</Text> : null}
-              <Button
-                title={o.laptopSet}
-                icon="monitor"
-                variant="secondary"
-                size="sm"
-                onPress={() => {
-                  setLaptopTouched(true);
-                  edit(setLaptop)(fullLaptopWeek(place.laptop_hours));
-                }}
-                style={styles.selfStart}
-              />
-            </View>
-          )}
-        </Section>
-      ) : null}
 
       <Section title={o.sectionWork}>
         <ChoiceField label={o.wifi} value={wifi} options={['yes', 'no', 'unknown'] as const} onChange={edit(setWifi)} />

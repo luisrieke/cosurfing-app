@@ -16,6 +16,7 @@ Read the regular weekly opening hours shown on it and call save_hours.
 - Times are 24-hour HH:MM in the place's local time. "8h30" is 08:30, "jusqu'à 15h" means it closes at 15:00 that day.
 - A day with a lunch break has two ranges. A range that closes after midnight ends at the closing time (e.g. 20:00-02:00).
 - Days the sign does not list are closed. Ignore holidays, seasonal or one-off exceptions.
+- Set real_photo to true only if this is a camera photo of a physical sign, door, window, menu or similar at the place. Set it to false for a screenshot or a photo of a screen (Google Maps, a website, an app, a chat) and for digital graphics. Judge this separately: still read the hours from a screenshot.
 - Set readable to false if the photo does not show the regular weekly hours or you cannot read them with confidence.`;
 
 const TOOL: Anthropic.Tool = {
@@ -24,12 +25,13 @@ const TOOL: Anthropic.Tool = {
   input_schema: {
     type: 'object',
     properties: {
+      real_photo: { type: 'boolean' },
       readable: { type: 'boolean' },
       ...Object.fromEntries(
         DAYS.map((d) => [d, { type: 'array', items: { type: 'string', description: 'HH:MM-HH:MM' } }]),
       ),
     },
-    required: ['readable', ...DAYS],
+    required: ['real_photo', 'readable', ...DAYS],
   },
 };
 
@@ -87,6 +89,8 @@ export default async (req: Request) => {
 
   let hours: Record<Day, [number, number][]> | null = null;
   let error: string | null = null;
+  // Only real photos are shown on the place page; null (not known) counts as not real.
+  let realPhoto: boolean | null = null;
   try {
     const image = await fetch(`${SUPABASE_URL}/storage/v1/object/public/place-menus/${photo.path}`);
     if (!image.ok) throw new Error(`image ${image.status}`);
@@ -111,6 +115,7 @@ export default async (req: Request) => {
     const call = message.content.find((c) => c.type === 'tool_use');
     if (call?.type !== 'tool_use') throw new Error('no save_hours call');
     const input = call.input as Record<string, unknown>;
+    if (typeof input.real_photo === 'boolean') realPhoto = input.real_photo;
     if (input.readable !== true) error = 'unreadable';
     else if (!(hours = toWeek(input))) error = 'invalid_times';
     else if (DAYS.every((d) => hours![d].length === 0)) {
@@ -121,8 +126,8 @@ export default async (req: Request) => {
     error = `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300);
   }
 
-  await rpc('save_hours_photo_reading', { p_secret: secret, p_menu: menuId, p_hours: hours, p_error: error, p_model: MODEL });
-  return Response.json({ hours, error });
+  await rpc('save_hours_photo_reading', { p_secret: secret, p_menu: menuId, p_hours: hours, p_error: error, p_model: MODEL, p_real_photo: realPhoto });
+  return Response.json({ hours, error, realPhoto });
 };
 
 export const config = { path: '/api/read-hours-photo', method: 'POST' };

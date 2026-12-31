@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { type LaptopHours, localWeekMinute, openStatus, type WeeklyHours, workStatus } from '@/lib/hours';
-import { openStatusText, type StatusTone, workStatusText } from '@/lib/hoursText';
+import { localWeekMinute, openStatus, type WeeklyHours } from '@/lib/hours';
+import { openStatusText, type StatusTone } from '@/lib/hoursText';
 import { colors, spacing } from '@/lib/theme';
 
 export const toneColor: Record<StatusTone, string> = {
@@ -13,30 +13,22 @@ export const toneColor: Record<StatusTone, string> = {
 };
 
 /**
- * "● Open · closes 18:00 · Laptops welcome until 12:00" in the place's local time. Renders nothing
- * when the hours or the time zone are unknown.
+ * "● Open · closes 18:00" in the place's local time. Renders nothing when the hours or the time
+ * zone are unknown.
  */
 export function HoursStatusLine({
   hours,
-  laptop,
-  category,
   timezone,
   now,
-  showWork = false,
 }: {
   hours: WeeklyHours | null;
-  laptop: LaptopHours | null;
-  category: string;
   timezone: string | null;
   now: Date;
-  /** Add the laptop status (while "Work here now" matters). */
-  showWork?: boolean;
 }) {
   const minute = localWeekMinute(now, timezone);
   const open = openStatus(hours, minute);
   if (open.kind === 'unknown') return null;
   const text = openStatusText(open, minute);
-  const work = showWork ? workStatusText(workStatus(hours, laptop, category, minute), minute) : null;
 
   return (
     <View style={styles.row}>
@@ -46,7 +38,6 @@ export function HoursStatusLine({
           {text.label}
         </Text>
         {text.detail ? <Text variant="caption" tone="muted">{` · ${text.detail}`}</Text> : null}
-        {work ? <Text variant="caption" style={{ color: toneColor[work.tone] }}>{` · ${work.label}`}</Text> : null}
       </Text>
     </View>
   );

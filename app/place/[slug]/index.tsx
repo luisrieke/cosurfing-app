@@ -57,7 +57,7 @@ import { useStickySidebar } from '@/hooks/useStickySidebar';
 import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
-import { effectiveAccess, summarizeFacts } from '@/lib/facts';
+import { effectiveAccess, lastHoursUpdate, summarizeFacts } from '@/lib/facts';
 import { factVotes } from '@/lib/factVotes';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import { retreatRatingAverage } from '@/lib/retreats';
@@ -832,10 +832,8 @@ export default function PlaceScreen() {
                         text={listingHours}
                         timezone={place.city.timezone}
                         now={now}
-                        laptop={place.laptop_hours}
-                        laptopSource={place.laptop_source}
-                        category={place.category}
                         rules={place.laptop_rules}
+                        updated={lastHoursUpdate(factsQuery.data ?? [])}
                         onAdd={canReview ? goHours : undefined}
                       />
                       {hoursPhotos.length > 0 ? (
@@ -915,7 +913,7 @@ export default function PlaceScreen() {
                         facts={venueFacts}
                         web={webFacts}
                         category={place.category}
-                        exclude={hardFactKeys}
+                        exclude={new Set([...hardFactKeys, 'opening_hours' as const])}
                         voting={{ entries: factsQuery.data ?? [], onVote: voteFrom('venue') }}
                         pendingNote={
                           (factsQuery.data ?? []).some(

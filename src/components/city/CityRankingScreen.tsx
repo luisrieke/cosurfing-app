@@ -235,7 +235,6 @@ export function CityRankingScreen({
             compact={compact}
             timezone={city.timezone}
             now={now}
-            showWork={workNow}
             onPress={() => router.push(`/place/${p.slug}`)}
           />
           {!user && i === GATE_AFTER - 1 ? (
