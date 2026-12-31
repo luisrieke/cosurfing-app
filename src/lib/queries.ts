@@ -59,6 +59,7 @@ import type {
   PlaceEvidence,
   PlaceFactEntry,
   MenuPrices,
+  PlaceAbout,
   PlaceMenu,
   PlaceOffer,
   PlaceStatus,
@@ -724,6 +725,13 @@ export async function getPlaceMenus(placeId: string): Promise<PlaceMenu[]> {
   const { data, error } = await requireSupabase().rpc('get_place_menus', { p_place_id: placeId });
   throwIf(error);
   return (data ?? []) as PlaceMenu[];
+}
+
+/** About text in German and English. The first call for a place has it written, so it can be `pending`. */
+export async function getPlaceAbout(placeId: string): Promise<PlaceAbout | null> {
+  const { data, error } = await requireSupabase().rpc('get_place_about', { p_place: placeId });
+  throwIf(error);
+  return ((data ?? []) as PlaceAbout[])[0] ?? null;
 }
 
 /** Prices read from the place's menu photos, newest photo first. */
