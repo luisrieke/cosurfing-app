@@ -236,6 +236,15 @@ Free account: every written review, full photos, detail ratings, speed tests, po
 
 Protection is server‑side: `get_place_reviews()` returns review bodies only to signed-in callers; detail ratings and `get_place_speed_tests()` need a signed-in caller. Full photos live in the **private** `place-photos` bucket (storage RLS allows approved photos of published places for everyone) with 24 px previews in the public `place-previews` bucket.
 
+## MCP server
+
+`supabase/functions/mcp` is a remote MCP server (Streamable HTTP, stateless) at `https://<ref>.supabase.co/functions/v1/mcp`. Members find it under **Account → AI assistants**.
+
+- Without a key: `find_workspaces`, `search_places`, `get_place`, `search_cities`, read with the anon key, so only what visitors see.
+- With `Authorization: Bearer cosurfing_…`: also `list_saved_places`, `list_trips`, `save_place`, `remove_saved_place`. Keys live in `public.mcp_keys` as SHA-256 hashes; `create_mcp_key()` returns a key once.
+
+Requests are limited per key and per IP (salted hash). Deploy with `supabase functions deploy mcp --no-verify-jwt`.
+
 ## Early Contributors coffee program
 
 `/free-coffee` reimburses up to three coffees (€5 each) to the first 50 contributors after a manual review: participants send their proof with a personal code as a direct message to Luis on Instagram, TikTok or X and mark it as sent on the page; review and manual payout happen in **Admin → Coffee program**. Setup, the reviewing routine, retention and the pre-launch legal/tax checklist are in [docs/free-coffee.md](docs/free-coffee.md). It starts as a draft; nothing is visible until an admin sets it live.
