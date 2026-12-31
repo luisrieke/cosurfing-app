@@ -52,6 +52,7 @@ import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
+import { usePlaceAbout } from '@/hooks/usePlaceAbout';
 import { useQuery } from '@/hooks/useQuery';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
 import { useAuth } from '@/lib/auth';
@@ -59,6 +60,7 @@ import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, summarizeFacts } from '@/lib/facts';
 import { factVotes } from '@/lib/factVotes';
+import { contentLanguage } from '@/lib/language';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import { retreatRatingAverage } from '@/lib/retreats';
 import {
@@ -173,6 +175,10 @@ export default function PlaceScreen() {
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
   const menuPricesQuery = useQuery(`menu-prices:${place?.id}`, () => getMenuPrices(place!.id), enabled);
+  const aboutQuery = usePlaceAbout(
+    place?.id,
+    enabled && Boolean(place?.description || place?.web_facts?.description),
+  );
   const wifiNotesQuery = useQuery(`wifi-notes:${place?.id}:${gateKey}`, () => getPlaceWifiNotes(place!.id), enabled);
   const statsQuery = useQuery(`stats:${place?.id}:${gateKey}`, () => getPlaceRatingStats(place!.id), enabled && Boolean(user));
   const testsQuery = useQuery(`tests:${place?.id}:${gateKey}`, () => getPlaceSpeedTests(place!.id), enabled && Boolean(user));
@@ -369,7 +375,14 @@ export default function PlaceScreen() {
   const accessNote = access === place.access ? place.access_note : null;
   const listingHours = hoursText(place, venueFacts);
   const showHours = !coliving || Boolean(place.hours || listingHours || hoursPhotos.length > 0);
-  const description = place.description ?? webFacts.description?.value ?? null;
+  const about = aboutQuery.data;
+  // The venue's own text stands in until the About text is written; one that says nothing is left out.
+  const aboutLoading = about === undefined && !aboutQuery.error;
+  const description = aboutLoading
+    ? null
+    : ((about?.status === 'ready' ? about[contentLanguage()] : null) ??
+      place.description ??
+      (about?.status === 'unusable' ? null : (webFacts.description?.value ?? null)));
   const forbidden = workForbidden(place.laptop_hours, place.laptop_source);
   const inquirySubject = { id: place.id, slug: place.slug, name: place.name, city: place.city.name };
   const noWork = forbidden ? noWorkNotice(place.no_work_reason, place.laptop_source) : null;

@@ -165,6 +165,13 @@ export interface MenuPriceItem {
   note: string | null;
 }
 
+/** Row of `get_place_about`: the About text about the place, in both languages once `ready`. */
+export interface PlaceAbout {
+  status: 'ready' | 'pending' | 'unusable' | 'none';
+  de: string | null;
+  en: string | null;
+}
+
 /** Row of `place_menu_prices`: the prices read from one menu photo. */
 export interface MenuPrices {
   menu_id: string;

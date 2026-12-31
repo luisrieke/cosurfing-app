@@ -147,6 +147,8 @@ The old seeded example places have been removed from the project; if any remain 
 
 Visiting a city that has not been crawled yet bumps its job to the front (`request_city_crawl`). Admins can re-crawl a city or re-read its websites in **Admin → Cities**.
 
+**About texts.** The website descriptions of venues are not shown as they are. When someone opens a place, `get_place_about` has `netlify/functions/write-place-about.mts` (Claude Haiku via the AI Gateway) write a neutral third-person text in German and English once per source text, stored in `public.place_abouts` (at most 500 per hour, same Vault secrets as the menu reader). The app shows German to browsers and devices set to German and English to everyone else (`src/lib/language.ts`).
+
 **Secrets.** The edge functions are deployed with `verify_jwt = false` and instead check a shared secret stored in Supabase Vault as `crawler_secret` (plus `project_url` for pg_net). Keep a local copy only in the gitignored `.env.crawler` and run the import with `set -a && . ./.env.crawler && node scripts/import-cities.mjs`.
 
 **Colivings.** Places to stay with a workspace for residents, so they are kept apart from the places to work: they have their own tab on the city page (only shown when the city has colivings, never preselected) and are listed under "All" too, but are left out of the city's place count, city score and median Wi‑Fi, and only appear on the map when "Show colivings" is on. Their page says that you usually need a booked stay to work there and that some colivings are not open all year round. `season`, `non_guest_work` and `min_stay` hold what the operator's website says, `unknown` otherwise.
