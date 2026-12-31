@@ -21,6 +21,7 @@ Call save_about with the same text in German (de) and English (en):
 - Write about the place in the third person, using its name. Never "we", "us", "our", "wir", "uns" or "unser", and do not address the reader ("you", "du", "Sie", "visit us").
 - One to three plain, neutral sentences. Leave out slogans, superlatives, calls to action, keyword lists and capital-letter headings.
 - Use only facts from the source, the name, the category and the city. Never add or guess anything. If the source is cut off, leave out the unfinished part.
+- State the facts directly. Never mention the source, the website or the description itself ("according to the source", "laut Quelle", "laut Website").
 - If the source is already neutral and in the third person, stay close to it and keep all its facts.
 - Keep names of places, streets and organisations as written. No links, email addresses or phone numbers.
 - Write natural German with correct umlauts and natural English, not a word-for-word translation.
