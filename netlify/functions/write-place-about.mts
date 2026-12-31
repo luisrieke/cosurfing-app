@@ -24,7 +24,8 @@ Call save_about with the same text in German (de) and English (en):
 - If the source is already neutral and in the third person, stay close to it and keep all its facts.
 - Keep names of places, streets and organisations as written. No links, email addresses or phone numbers.
 - Write natural German with correct umlauts and natural English, not a word-for-word translation.
-- Set usable to false if the source says nothing specific about this place, e.g. only an address, a generic slogan, an error message or text about something else.`;
+- Set usable to true as soon as the source names at least one concrete thing about the place: what it offers, its rooms, equipment, food or drinks, events, access, location or who runs it. Advertising tone, keyword lists, missing sentences or several locations are no reason to refuse: take the facts and leave out the rest. "Best coffee in town! Craft beer, live music and a patio at our 3 locations" is usable (coffee, craft beer, live music, patio, one of three locations).
+- Set usable to false only if no such fact is left, e.g. just an address or phone number, a generic slogan, "find your nearest store", an error message or text about something else.`;
 
 const TOOL: Anthropic.Tool = {
   name: 'save_about',
