@@ -10,7 +10,8 @@ import { Stars } from '@/components/Reviews';
 import { LegalLinks } from '@/components/SiteFooter';
 import { CollectionList } from '@/components/CollectionList';
 import { PointsHistoryList } from '@/components/points/PointsHistory';
-import { Badge, Button, Card, CategoryBadge, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import { Badge, Button, Card, CategoryBadge, Chip, Icon, Input, Notice, Screen, Section, Skeleton, Text, TopBar } from '@/components/ui';
+import { setLanguagePreference, useLanguagePreference } from '@/hooks/useContentLanguage';
 import { useQuery } from '@/hooks/useQuery';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
@@ -53,6 +54,7 @@ function AccountScreen() {
     setName(profileName ?? '');
   }
 
+  const language = useLanguagePreference();
   const [nudgesSaving, setNudgesSaving] = useState(false);
   const nudges = Boolean(profile?.email_nudges);
   const toggleNudges = async () => {
@@ -300,6 +302,17 @@ function AccountScreen() {
           </Text>
           <Icon name="chevron-right" size={14} color={colors.textMuted} />
         </Pressable>
+      </Section>
+
+      <Section title={strings.account.language}>
+        <View style={[styles.row, styles.wrap]}>
+          {(['auto', 'de', 'en'] as const).map((l) => (
+            <Chip key={l} label={strings.account.languageOptions[l]} selected={language === l} onPress={() => setLanguagePreference(l)} />
+          ))}
+        </View>
+        <Text variant="small" tone="muted">
+          {strings.account.languageHint}
+        </Text>
       </Section>
 
       <Section title={strings.mcp.title}>

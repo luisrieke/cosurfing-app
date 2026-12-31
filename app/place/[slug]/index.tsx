@@ -50,6 +50,7 @@ import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { SpeedTestPanel } from '@/components/SpeedTest';
 import { Button, CategoryBadge, EmptyState, ErrorState, Icon, IconButton, Notice, Section, Skeleton, Text, Toast } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useContentLanguage } from '@/hooks/useContentLanguage';
 import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
 import { usePlaceAbout } from '@/hooks/usePlaceAbout';
@@ -60,7 +61,6 @@ import { hasNonGuestAccess } from '@/lib/categories';
 import { env, isSupabaseConfigured } from '@/lib/env';
 import { effectiveAccess, lastHoursUpdate, summarizeFacts } from '@/lib/facts';
 import { factVotes } from '@/lib/factVotes';
-import { contentLanguage } from '@/lib/language';
 import { displayAddress, formatDate, formatRating, hostFromUrl } from '@/lib/format';
 import { retreatRatingAverage } from '@/lib/retreats';
 import {
@@ -175,6 +175,7 @@ export default function PlaceScreen() {
   const offersQuery = useQuery(`offers:${place?.id}:${gateKey}`, () => getPlaceOffers(place!.id), enabled);
   const menusQuery = useQuery(`menus:${place?.id}:${gateKey}`, () => getPlaceMenus(place!.id), enabled);
   const menuPricesQuery = useQuery(`menu-prices:${place?.id}`, () => getMenuPrices(place!.id), enabled);
+  const contentLanguage = useContentLanguage();
   const aboutQuery = usePlaceAbout(
     place?.id,
     enabled && Boolean(place?.description || place?.web_facts?.description),
@@ -380,7 +381,7 @@ export default function PlaceScreen() {
   const aboutLoading = about === undefined && !aboutQuery.error;
   const description = aboutLoading
     ? null
-    : ((about?.status === 'ready' ? about[contentLanguage()] : null) ??
+    : ((about?.status === 'ready' ? about[contentLanguage] : null) ??
       place.description ??
       (about?.status === 'unusable' ? null : (webFacts.description?.value ?? null)));
   const forbidden = workForbidden(place.laptop_hours, place.laptop_source);

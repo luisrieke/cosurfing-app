@@ -28,7 +28,7 @@ const CLAUSES: LegalClause[] = [
   {
     title: '3. Storage on your device',
     paragraphs: [
-      'We store a few entries in your browser’s local storage or in the app’s storage: your sign-in session, place drafts and speed tests you have not sent yet, and on this device only a counter of place pages viewed without an account and when you closed a sign-up hint. These entries never leave your device except the sign-in session, which is sent to Supabase to prove you are signed in. They are necessary to provide the service you requested (§ 25 (2) no. 2 TDDDG). You can delete them at any time in your browser settings or by signing out.',
+      'We store a few entries in your browser’s local storage or in the app’s storage: your sign-in session, place drafts and speed tests you have not sent yet, and on this device only a counter of place pages viewed without an account, when you closed a sign-up hint, and the language you chose for place descriptions. These entries never leave your device except the sign-in session, which is sent to Supabase to prove you are signed in. They are necessary to provide the service you requested (§ 25 (2) no. 2 TDDDG). You can delete them at any time in your browser settings or by signing out.',
     ],
   },
   {
