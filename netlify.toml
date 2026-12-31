@@ -47,13 +47,6 @@
   to = "/"
   status = 301
 
-# MCP server for AI apps (supabase/functions/mcp) under our own address.
-[[redirects]]
-  from = "/mcp"
-  to = "https://xijiyqstanafqjmfllsm.supabase.co/functions/v1/mcp"
-  status = 200
-  force = true
-
 # Single-page app: every route is handled by Expo Router on the client.
 [[redirects]]
   from = "/*"

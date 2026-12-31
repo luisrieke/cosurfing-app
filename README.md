@@ -238,7 +238,7 @@ Protection is server‑side: `get_place_reviews()` returns review bodies only to
 
 ## MCP server
 
-`supabase/functions/mcp` is a remote MCP server (Streamable HTTP, stateless) at `https://cosurfing.app/mcp`, which `netlify.toml` rewrites to `https://<ref>.supabase.co/functions/v1/mcp`. Members find it under **Account → AI assistants**.
+`supabase/functions/mcp` is a remote MCP server (Streamable HTTP, stateless) at `https://cosurfing.app/mcp`, which `netlify/edge-functions/mcp.ts` passes on to `https://<ref>.supabase.co/functions/v1/mcp`. Members find it under **Account → AI assistants**.
 
 - Without a key: `find_workspaces`, `search_places`, `get_place`, `search_cities`, read with the anon key, so only what visitors see.
 - With `Authorization: Bearer cosurfing_…`: also `list_saved_places`, `list_trips`, `save_place`, `remove_saved_place`. Keys live in `public.mcp_keys` as SHA-256 hashes; `create_mcp_key()` returns a key once.
