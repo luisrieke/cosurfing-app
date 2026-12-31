@@ -59,13 +59,13 @@ async function withinLimit(key: string, limit: number): Promise<boolean> {
   return Boolean(data);
 }
 
+/**
+ * The caller's address. Requests to cosurfing.app/mcp arrive through Netlify, so the connecting
+ * address would be the same for everyone; the first forwarded one is the caller. It can be faked,
+ * which is fine here: without a key there is only data that is public anyway.
+ */
 function clientIp(req: Request): string {
-  return (
-    req.headers.get('cf-connecting-ip') ??
-    req.headers.get('x-real-ip') ??
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown'
-  );
+  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('cf-connecting-ip') || 'unknown';
 }
 
 Deno.serve(async (req) => {
