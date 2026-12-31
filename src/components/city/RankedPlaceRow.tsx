@@ -22,7 +22,6 @@ export function RankedPlaceRow({
   onPress,
   timezone = null,
   now,
-  showWork = false,
   location = null,
 }: {
   place: RankedPlace;
@@ -35,7 +34,6 @@ export function RankedPlaceRow({
   /** The city's time zone; without it (or `now`) no open/closed line is shown. */
   timezone?: string | null;
   now?: Date;
-  showWork?: boolean;
 }) {
   const facts: { icon: IconName; label: string; strong?: boolean }[] = [];
   if (place.download_median_mbps !== null) {
@@ -115,11 +113,8 @@ export function RankedPlaceRow({
         {now ? (
           <HoursStatusLine
             hours={place.hours}
-            laptop={place.laptop_hours}
-            category={place.category}
             timezone={timezone}
             now={now}
-            showWork={showWork}
           />
         ) : null}
         <View style={styles.facts}>

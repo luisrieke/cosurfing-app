@@ -12,7 +12,6 @@ import {
   type OpenStatus,
   splitWeekMinute,
   type WeeklyHours,
-  type WorkStatus,
 } from './hours';
 import { strings } from './strings';
 
@@ -91,23 +90,5 @@ export function openStatusText(status: OpenStatus, now: number | null): StatusTe
         w.offset === 0 ? h.opensAt(w.time) : w.offset === 1 ? h.opensTomorrow(w.time) : h.opensOn(h.dayLong[w.day], w.time);
       return { label: h.closedForNow, detail, tone: 'danger' };
     }
-  }
-}
-
-/** Laptop line for a place that is open; null when there is nothing worth saying (closed). */
-export function workStatusText(status: WorkStatus, now: number | null): StatusText | null {
-  switch (status.kind) {
-    case 'allowed':
-      return { label: h.work.allowed(formatMinute(status.until % 1440)), detail: null, tone: 'success' };
-    case 'later': {
-      const t = now === null ? formatMinute(status.from % 1440) : when(now, status.from).time;
-      return { label: h.work.later(t), detail: null, tone: 'warning' };
-    }
-    case 'not_now':
-      return { label: h.work.notNow, detail: null, tone: 'danger' };
-    case 'unknown':
-      return { label: h.work.unknown, detail: null, tone: 'muted' };
-    case 'closed':
-      return null;
   }
 }

@@ -830,11 +830,8 @@ export default function HomeScreen() {
           ) : null}
           <HoursStatusLine
             hours={selected.hours}
-            laptop={selected.laptop_hours}
-            category={selected.category}
             timezone={selected.timezone}
             now={now}
-            showWork={workNow || selected.laptop_hours !== null}
           />
           {reviewedByMe ? (
             <View style={styles.reviewedByMe}>

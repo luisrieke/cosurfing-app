@@ -1,32 +1,22 @@
-import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Icon, Notice, Text } from '@/components/ui';
+import { formatDate } from '@/lib/format';
 import {
-  DAY_MINUTES,
+  DAY_KEYS,
   dayOfWeekMinute,
-  formatMinute,
-  gridHourSpan,
-  HOUR_CELLS,
   type HoursFlag,
   type HoursSource,
   type HoursStatus,
-  hourGrid,
-  isBusyAt,
-  type LaptopHours,
-  type LaptopSource,
-  laptopDay,
   localClock,
   localWeekMinute,
   openStatus,
   type WeeklyHours,
-  workStatus,
 } from '@/lib/hours';
-import { formatDayIntervals, formatLaptopDay, formatLaptopWeekSummary, openStatusText, workStatusText } from '@/lib/hoursText';
+import { formatDayIntervals, openStatusText } from '@/lib/hoursText';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
-import { DotLegend, type HourPick, HourDots } from './HourDots';
 import { toneColor } from './HoursStatusLine';
 
 const h = strings.hours;
@@ -60,12 +50,7 @@ function Note({ icon, text }: { icon: 'info' | 'calendar' | 'check-circle' | 'us
   );
 }
 
-/**
- * Opening and laptop hours on the place page: open now, laptops now, and the week as a grid of
- * dots (green: good for laptops, light green: busy but OK, orange: too busy, grey: closed). Laptop
- * hours are separate from the opening hours: open does not mean laptops are welcome, and unknown
- * stays unknown (an open ring).
- */
+/** Opening hours on the place page: open now, then the week as a plain list, one line per day. */
 export function HoursCard({
   hours,
   status,
@@ -74,10 +59,8 @@ export function HoursCard({
   text,
   timezone,
   now,
-  laptop,
-  laptopSource,
-  category,
   rules,
+  updated,
   onAdd,
 }: {
   hours: WeeklyHours | null;
@@ -88,84 +71,54 @@ export function HoursCard({
   text: string | null;
   timezone: string | null;
   now: Date;
-  laptop: LaptopHours | null;
-  laptopSource: LaptopSource | null;
-  category: string;
-  /** Free-text laptop rules from the listing, when there is no schedule. */
+  /** Free-text laptop rules from the listing. */
   rules: string | null;
+  /** The member who last gave the hours; `name` is null for visitors without an account. */
+  updated: { name: string | null; at: string } | null;
   onAdd?: () => void;
 }) {
-  const [picked, setPicked] = useState<HourPick | null>(null);
-  const coliving = category === 'coliving';
-  const policy = coliving ? null : laptop;
   const minute = localWeekMinute(now, timezone);
   const today = minute === null ? null : dayOfWeekMinute(minute);
-  const nowHour = minute === null ? null : Math.floor((minute % DAY_MINUTES) / 60);
-  const clock = localClock(now, timezone);
   const structured = Boolean(hours);
   const showText = Boolean(text) && (!structured || flags.length > 0);
-  const byDesign = !policy && category === 'coworking';
-  const laptopKnown = Boolean(policy) || byDesign;
-
-  const grid = useMemo(() => (hours ? hourGrid(hours, policy, coliving ? 'cafe' : category) : null), [hours, policy, coliving, category]);
-  const span = useMemo(() => (grid ? gridHourSpan(grid) : ([8, 20] as [number, number])), [grid]);
-  const shown = useMemo(() => {
-    if (!grid) return [];
-    const used = new Set(Object.values(grid).flat());
-    return HOUR_CELLS.filter((c) => used.has(c));
-  }, [grid]);
+  const rulesText = rules ? <Text variant="small">{`${strings.place.laptopRules}: ${rules}`}</Text> : null;
 
   if (!hours && !text) {
     return (
       <View style={styles.card}>
         <Text tone="muted">{h.unknown}</Text>
-        {policy ? <Text variant="small">{`${h.laptopTitle}: ${formatLaptopWeekSummary(policy)}`}</Text> : null}
+        {rulesText}
         {onAdd ? <Button title={h.addHours} icon="clock" size="sm" variant="secondary" onPress={onAdd} style={styles.add} /> : null}
       </View>
     );
   }
 
   const st = hours ? openStatusText(openStatus(hours, minute), minute) : null;
-  const work =
-    hours && laptopKnown && !coliving ? workStatusText(workStatus(hours, policy, category, minute), minute) : null;
-  const busyNow = minute !== null && work && isBusyAt(policy, minute);
-  const legend = coliving ? { ...h.grid.legend, open: h.grid.openOnly } : h.grid.legend;
+  const byMember = source === 'community' && updated?.name ? h.updatedBy(updated.name, formatDate(updated.at)) : null;
 
   return (
     <View style={styles.card}>
-      {st && minute !== null ? <StatusRow label={st.label} detail={st.detail} color={toneColor[st.tone]} clock={clock} /> : null}
-      {work && minute !== null ? (
-        <StatusRow label={work.label} detail={busyNow ? h.grid.busyNow : null} color={toneColor[work.tone]} clock={null} />
+      {st && minute !== null ? (
+        <StatusRow label={st.label} detail={st.detail} color={toneColor[st.tone]} clock={localClock(now, timezone)} />
       ) : null}
       {hours && minute === null ? <Note icon="info" text={h.noTimezone} /> : null}
-      {grid && hours ? (
-        <>
-          <HourDots grid={grid} span={span} today={today} nowHour={nowHour} selected={picked} onSelect={setPicked} />
-          <DotLegend cells={shown} labels={legend} />
-          <View style={styles.detail}>
-            {picked ? (
-              <>
-                <Text variant="smallStrong">
-                  {`${h.grid.hour(h.dayLong[picked.day], formatMinute(picked.hour * 60), formatMinute((picked.hour + 1) * 60))} · ${
-                    coliving && grid[picked.day][picked.hour] === 'open' ? h.open : h.grid.cell[grid[picked.day][picked.hour]!]
-                  }`}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {h.grid.dayHours(formatDayIntervals(hours[picked.day]))}
-                </Text>
-                {policy && laptopDay(policy, picked.day).mode !== 'all' ? (
-                  <Text variant="caption" tone="muted">
-                    {h.grid.dayLaptop(formatLaptopDay(policy, picked.day))}
-                  </Text>
-                ) : null}
-              </>
-            ) : (
-              <Text variant="caption" tone="muted">
-                {h.grid.tapHint}
+      {hours ? (
+        <View style={styles.week}>
+          {DAY_KEYS.map((d) => (
+            <View key={d} style={styles.day}>
+              <Text variant={d === today ? 'smallStrong' : 'small'} style={styles.dayName}>
+                {h.dayLong[d]}
               </Text>
-            )}
-          </View>
-        </>
+              <View>
+                {(hours[d].length > 1 ? hours[d].map((i) => [i]) : [hours[d]]).map((intervals, i) => (
+                  <Text key={i} variant={d === today ? 'smallStrong' : 'small'} tone={hours[d].length ? undefined : 'muted'}>
+                    {formatDayIntervals(intervals)}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
       ) : null}
       {flags.includes('holidays') ? <Note icon="calendar" text={h.flagHolidays} /> : null}
       {flags.includes('date_exceptions') ? <Note icon="calendar" text={h.flagDateExceptions} /> : null}
@@ -181,20 +134,12 @@ export function HoursCard({
       ) : null}
       {!structured && status === 'needs_review' ? <Notice tone="info" body={h.needsReview} /> : null}
       {!structured && status === 'text_only' ? <Note icon="info" text={h.textOnly} /> : null}
-      {structured && source ? <Note icon={source === 'team' || source === 'venue' ? 'check-circle' : source === 'community' ? 'users' : 'info'} text={h.source[source]} /> : null}
-      {coliving ? null : policy && laptopSource ? (
-        <Note icon={laptopSource === 'community' ? 'users' : 'check-circle'} text={`${h.laptopTitle}: ${h.laptopSource[laptopSource]}`} />
-      ) : byDesign ? (
-        <Note icon="check-circle" text={h.laptopByDesign} />
-      ) : !policy ? (
-        <View style={styles.laptopUnknown}>
-          {rules ? <Text variant="small">{`${strings.place.laptopRules}: ${rules}`}</Text> : null}
-          <Text variant="small" tone="muted">
-            {h.laptopUnknown}
-          </Text>
-          {onAdd ? <Button title={h.laptopAdd} icon="monitor" size="sm" variant="secondary" onPress={onAdd} style={styles.add} /> : null}
-        </View>
+      {byMember ? (
+        <Note icon="users" text={byMember} />
+      ) : structured && source ? (
+        <Note icon={source === 'team' || source === 'venue' ? 'check-circle' : source === 'community' ? 'users' : 'info'} text={h.source[source]} />
       ) : null}
+      {rulesText}
     </View>
   );
 }
@@ -222,9 +167,16 @@ const styles = StyleSheet.create({
   spacer: {
     flex: 1,
   },
-  detail: {
-    gap: 2,
-    minHeight: 20,
+  week: {
+    gap: spacing.xs,
+    maxWidth: 360,
+  },
+  day: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  dayName: {
+    width: 110,
   },
   note: {
     flexDirection: 'row',
@@ -239,10 +191,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: radius.sm,
     backgroundColor: colors.bgSubtle,
-  },
-  laptopUnknown: {
-    gap: spacing.xs,
-    paddingTop: spacing.xs,
   },
   add: {
     alignSelf: 'flex-start',

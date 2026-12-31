@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { LaptopHoursEditor, type LaptopWeek } from '@/components/hours';
 import { RequireAuth } from '@/components/RequireAuth';
 import { RewardSummary } from '@/components/RewardSummary';
 import { InviteToReview } from '@/components/place/InviteToReview';
@@ -16,20 +15,7 @@ import { useFactVoting } from '@/hooks/useFactVoting';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { mapWithConcurrency } from '@/lib/concurrency';
-import {
-  compactLaptopWeek,
-  dayError,
-  DAY_KEYS,
-  fullLaptopWeek,
-  isLaptopHours,
-  isWeeklyHours,
-  normalizeWeek,
-  sameWeek,
-  sortIntervals,
-  weekError,
-  workForbidden,
-  type WeeklyHours,
-} from '@/lib/hours';
+import { workForbidden } from '@/lib/hours';
 import { noWorkNotice } from '@/lib/placeReports';
 import {
   FACT_KEYS,
@@ -103,22 +89,16 @@ const EMPTY: ReviewInput = {
 
 /** Facts typed into the form and saved with the review; every other fact is a chip that saves on tap. */
 const TYPED_FACT_KEYS = [
-  'opening_hours',
-  'laptop_hours',
   'day_pass',
   'week_pass',
   'month_pass',
   'meeting_room_hour',
   'meeting_room_details',
 ] as const satisfies readonly FactKey[];
-const isTypedFact = (key: FactKey): boolean => (TYPED_FACT_KEYS as readonly FactKey[]).includes(key);
+/** Facts with their own block on the form. Opening hours are only ever read from a photo of the sign, never typed. */
+const hasFormBlock = (key: FactKey): boolean => key === 'opening_hours' || (TYPED_FACT_KEYS as readonly FactKey[]).includes(key);
 
 interface FactDraft {
-  /** Structured hours; null = no answer (yet). */
-  hours: WeeklyHours | null;
-  /** An earlier free-text answer, kept as is until it is converted or removed. */
-  legacyHours: string | null;
-  laptop: LaptopWeek | null;
   dayPass: string;
   /** Access is free, no day pass needed (saved as a day pass of 0). */
   dayFree: boolean;
@@ -148,11 +128,8 @@ function passText(v: FactValue | undefined): string {
 }
 
 function toDraft(input: FactInput): FactDraft {
-  const { opening_hours, laptop_hours, day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details } = input;
+  const { day_pass, week_pass, month_pass, meeting_room_hour, meeting_room_details } = input;
   return {
-    hours: isWeeklyHours(opening_hours) ? normalizeWeek(opening_hours) : null,
-    legacyHours: typeof opening_hours === 'string' ? opening_hours : null,
-    laptop: isLaptopHours(laptop_hours) ? fullLaptopWeek(laptop_hours) : null,
     dayPass: passText(day_pass),
     dayFree: Boolean(day_pass && typeof day_pass === 'object' && 'amount' in day_pass && day_pass.amount === 0),
     weekPass: passText(week_pass),
@@ -165,14 +142,10 @@ function toDraft(input: FactInput): FactDraft {
   };
 }
 
-const laptopKey = (w: LaptopWeek | null) => JSON.stringify(w ? compactLaptopWeek(w) : null);
-
 /** The draft with the combined value of a fact copied in, or null if that value can't be taken over as is. */
 function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): FactDraft | null {
   const v = f.value;
   switch (f.key) {
-    case 'laptop_hours':
-      return isLaptopHours(v) ? { ...draft, laptop: fullLaptopWeek(v) } : null;
     case 'day_pass':
     case 'week_pass':
     case 'month_pass': {
@@ -193,8 +166,6 @@ function withConfirmedFact(draft: FactDraft, f: FactSummary, web: WebFacts): Fac
 }
 
 function sameFactValue(a: FactDraft, b: FactDraft, key: FactKey): boolean {
-  if (key === 'opening_hours') return sameWeek(a.hours, b.hours);
-  if (key === 'laptop_hours') return laptopKey(a.laptop) === laptopKey(b.laptop);
   if (key === 'meeting_room_hour') {
     const amount = (d: FactDraft) => (d.meetingHour.trim() ? Number(d.meetingHour.trim().replace(',', '.')) : NaN);
     return amount(a) === amount(b);
@@ -476,36 +447,6 @@ function ReviewScreen({
       return;
     }
     const factInput: FactInput = {};
-    const e = strings.hours.editor;
-    if (facts.hours) {
-      const bad = weekError(facts.hours);
-      if (bad) {
-        setFactError({ key: 'opening_hours', message: e.invalidDay(strings.hours.dayLong[bad.day], e.errors[bad.error] ?? '') });
-        return;
-      }
-      factInput.opening_hours = normalizeWeek(facts.hours);
-    } else if (facts.legacyHours) {
-      factInput.opening_hours = facts.legacyHours;
-    }
-    if (facts.laptop) {
-      const laptop = facts.laptop;
-      const badDay = DAY_KEYS.find((d) => {
-        const day = laptop[d];
-        return day.mode === 'specific' && dayError(sortIntervals(day.ranges)) !== null;
-      });
-      if (badDay) {
-        const day = laptop[badDay];
-        const err = day.mode === 'specific' ? dayError(sortIntervals(day.ranges)) : null;
-        setFactError({ key: 'laptop_hours', message: e.invalidDay(strings.hours.dayLong[badDay], err ? (e.errors[err] ?? '') : '') });
-        return;
-      }
-      const compact = compactLaptopWeek(laptop);
-      if (!compact) {
-        setFactError({ key: 'laptop_hours', message: e.laptopEmpty });
-        return;
-      }
-      factInput.laptop_hours = compact;
-    }
     const currency = dayPassCurrency(place.web_facts ?? {});
     const withNote = (key: 'day_pass' | 'week_pass' | 'month_pass', amount: number): DayPassValue => {
       const note = facts[PASS_NOTE_FIELD[key]].trim();
@@ -834,7 +775,7 @@ function ReviewScreen({
 
   const web = place.web_facts ?? {};
   const summaries = summarizeFacts(web, factsQuery.data ?? []);
-  const factKeys = FACT_KEYS.filter(isTypedFact).filter(
+  const factKeys = FACT_KEYS.filter(hasFormBlock).filter(
     (k) => factAppliesTo(k, place.category) || summaries.some((s) => s.key === k) || myFactsQuery.data?.[k] !== undefined,
   );
   const lastPriceKey = [...factKeys].reverse().find((k) => PRICE_FACT_KEYS.includes(k)) ?? null;
@@ -867,7 +808,6 @@ function ReviewScreen({
     const state = factKeys.includes(s.key) ? confirmState(facts, s, web) : null;
     return state !== null && state !== 'confirmed';
   });
-  const he = strings.hours.editor;
 
   const columns = gridWidth > 0 ? Math.max(THUMB_MIN_COLUMNS, Math.floor((gridWidth + THUMB_GAP) / (THUMB_TARGET + THUMB_GAP))) : 0;
   const thumbSize = columns > 0 ? Math.floor((gridWidth - THUMB_GAP * (columns - 1)) / columns) : THUMB_TARGET;
@@ -1240,44 +1180,6 @@ function ReviewScreen({
                   error={factError?.key === key ? factError.message : null}
                 />
                 {currentRow}
-              </View>
-            );
-          }
-          if (key === 'laptop_hours') {
-            return (
-              <View key={key} style={styles.block}>
-                <Text variant="small">{label}</Text>
-                <Text variant="caption" tone="muted">
-                  {he.reviewLaptopHint}
-                </Text>
-                {currentRow}
-                {facts.laptop ? (
-                  <>
-                    <LaptopHoursEditor
-                      value={facts.laptop}
-                      onChange={(laptop) => setFacts((f) => ({ ...f, laptop }))}
-                      hours={facts.hours ?? place.hours}
-                    />
-                    <Button
-                      title={he.reviewRemove}
-                      icon="x"
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setFacts((f) => ({ ...f, laptop: null }))}
-                      style={styles.selfStart}
-                    />
-                  </>
-                ) : (
-                  <Button
-                    title={he.reviewLaptopAdd}
-                    icon="monitor"
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => setFacts((f) => ({ ...f, laptop: fullLaptopWeek(null) }))}
-                    style={styles.selfStart}
-                  />
-                )}
-                {errorText}
               </View>
             );
           }

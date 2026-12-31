@@ -8,7 +8,6 @@ import type { DayPassValue, FactKey, FactValue, PlaceAccess, PlaceCategory, Plac
 export const FACT_KEYS: FactKey[] = [
   'access',
   'opening_hours',
-  'laptop_hours',
   'open_24_7',
   'day_pass',
   'week_pass',
@@ -32,7 +31,7 @@ const ALL_CATEGORIES: PlaceCategory[] = ['coworking', 'cafe', 'library', 'colivi
 const FACT_CATEGORIES: Record<FactKey, PlaceCategory[]> = {
   access: ['coworking', 'cafe', 'library', 'coliving', 'active', 'hotel'],
   opening_hours: ['coworking', 'cafe', 'library', 'active', 'hotel'],
-  laptop_hours: ['cafe', 'library', 'hotel'],
+  laptop_hours: [],
   open_24_7: ['coworking', 'library', 'hotel'],
   day_pass: ['coworking', 'active'],
   week_pass: ['coworking'],
@@ -340,4 +339,11 @@ export function summarizeFacts(web: WebFacts, entries: PlaceFactEntry[]): FactSu
 export function communityFact(summaries: FactSummary[], key: FactKey): FactSummary | null {
   const s = summaries.find((f) => f.key === key);
   return s && s.sources.some((src) => src.from === 'user') ? s : null;
+}
+
+/** Who last gave the opening hours, and when; the name is null for visitors without an account. */
+export function lastHoursUpdate(entries: PlaceFactEntry[]): { name: string | null; at: string } | null {
+  const given = entries.filter((e) => e.key === 'opening_hours' && (e.status == null || e.status === 'approved'));
+  const last = given.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+  return last ? { name: last.author_name, at: last.updated_at } : null;
 }
