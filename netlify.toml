@@ -53,6 +53,16 @@
   to = "/place/handbestand-altbuchhandel-und-kaffeehaus-berlin"
   status = 301
 
+[[redirects]]
+  from = "/place/beaulieu-cafe-brocante-paris-0"
+  to = "/place/beaulieu-cafe-brocante-paris"
+  status = 301
+
+[[redirects]]
+  from = "/place/casa-flow-coliving"
+  to = "/place/casa-flow-coliving-puerto-escondido"
+  status = 301
+
 # Single-page app: every route is handled by Expo Router on the client.
 [[redirects]]
   from = "/*"
