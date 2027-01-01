@@ -22,6 +22,15 @@ function itemKey(item: PendingContribution): string {
   return `${item.kind}:${item.id ?? ''}:${item.place_id ?? ''}:${item.user_id}:${item.fact_key ?? ''}`;
 }
 
+/** The server refuses suggestions it cannot publish with one error; the summary tells whether the city or the pin is missing. */
+function approveError(e: unknown, item: PendingContribution | undefined): string {
+  const message = e instanceof Error ? e.message : '';
+  if (!item || !message.includes('suggestion_needs_city')) return message || strings.common.somethingWentWrong;
+  return item.summary.includes('city missing')
+    ? `“${item.place_name}” has no city linked yet. Pick its city below, then approve again.`
+    : `“${item.place_name}” has no pin yet. Approve it under ${strings.admin.suggestions} and enter its coordinates there.`;
+}
+
 export default function AdminContributions() {
   const router = useRouter();
   const { isAdmin } = useAuth();
@@ -64,8 +73,10 @@ export default function AdminContributions() {
     if (Platform.OS === 'web' && !window.confirm(strings.admin.approveAllConfirm(group.items.length))) return;
     setBusy(`all:${group.userId}`);
     setError(null);
+    let current: PendingContribution | undefined;
     try {
       for (const item of group.items) {
+        current = item;
         await moderateContribution({
           kind: item.kind,
           decision: 'approve',
@@ -77,7 +88,7 @@ export default function AdminContributions() {
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+      setError(approveError(e, current));
     } finally {
       setBusy(null);
       await queue.refetch();
@@ -100,12 +111,7 @@ export default function AdminContributions() {
       });
       await queue.refetch();
     } catch (e) {
-      const message = e instanceof Error ? e.message : '';
-      setError(
-        message.includes('suggestion_needs_city')
-          ? `“${item.place_name}” has no city linked yet. Pick its city below, then approve again.`
-          : message || strings.common.somethingWentWrong,
-      );
+      setError(approveError(e, item));
     } finally {
       setBusy(null);
     }

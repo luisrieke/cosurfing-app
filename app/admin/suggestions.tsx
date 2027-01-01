@@ -40,8 +40,8 @@ export default function AdminSuggestions() {
     setOpenId(s.id);
     setSlug(slugify(s.name));
     const point = suggestionPoint(s);
-    setLat(point ? String(point.lat) : s.city ? String(s.city.lat) : '');
-    setLng(point ? String(point.lng) : s.city ? String(s.city.lng) : '');
+    setLat(point ? String(point.lat) : '');
+    setLng(point ? String(point.lng) : '');
     setError(null);
   };
 
@@ -49,7 +49,7 @@ export default function AdminSuggestions() {
     const la = Number(lat.replace(',', '.'));
     const ln = Number(lng.replace(',', '.'));
     if (!slugify(slug)) return setError('Slug is required.');
-    if (!Number.isFinite(la) || !Number.isFinite(ln)) return setError('Latitude and longitude are required.');
+    if (!lat.trim() || !lng.trim() || !Number.isFinite(la) || !Number.isFinite(ln)) return setError(strings.admin.suggestionNeedsPin);
     setBusy(id);
     try {
       const placeId = await adminApproveSuggestion(id, slugify(slug), la, ln);
@@ -57,7 +57,8 @@ export default function AdminSuggestions() {
       await suggestions.refetch();
       router.push(`/admin/places/${placeId}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+      const message = e instanceof Error ? e.message : '';
+      setError(message.includes('suggestion_needs_pin') ? strings.admin.suggestionNeedsPin : message || strings.common.somethingWentWrong);
     } finally {
       setBusy(null);
     }
@@ -152,7 +153,7 @@ export default function AdminSuggestions() {
                   <Text variant="caption" tone="muted">
                     {suggestionPoint(s)
                       ? 'Coordinates come from the suggester’s GPS or the OpenStreetMap match. Adjust them in the place editor after approving.'
-                      : 'Coordinates default to the city centre. Adjust them in the place editor after approving.'}
+                      : 'No coordinates yet. Look the place up on a map and enter its latitude and longitude.'}
                   </Text>
                   <View style={styles.rowActions}>
                     <Button title={strings.admin.approve} size="sm" loading={busy === s.id} onPress={() => approve(s.id)} />
