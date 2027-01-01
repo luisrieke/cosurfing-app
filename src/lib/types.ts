@@ -928,6 +928,8 @@ export interface SuggestionResearch {
   lng?: number;
   address?: string;
   address_source?: 'osm' | 'reverse';
+  /** Set when lat/lng are only the point of the street address, not a matched venue. */
+  point_source?: 'address';
   website?: string | null;
   opening_hours?: string | null;
   phone?: string | null;
