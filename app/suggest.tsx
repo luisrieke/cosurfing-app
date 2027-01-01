@@ -496,7 +496,7 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
             </>
           ) : isAdmin ? (
             <>
-              <Notice tone="info" body={strings.suggest.adminNeedsCity} />
+              <Notice tone="info" body={city?.id ? strings.suggest.adminNeedsPin : strings.suggest.adminNeedsCity} />
               <Button title={strings.admin.suggestions} variant="secondary" onPress={() => router.push('/admin/suggestions')} />
             </>
           ) : (
