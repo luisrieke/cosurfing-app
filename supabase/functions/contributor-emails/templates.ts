@@ -103,6 +103,7 @@ export const EMAIL_TYPE_LABELS = {
   all: 'all',
   new_follower: '“New followers”',
   trip_invite: '“Trip invites”',
+  review_invite: '“Review requests”',
   review_live: '“Your review is live”',
   visit_prompt: '“How was it?”',
   impact_digest: '“Your monthly impact”',
@@ -405,6 +406,78 @@ export function tripInviteEmail(input: {
     '',
     what,
     `Join the trip: ${input.url}`,
+    '',
+    SIGN,
+    '',
+    footer.text,
+    operatorFooterText(site),
+  ].join('\n');
+  return { subject, html, text };
+}
+
+function inviterAvatar(name: string, url: string | null): string {
+  return url
+    ? `<img src="${escapeHtml(url)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;object-fit:cover;" />`
+    : `<div style="width:44px;height:44px;border-radius:22px;background:#E9DFCF;color:#2A211A;font-size:18px;font-weight:600;line-height:44px;text-align:center;">${escapeHtml((name.trim()[0] ?? 'C').toUpperCase())}</div>`;
+}
+
+/**
+ * "<inviter> asked you to review <place>": a member who reviewed a place picked the recipient on
+ * Cosurfing. The stars and the button open the review form of that place.
+ */
+export function reviewInviteEmail(input: {
+  site: string;
+  name: string;
+  inviterName: string;
+  inviterAvatarUrl: string | null;
+  /** The inviter's own stars, when their review is live. */
+  inviterRating: number | null;
+  place: { name: string; slug: string; city: string | null };
+  unsubscribe: Unsubscribe;
+}): Email {
+  const { site, place, inviterName } = input;
+  const subject = `${inviterName} asked you to review ${place.name}`;
+  const reviewUrl = `${site}/place/${place.slug}/review?src=invite`;
+  const starUrl = (n: number) => `${site}/place/${place.slug}/review?rating=${n}&src=invite`;
+  const stars = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<td style="padding:0 4px;"><a href="${escapeHtml(starUrl(n))}" style="display:inline-block;padding:10px 12px;border-radius:10px;border:1px solid #E2D9C9;color:#D99A2B;font-size:22px;text-decoration:none;" aria-label="${n} stars">${'★'.repeat(n)}</a></td>`,
+    )
+    .join('');
+  const where = place.city ? `${place.name}, ${place.city}` : place.name;
+  const rated = input.inviterRating ? `${inviterName} gave it ${'★'.repeat(input.inviterRating)}` : `${inviterName} reviewed it`;
+  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px 0;"><tr><td style="padding:16px 20px;background:#FBF1DC;border-radius:12px;border:1px solid #EED9AE;">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td width="56" style="vertical-align:middle;">${inviterAvatar(inviterName, input.inviterAvatarUrl)}</td>
+      <td style="vertical-align:middle;">
+        <p style="margin:0;font-size:18px;font-weight:600;">${escapeHtml(where)}</p>
+        <p style="margin:0;color:#76695B;">${escapeHtml(rated)}</p>
+      </td>
+    </tr></table>
+  </td></tr></table>`;
+  const ask = 'Worked there too? Add your review so the next remote workers know what to expect. It takes a minute.';
+  const footer = unsubscribeFooter('You get this email when a member you may know asks you to review a place.', 'review_invite', input.unsubscribe);
+  const html = layout(
+    site,
+    p(escapeHtml(hello(input.name))) +
+      p(`<strong>${escapeHtml(inviterName)}</strong> reviewed <strong>${escapeHtml(place.name)}</strong> on Cosurfing and asked you to review it too.`) +
+      card +
+      p(escapeHtml(ask)) +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 4px 0;"><tr>${stars}</tr></table>` +
+      button('Write your review', reviewUrl) +
+      p(`<span style="white-space:pre-line;">${escapeHtml(SIGN)}</span>`),
+    footer.html,
+  );
+  const text = [
+    hello(input.name),
+    '',
+    `${inviterName} reviewed ${place.name} on Cosurfing and asked you to review it too.`,
+    '',
+    `${where} · ${rated}`,
+    '',
+    ask,
+    `Write your review: ${reviewUrl}`,
     '',
     SIGN,
     '',
