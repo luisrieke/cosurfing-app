@@ -48,18 +48,22 @@ export function InviteToReviewSheet({
     visible,
   );
   const [selected, setSelected] = useState<Map<string, ReviewInvitee>>(() => new Map());
+  // Everyone ticked since the sheet opened, so people found by name stay listed after the search.
+  const [picked, setPicked] = useState<Map<string, ReviewInvitee>>(() => new Map());
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ tone: 'success' | 'warning'; body: string } | null>(null);
 
   const notReviewed = results.error?.message.includes('not_reviewed') ?? false;
-  const rows = results.data ?? [];
+  const found = results.data ?? [];
+  const rows = searching ? found : [...found, ...[...picked.values()].filter((p) => !found.some((f) => f.id === p.id))];
   const stale = query.trim() !== term;
   const statusOf = (p: ReviewInvitee): Status => statuses[p.id] ?? p.status;
 
   const close = () => {
     setQuery('');
     setSelected(new Map());
+    setPicked(new Map());
     setResult(null);
     onClose();
   };
@@ -70,6 +74,7 @@ export function InviteToReviewSheet({
       return;
     }
     setResult(null);
+    setPicked((prev) => new Map(prev).set(p.id, p));
     setSelected((prev) => {
       const next = new Map(prev);
       if (next.has(p.id)) next.delete(p.id);
@@ -198,18 +203,14 @@ export function InviteToReviewSheet({
                     {r.inviteLinkTitle}
                   </Text>
                 </View>
-                <Text variant="small" tone="muted">
-                  {r.inviteLinkHint}
+                {/* The link buttons' feedback takes the hint's place, so it shows without scrolling. */}
+                <Text variant={note ? 'smallStrong' : 'small'} tone={note ? 'accent' : 'muted'} accessibilityLiveRegion="polite">
+                  {note ?? r.inviteLinkHint}
                 </Text>
                 <View style={styles.linkButtons}>
                   <Button title={r.inviteShare} icon="share-2" variant="secondary" size="sm" onPress={onShare} />
                   <Button title={r.inviteWhatsApp} icon="message-circle" variant="ghost" size="sm" onPress={onWhatsApp} />
                 </View>
-                {note ? (
-                  <Text variant="caption" tone="muted">
-                    {note}
-                  </Text>
-                ) : null}
               </View>
             </ScrollView>
           </Pressable>
@@ -291,6 +292,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexGrow: 0,
+    flexShrink: 1,
   },
   scrollContent: {
     gap: spacing.sm,
