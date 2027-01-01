@@ -20,6 +20,7 @@ import {
   type RetreatReviewInput,
 } from './retreats';
 import { collectionsChanged } from './collectionsChanged';
+import { pickStars, type ReviewStars } from './reviewStars';
 import { strings } from './strings';
 import { requireSupabase } from './supabase';
 import { TERMS_VERSION } from './terms';
@@ -1558,6 +1559,32 @@ export async function upsertReview(userId: string, placeId: string, input: Revie
       },
       { onConflict: 'place_id,user_id' },
     );
+  throwIf(error);
+}
+
+/**
+ * Saves only the stars of the user's review, so a text still being typed on the form is never sent.
+ * Creates the review when there is none yet (needs an overall rating).
+ */
+export async function saveReviewStars(userId: string, placeId: string, stars: ReviewStars, source: ReviewSource): Promise<void> {
+  const mine = await getMyReview(userId, placeId);
+  if (!mine) {
+    await upsertReview(userId, placeId, { ...stars, body: '', calls_ok: null }, source);
+    return;
+  }
+  // Text and calls go along as last saved: a pending edit copies every field, so leaving them out would
+  // swap an edit still waiting for its check back to the live text.
+  const { error } = await requireSupabase()
+    .from('reviews')
+    .update({
+      ...pickStars(stars),
+      body: mine.body.trim() || null,
+      calls_ok: mine.calls_ok,
+      rights_accepted_at: new Date().toISOString(),
+      terms_version: TERMS_VERSION,
+    })
+    .eq('user_id', userId)
+    .eq('place_id', placeId);
   throwIf(error);
 }
 
