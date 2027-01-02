@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Stars } from '@/components/Reviews';
-import { Button, Icon, Text } from '@/components/ui';
+import { Button, Icon, Input, Text } from '@/components/ui';
 import { useQuery } from '@/hooks/useQuery';
 import type { StarSaveStatus } from '@/hooks/useStarAutosave';
+import { POINTS } from '@/lib/points';
 import { getMyReview } from '@/lib/queries';
 import { DETAIL_RATINGS, NO_STARS, pickStars, type DetailRatingKey, type ReviewStars } from '@/lib/reviewStars';
 import { strings } from '@/lib/strings';
@@ -13,7 +14,8 @@ import type { PlaceReview } from '@/lib/types';
 
 /**
  * Stars right on the place page: a tap saves the rating (and creates the review if there is none yet),
- * no form and no save button. Text and photos stay on the review screen.
+ * no form and no save button. Once rated, a comment field opens right below; it saves on blur or with
+ * its button. Photos and facts stay on the review screen.
  */
 export function QuickRating({
   placeId,
@@ -27,7 +29,12 @@ export function QuickRating({
   userId: string | null;
   ownReview: PlaceReview | undefined;
   /** From `useStarAutosave`, owned by the page so its toast sits on the screen, not in this card. */
-  autosave: { save: (stars: ReviewStars) => void; status: StarSaveStatus };
+  autosave: {
+    save: (stars: ReviewStars) => void;
+    status: StarSaveStatus;
+    saveText: (body: string) => Promise<boolean>;
+    textStatus: StarSaveStatus;
+  };
   /** Signed out: sends the visitor to sign up, then on to the review form with this rating picked. */
   onSignIn: (rating: number) => void;
   onWriteReview: () => void;
@@ -36,9 +43,16 @@ export function QuickRating({
   const [stars, setStars] = useState<ReviewStars>(NO_STARS);
   const [hydrated, setHydrated] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [body, setBody] = useState('');
+  const [savedBody, setSavedBody] = useState('');
+  const [bodyError, setBodyError] = useState<string | null>(null);
 
   if (!hydrated && mineQuery.data !== undefined) {
-    if (mineQuery.data) setStars(pickStars(mineQuery.data));
+    if (mineQuery.data) {
+      setStars(pickStars(mineQuery.data));
+      setBody(mineQuery.data.body);
+      setSavedBody(mineQuery.data.body.trim());
+    }
     setHydrated(true);
   }
 
@@ -53,10 +67,23 @@ export function QuickRating({
   };
   const setDetail = (key: DetailRatingKey, value: number) => rate({ ...stars, [key]: stars[key] === value ? null : value });
 
+  const saveBody = async () => {
+    const text = body.trim();
+    if (text === savedBody || autosave.textStatus === 'saving') return;
+    if (text.length > 0 && text.length < 3) {
+      setBodyError(strings.review.minBody);
+      return;
+    }
+    setBodyError(null);
+    if (await autosave.saveText(text)) setSavedBody(text);
+  };
+
   const loading = Boolean(userId) && !hydrated;
   const rated = stars.rating > 0;
   const pending = Boolean(ownReview && (ownReview.status === 'pending' || ownReview.edit_status === 'pending'));
   const detailCount = DETAIL_RATINGS.filter((d) => stars[d.key] !== null).length;
+  const bodyLength = body.trim().length;
+  const bodyDirty = body.trim() !== savedBody;
 
   return (
     <View style={styles.root}>
@@ -95,6 +122,44 @@ export function QuickRating({
 
       {rated && userId ? (
         <>
+          <View style={styles.comment}>
+            <Input
+              label={strings.place.quickRateTextLabel}
+              optional
+              value={body}
+              onChangeText={(v) => {
+                setBody(v);
+                if (bodyError) setBodyError(null);
+              }}
+              onBlur={() => void saveBody()}
+              placeholder={strings.review.bodyPlaceholder}
+              multiline
+              maxLength={2000}
+              error={bodyError ?? (autosave.textStatus === 'error' ? strings.place.quickRateTextSaveError : null)}
+              hint={
+                ownReview?.has_body || savedBody
+                  ? `${bodyLength} / 2000`
+                  : `${bodyLength} / 2000 · ${strings.review.pointsHintText(bodyLength, POINTS.longTextChars)}`
+              }
+            />
+            {bodyDirty || autosave.textStatus === 'saving' ? (
+              <Button
+                title={strings.place.quickRateTextSave}
+                icon="check"
+                size="sm"
+                loading={autosave.textStatus === 'saving'}
+                onPress={() => void saveBody()}
+                style={styles.selfStart}
+              />
+            ) : autosave.textStatus === 'saved' ? (
+              <View style={styles.status} accessibilityLiveRegion="polite">
+                <Icon name="check" size={14} color={colors.success} />
+                <Text variant="caption" style={{ color: colors.success }}>
+                  {strings.place.quickRateTextSaved}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <Pressable
             onPress={() => setShowDetails((v) => !v)}
             accessibilityRole="button"
@@ -175,6 +240,9 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     flex: 1,
+  },
+  comment: {
+    gap: spacing.xs,
   },
   selfStart: {
     alignSelf: 'flex-start',
