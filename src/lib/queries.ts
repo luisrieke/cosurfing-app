@@ -1607,6 +1607,24 @@ export async function saveReviewStars(userId: string, placeId: string, stars: Re
   throwIf(error);
 }
 
+/** Saves only the text of the user's existing review; stars and calls go along as last saved. */
+export async function saveReviewText(userId: string, placeId: string, body: string): Promise<void> {
+  const mine = await getMyReview(userId, placeId);
+  if (!mine) throw new Error(strings.review.pickRating);
+  const { error } = await requireSupabase()
+    .from('reviews')
+    .update({
+      ...pickStars(mine),
+      body: body.trim() || null,
+      calls_ok: mine.calls_ok,
+      rights_accepted_at: new Date().toISOString(),
+      terms_version: TERMS_VERSION,
+    })
+    .eq('user_id', userId)
+    .eq('place_id', placeId);
+  throwIf(error);
+}
+
 export async function getMyReview(userId: string, placeId: string): Promise<(ReviewInput & { id: string }) | null> {
   const { data, error } = await requireSupabase()
     .from('reviews')
