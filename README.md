@@ -193,7 +193,7 @@ Hand-checked venues (like the Climbing District gyms in Paris) live in `scripts/
 
 ## Supabase
 
-Project: `cosurfing` (eu-central-1). Migrations in `supabase/migrations` are already applied, except `20261110180000_has_reviews_filter.sql` and `20261110200000_structured_opening_hours.sql` (apply both, in this order, with `supabase db push`; the second backfills about 32,000 places in one transaction, so run it at a quiet time), and `20270101190000_review_invite_emails.sql` (review requests by email; deploy `contributor-emails` after applying it). All other Edge Functions are deployed.
+Project: `cosurfing` (eu-central-1). Migrations in `supabase/migrations` are already applied, except `20261110180000_has_reviews_filter.sql` and `20261110200000_structured_opening_hours.sql` (apply both, in this order, with `supabase db push`; the second backfills about 32,000 places in one transaction, so run it at a quiet time). All Edge Functions are deployed.
 
 To reproduce elsewhere: `supabase link --project-ref <ref>`, `supabase db push`, add `crawler_secret` and `project_url` to Vault, run the city import, then `supabase functions deploy <name> --no-verify-jwt` for each function (they authenticate in code: public waitlist actions are rate‑limited, admin and account actions verify the user's session).
 

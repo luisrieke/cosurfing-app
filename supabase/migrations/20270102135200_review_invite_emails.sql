@@ -16,6 +16,8 @@
 --   published place. Never the sender, members who already reviewed the place or were already
 --   invited by the sender for it. At most 20 invitees per place and sender, 50 per sender a day,
 --   and 3 review invites per invitee a day from everyone together.
+-- * Members who blocked each other (public.user_blocks) never see or invite each other; the reply
+--   does not tell the sender about the block, and queued emails between them are skipped.
 
 -- ---------------------------------------------------------------------------
 -- Table
@@ -145,6 +147,25 @@ $$;
 
 revoke all on function public.can_invite_to_review(uuid, uuid) from public, anon, authenticated;
 
+-- Whether either member blocked the other. Works before the user_blocks migration is in the
+-- repository too: the call below is only parsed once the function exists.
+create or replace function public.review_invite_blocked(p_a uuid, p_b uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if to_regprocedure('public.users_blocked(uuid, uuid)') is null then
+    return false;
+  end if;
+  return public.users_blocked(p_a, p_b);
+end;
+$$;
+
+revoke all on function public.review_invite_blocked(uuid, uuid) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Pick people
 -- ---------------------------------------------------------------------------
@@ -178,6 +199,7 @@ begin
              pr.id in (select c.uid from connections c) as connected
         from public.profiles pr
        where pr.id <> v_uid
+         and not public.review_invite_blocked(v_uid, pr.id)
          and (
            (v_term = '' and pr.id in (select c.uid from connections c))
            or (char_length(v_term) >= 2
@@ -202,7 +224,8 @@ revoke all on function public.search_review_invitees(uuid, text, integer) from p
 grant execute on function public.search_review_invitees(uuid, text, integer) to authenticated;
 
 -- Invites members to review a place. Returns one row per requested member:
--- 'invited', 'already_invited', 'already_reviewed', 'invalid_user', 'place_limit' (20 per place
+-- 'invited', 'already_invited', 'already_reviewed', 'invalid_user' (also for a block either way, so
+-- the sender cannot tell), 'place_limit' (20 per place
 -- reached), 'rate_limited' (50 a day reached) or 'recipient_limit' (they got 3 today already).
 create or replace function public.invite_to_review(p_place uuid, p_users uuid[])
 returns table (user_id uuid, result text)
@@ -236,7 +259,8 @@ begin
   select count(*) into v_count from public.review_invites i where i.place_id = p_place and i.inviter_id = v_uid;
 
   for v_user in select distinct u from unnest(p_users) u where u is not null loop
-    if v_user = v_uid or not exists (select 1 from public.profiles pr where pr.id = v_user) then
+    if v_user = v_uid or not exists (select 1 from public.profiles pr where pr.id = v_user)
+       or public.review_invite_blocked(v_uid, v_user) then
       v_result := 'invalid_user';
     elsif exists (select 1 from public.reviews r where r.place_id = p_place and r.user_id = v_user) then
       v_result := 'already_reviewed';
@@ -328,6 +352,10 @@ begin
   update public.review_invites q set skipped = 'inviter_review_gone'
    where q.sent_at is null and q.skipped is null
      and not public.can_invite_to_review(q.place_id, q.inviter_id);
+
+  update public.review_invites q set skipped = 'blocked'
+   where q.sent_at is null and q.skipped is null
+     and public.review_invite_blocked(q.inviter_id, q.invitee_id);
 
   update public.review_invites q set skipped = 'unsubscribed'
    where q.sent_at is null and q.skipped is null
