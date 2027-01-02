@@ -263,7 +263,7 @@ MapLibre loads its worker from a separate file that Metro cannot resolve, so `sc
 
 **Web (Netlify):** connect the repo; `netlify.toml` builds with `npm run build:web` and publishes `dist` with an SPA redirect. Set the `EXPO_PUBLIC_*` variables in Netlify (never server secrets).
 
-**Apps (EAS):** `npx eas init` (fills `EAS_PROJECT_ID`), `eas build --profile production --platform all`. Bundle ids are `app.cosurfing.mobile`.
+**Apps (EAS):** `npx eas init` (fills `EAS_PROJECT_ID`), `eas build --profile production --platform all`. Bundle ids are `app.cosurfing.mobile`. The full store guide (review login, Maps key, submission) is in [docs/app-store-release.md](docs/app-store-release.md).
 
 ## Remaining setup (not possible without credentials)
 

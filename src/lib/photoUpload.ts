@@ -5,6 +5,7 @@
  * 'pending' until an admin approves them; storage RLS only allows users their own folder.
  * Re-encoding to JPEG drops EXIF data (including GPS) from user photos.
  */
+import { getRandomValues } from 'expo-crypto';
 import { ImageManipulator, type ImageManipulatorContext, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
@@ -249,7 +250,8 @@ async function readBytes(uri: string): Promise<ArrayBuffer> {
 
 function randomId(): string {
   const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
+  // Hermes has no global `crypto`, so iOS and Android need the native module.
+  getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 

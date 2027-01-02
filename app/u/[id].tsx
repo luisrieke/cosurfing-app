@@ -7,6 +7,7 @@ import { ActivityHeart } from '@/components/activity/ActivityHeart';
 import { MakeGuideForm } from '@/components/admin/MakeGuideForm';
 import { FollowButton } from '@/components/follow/FollowButton';
 import { FollowListModal } from '@/components/follow/PeopleListModal';
+import { BlockButton } from '@/components/BlockButton';
 import { ImageViewer } from '@/components/ImageViewer';
 import { CollectionHighlights, CollectionsTab } from '@/components/profile/CollectionsTab';
 import { CheckInsList } from '@/components/profile/CheckInsList';
@@ -32,6 +33,7 @@ import {
   Text,
   TopBar,
 } from '@/components/ui';
+import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useCollectionsVersion } from '@/hooks/useCollectionsVersion';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
@@ -50,7 +52,9 @@ import {
   getPublicProfile,
   getScratchPoints,
   getUserCollections,
+  isUserBlocked,
   setPhotoLike,
+  setUserBlock,
   unlockReview,
 } from '@/lib/queries';
 import { shareLink, siteLink } from '@/lib/share';
@@ -117,6 +121,13 @@ function ProfileScreen({ userId }: { userId: string }) {
   const checkIns = useQuery(`profile-check-ins:${userId}:${viewer}`, () => getProfileCheckIns(userId), Boolean(userId && user));
   const trips = useQuery(`profile-trips:${userId}:${viewer}`, () => getProfileTrips(userId), Boolean(userId && user));
   const scratch = useQuery(`profile-scratch:${userId}:${viewer}`, () => getScratchPoints(userId), Boolean(userId));
+  const blocked = useQuery(
+    `profile-blocked:${userId}:${viewer}:${useBlocksVersion()}`,
+    () => isUserBlocked(viewer, userId),
+    Boolean(userId && viewer && viewer !== userId),
+  );
+  const [unblocking, setUnblocking] = useState(false);
+  const [unblockFailed, setUnblockFailed] = useState(false);
   const refetchTrips = trips.refetch;
   const ownProfile = Boolean(viewer) && viewer === userId;
   // Coming back from a trip page or the editor: show the new photos and details without a spinner.
@@ -249,6 +260,31 @@ function ProfileScreen({ userId }: { userId: string }) {
   const links = visibleProfileLinks(person.links);
   const collectionRows = collections.data ?? [];
   const seen = scratch.data ? formatPercent(scratchStats(cellsOfPoints(scratch.data)).percent) : null;
+
+  if (blocked.data && !own) {
+    const unblock = async () => {
+      setUnblocking(true);
+      setUnblockFailed(false);
+      try {
+        await setUserBlock(person.id, false);
+        await follow.refetch();
+      } catch {
+        setUnblockFailed(true);
+      } finally {
+        setUnblocking(false);
+      }
+    };
+    return (
+      <Screen>
+        <TopBar title={person.display_name} onBack={back} />
+        <Notice tone="info" title={strings.blocks.blockedTitle(person.display_name)} body={strings.blocks.blockedBody}>
+          <Button title={strings.blocks.unblock} variant="secondary" size="sm" loading={unblocking} onPress={() => void unblock()} style={styles.selfStart} />
+        </Notice>
+        {unblockFailed ? <Notice tone="danger" body={strings.blocks.failed} /> : null}
+        <ReportButton type="profile" id={person.id} label />
+      </Screen>
+    );
+  }
 
   const removeGuide = () => {
     const run = async () => {
@@ -440,6 +476,7 @@ function ProfileScreen({ userId }: { userId: string }) {
             style={styles.action}
           />
           {!own ? <ReportButton type="profile" id={person.id} /> : null}
+          {!own ? <BlockButton userId={person.id} name={person.display_name} /> : null}
         </View>
         {guideNote ? <Notice tone="success" body={guideNote} /> : null}
         {isAdmin && !own ? (

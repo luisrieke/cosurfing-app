@@ -114,6 +114,7 @@ export default function AdminHome() {
           meta={counts.data && counts.data.reports > 0 ? <Badge label={`${counts.data.reports} open`} tone="danger" /> : null}
           onPress={() => router.push('/admin/reports')}
         />
+        <AdminRow icon="slash" title={strings.admin.safety.title} subtitle={strings.admin.safety.row} onPress={() => router.push('/admin/safety')} />
         <AdminRow
           icon="coffee"
           title="Coffee program"

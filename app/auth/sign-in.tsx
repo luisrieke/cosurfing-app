@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/env';
 import { isValidEmail } from '@/lib/format';
 import { getProfile } from '@/lib/queries';
+import { isReviewAccount } from '@/lib/reviewAccount';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/lib/strings';
 import { TERMS_VERSION } from '@/lib/terms';
@@ -21,7 +22,8 @@ export default function SignInScreen() {
   const { user, ready } = useAuth();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const safeRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : null;
@@ -37,6 +39,11 @@ export default function SignInScreen() {
     if (!supabase) return;
     if (!isValidEmail(email)) {
       setError(strings.auth.invalidEmail);
+      return;
+    }
+    if (isReviewAccount(email)) {
+      setError(null);
+      setStep('password');
       return;
     }
     const signup = mode === 'signup';
@@ -79,8 +86,28 @@ export default function SignInScreen() {
       setError(strings.auth.invalidCode);
       return;
     }
-    // New accounts get the short onboarding first, then continue where they came from.
-    const profile = await getProfile(data.user.id).catch(() => null);
+    await continueAs(data.user.id);
+  };
+
+  /** App Store and Google Play reviewers only, see reviewAccount.ts. */
+  const signInWithPassword = async () => {
+    if (!supabase || !password) return;
+    setBusy(true);
+    setError(null);
+    verifying.current = true;
+    const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    setBusy(false);
+    if (err || !data.user) {
+      verifying.current = false;
+      setError(strings.auth.wrongPassword);
+      return;
+    }
+    await continueAs(data.user.id);
+  };
+
+  // New accounts get the short onboarding first, then continue where they came from.
+  const continueAs = async (userId: string) => {
+    const profile = await getProfile(userId).catch(() => null);
     if (profile && !profile.onboarded_at) {
       router.replace({ pathname: '/welcome', params: safeRedirect ? { redirect: safeRedirect } : {} });
       return;
@@ -96,7 +123,7 @@ export default function SignInScreen() {
       <TopBar title={mode === 'login' ? strings.nav.logIn : strings.nav.signUp} />
       <View style={styles.intro}>
         <Text variant="title">{mode === 'login' ? strings.auth.titleLogin : strings.auth.title}</Text>
-        <Text tone="muted">{strings.auth.intro}</Text>
+        {step !== 'password' ? <Text tone="muted">{strings.auth.intro}</Text> : null}
       </View>
       {mode === 'signup' && step === 'email' ? (
         <View style={styles.benefits}>
@@ -145,6 +172,35 @@ export default function SignInScreen() {
             variant="ghost"
             size="sm"
             onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}
+          />
+        </View>
+      ) : step === 'password' ? (
+        <View style={styles.form}>
+          <Input
+            label={strings.auth.password}
+            hint={strings.auth.passwordHint}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={signInWithPassword}
+            error={error}
+          />
+          <Button title={strings.nav.logIn} size="lg" fullWidth loading={busy} onPress={signInWithPassword} disabled={!password} />
+          <Button
+            title={strings.auth.useDifferentEmail}
+            variant="ghost"
+            size="sm"
+            onPress={() => {
+              setStep('email');
+              setPassword('');
+              setError(null);
+            }}
           />
         </View>
       ) : (
