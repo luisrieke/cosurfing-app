@@ -1,0 +1,542 @@
+[
+  {
+    "name": "BindingsVærket",
+    "address": "Nørre Allé 22E, 1. th, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.160443,
+    "lng": 10.207254,
+    "website": "https://bindingsvaerket.dk/",
+    "description": "Small shared office with 28 desks on Nørre Allé at the edge of the Latin Quarter, with flexible day desks as well as monthly places.",
+    "access": "registration",
+    "access_note": "Flexible desk 100 DKK a day plus 25% VAT, no notice period. Full-time desk 1,800 DKK a month ex VAT with 24h access.",
+    "opening_hours": null,
+    "day_pass_eur": 16.76,
+    "sources": [
+      "https://bindingsvaerket.dk/hvad-koster-en-kontorplads/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Nordic Office",
+    "address": "Skt. Knuds Torv 3, 1., 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.151557,
+    "lng": 10.205482,
+    "website": "https://nordicoffice.dk/",
+    "description": "Central coworking space between the main station and Strøget with about 80 desks, phone booths, three meeting rooms and a roof terrace.",
+    "access": "registration",
+    "access_note": "Day pass 200 DKK (VAT not stated). Flex desk 1,699 DKK, fixed desk 2,399 DKK a month ex VAT.",
+    "opening_hours": null,
+    "day_pass_eur": 26.81,
+    "sources": [
+      "https://nordicoffice.dk/",
+      "https://www.nordicoffice.dk/pricing",
+      "https://www.nordesk-kontor.dk/kontorfaellesskab/nordic-office"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "The Startup Company",
+    "address": "Ny Banegårdsgade 48, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.151754,
+    "lng": 10.210179,
+    "website": "https://thestartupcompany.dk/",
+    "description": "Startup office near the bus station and the harbour that also rents single desks by the day.",
+    "access": "registration",
+    "access_note": "Day desk from 250 DKK plus 25% VAT, arrange it with them first. Fixed desk 2,475 DKK a month.",
+    "opening_hours": null,
+    "day_pass_eur": 41.89,
+    "sources": [
+      "https://thestartupcompany.dk/priserne/dagsplads/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Sjak27",
+    "address": "Mejlgade 27, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.15875,
+    "lng": 10.211941,
+    "website": "https://www.sjak27.dk/",
+    "description": "Shared office on Mejlgade in the Latin Quarter with flexible and fixed desks.",
+    "access": "members",
+    "access_note": "Monthly membership: flex desk 2,100 DKK, fixed desk 3,400 DKK, both ex VAT. Fixed desks have 24/7 access.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://www.sjak27.dk/",
+      "https://www.sjak27.dk/priser"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Kulturdækket",
+    "address": "Kjeld Tolstrups Gade 3, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.153903,
+    "lng": 10.193855,
+    "website": "https://godsbanen.dk/kulturdaekket/",
+    "description": "Shared office for people in the arts and culture at the Godsbanen cultural centre, a former freight station.",
+    "access": "members",
+    "access_note": "Places are given on application. Flex desk 1,500 DKK, fixed desk 2,500 DKK a month ex VAT, 24/7 access.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://godsbanen.dk/kulturdaekket/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Perron Workspace",
+    "address": "Ny Banegårdsgade 55, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.151345,
+    "lng": 10.207386,
+    "website": "https://companyons.com/workspaces/aarhus/perron",
+    "description": "Companyons workspace a short walk from the main station with coworking desks and private offices.",
+    "access": "members",
+    "access_note": "Memberships and tours through Companyons; prices on request.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://companyons.com/workspaces/aarhus/perron"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Fellow Workspace",
+    "address": "Mariane Thomsens Gade 4, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.165305,
+    "lng": 10.228801,
+    "website": "https://companyons.com/workspaces/aarhus/fellow",
+    "description": "Companyons workspace in the Pakhusene buildings on Aarhus Ø with views of the water, fixed and flexible desks, nine meeting rooms, a quiet room and a sauna.",
+    "access": "members",
+    "access_note": "Memberships and tours through Companyons; prices on request.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://companyons.com/workspaces/aarhus/fellow"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Douglas Workspace (TRÆ)",
+    "address": "Kalkværksvej 3-5, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.148627,
+    "lng": 10.211318,
+    "website": "https://companyons.com/workspaces/aarhus/douglas",
+    "description": "Companyons workspace in TRÆ, Denmark's tallest timber building, in the Sydhavn quarter, with flexible desks, 12 meeting rooms and six lounge areas.",
+    "access": "members",
+    "access_note": "Memberships and tours through Companyons; prices on request.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://companyons.com/workspaces/aarhus/douglas",
+      "https://theunion.dk/kontorhoteller/trae/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "INCUBA Next",
+    "address": "Åbogade 15, 8200 Aarhus N",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.172331,
+    "lng": 10.187798,
+    "website": "https://incuba.dk/ledige-lejemaal/fleksible-arbejdspladser/",
+    "description": "Open office with 38 desks in the INCUBA science park at Katrinebjerg, next to startups and investors, with free gym, parking and a full events calendar.",
+    "access": "members",
+    "access_note": "Flex desk 2,500 DKK, fixed desk 3,500 DKK a month. Book a tour first.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://incuba.dk/ledige-lejemaal/fleksible-arbejdspladser/",
+      "https://incuba.dk/community/news/2026/incuba-aabner-nyt-kontormiljoe-med-38-skrivebordspladser-paa-katrinebjerg/",
+      "https://incuba.dk/kontakt/find-os/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "LYNfabrikken Workspace",
+    "address": "Vestergade 49B, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.157152,
+    "lng": 10.200706,
+    "website": "https://www.lynfabrikken.dk/workspace/",
+    "description": "One of Denmark's first coworking spaces, home to around 40 freelancers in an old factory in a backyard off Vestergade. The café and meeting rooms in the same building are open to everyone.",
+    "access": "members",
+    "access_note": "Desks when one is free: write to them and book a tour. For a single day, use the café downstairs.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://www.lynfabrikken.dk/workspace/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "slug": "blue-office-abyhoj",
+    "name": "Blue Office Åbyhøj",
+    "address": "Ved Lunden 4, 8230 Åbyhøj",
+    "town": "Åbyhøj",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.142331,
+    "lng": 10.148686,
+    "website": "https://blueoffice.dk/lokationer",
+    "description": "Shared office in Åbyhøj with fixed and flexible desks, meeting rooms and common areas.",
+    "access": "members",
+    "access_note": "Membership with 24/7 access; prices on request.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://blueoffice.dk/lokationer"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Blue Office Trindsøvej",
+    "address": "Trindsøvej 6, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.154222,
+    "lng": 10.180305,
+    "website": "https://blueoffice.dk/lokationer",
+    "description": "Shared office west of the centre with fixed and flexible desks and meeting rooms.",
+    "access": "members",
+    "access_note": "Membership with 24/7 access; prices on request.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://blueoffice.dk/lokationer"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "slug": "vaexthuset-aarhus-c",
+    "name": "Væxthuset Aarhus C",
+    "address": "Fiskergade 10, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.15603,
+    "lng": 10.207424,
+    "website": "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-c/",
+    "description": "Office hotel beside the river and the Magasin department store, with fixed desks, small offices, a meeting room and a roof terrace.",
+    "access": "members",
+    "access_note": "Fixed desk 2,859 DKK a month. No flex desks listed at this address.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-c/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "slug": "vaexthuset-aarhus-n",
+    "name": "Væxthuset Aarhus N",
+    "address": "Brendstrupgårdsvej 23, 1., 8200 Aarhus N",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.188438,
+    "lng": 10.180362,
+    "website": "https://vaexthuset.dk/afdelinger/aarhus-n/",
+    "description": "Office hotel near the university hospital in Skejby with flex desks, fixed desks and small offices, five minutes on foot from the light rail.",
+    "access": "members",
+    "access_note": "Flex desk 1,235 DKK, fixed desk 2,245 DKK a month, no minimum term.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://vaexthuset.dk/afdelinger/aarhus-n/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "slug": "vaexthuset-aarhus-v",
+    "name": "Væxthuset Aarhus V",
+    "address": "Rytoften 5, 8210 Aarhus V",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.167258,
+    "lng": 10.151913,
+    "website": "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-ii/",
+    "description": "Office hotel next to the Scandic in Aarhus V with flex desks, fixed desks, meeting rooms and a shared canteen. Bus 6A to the centre stops three minutes away.",
+    "access": "members",
+    "access_note": "Flex desk 1,235 DKK, fixed desk 2,245 DKK a month, no minimum term.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-ii/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "slug": "vaexthuset-risskov",
+    "name": "Væxthuset Risskov",
+    "address": "Arresøvej 6A, 8240 Risskov",
+    "town": "Risskov",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.20235,
+    "lng": 10.235728,
+    "website": "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-iii/",
+    "description": "Office hotel in Risskov under an open roof with visible beams, with flex desks, fixed desks, meeting rooms and a shared kitchen.",
+    "access": "members",
+    "access_note": "Flex desk 1,235 DKK, fixed desk 2,245 DKK a month, no minimum term.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://vaexthuset.dk/afdelinger/vaexthuset-aarhus-iii/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Square One",
+    "address": "Karen Blixens Boulevard 21, 8220 Brabrand",
+    "town": "Brabrand",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.16034,
+    "lng": 10.13428,
+    "website": "https://squareone.work/",
+    "description": "Low-cost shared office in Gellerup with fixed desks and workshops, next door to the local library.",
+    "access": "members",
+    "access_note": "Fixed desk 800 DKK a month ex VAT with 24/7 access.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://squareone.work/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Kontorhotellet Kernehuset",
+    "address": "Frederiksgade 78C, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.15395,
+    "lng": 10.2027,
+    "website": "http://kernehuset.org/",
+    "description": "Shared office in the FO courtyard on Frederiksgade for people working in education, culture and social projects.",
+    "access": "members",
+    "access_note": "Desks 2,631 to 2,874 DKK a month. Contact them for a free place.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "http://kernehuset.org/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Mediedokken",
+    "address": "Filmbyen 21, 4. tv, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.1509,
+    "lng": 10.21288,
+    "website": "https://filmbyaarhus.dk/udlejning/kontorpladser/mediedokken-har-ledige-kontorpladser",
+    "description": "Shared office of 16 to 18 media and creative professionals in Filmby Aarhus by the harbour.",
+    "access": "members",
+    "access_note": "Desk 1,749 or 2,332 DKK a month ex VAT, when one is free.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://filmbyaarhus.dk/udlejning/kontorpladser/mediedokken-har-ledige-kontorpladser"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "DOKK21",
+    "address": "Filmbyen 23, 2., 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.15066,
+    "lng": 10.21329,
+    "website": "https://filmbyaarhus.dk/udlejning/kontorpladser/dokk21-kontorfaellesskab",
+    "description": "Open shared office in Filmby Aarhus for small companies, from journalists and film makers to architects, with meeting rooms, fibre internet and a kitchen.",
+    "access": "members",
+    "access_note": "Monthly desks; call or write to ask for a free place.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://filmbyaarhus.dk/udlejning/kontorpladser/dokk21-kontorfaellesskab"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "no-36-aarhus",
+    "name": "No36",
+    "address": "Rosensgade 36, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.15798,
+    "lng": 10.20905,
+    "website": "https://www.no36.dk/",
+    "description": "Shared office in an old townhouse in the Latin Quarter with panelled rooms, a lounge, a courtyard and a meeting room for up to 12 people.",
+    "access": "members",
+    "access_note": "Fixed desk 3,000 to 3,200 DKK a month with 24/7 access, part-time desk 2,000 DKK (waiting list), all ex VAT.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://www.no36.dk/",
+      "https://www.no36.dk/medlemskab",
+      "https://www.no36.dk/priser"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "momentum-spaces-aarhus",
+    "name": "Momentum Spaces",
+    "address": "Marselisborg Havnevej 36, 2. th, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.13864,
+    "lng": 10.21584,
+    "website": "https://momentumspaces.dk/",
+    "description": "Small open office with six fixed desks for founders under 35 at Marselisborg marina, with sea views, 1,000 Mbit fibre and free parking.",
+    "access": "members",
+    "access_note": "Fixed desks only, 24/7 access. Write to them to visit.",
+    "opening_hours": "24/7",
+    "day_pass_eur": null,
+    "sources": [
+      "https://momentumspaces.dk/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "workspace-campen-aarhus",
+    "name": "Workspace Campen",
+    "address": "Viborgvej 159A, 8210 Aarhus V",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.16754,
+    "lng": 10.16081,
+    "website": "https://workspace.dk/",
+    "description": "Shared office in Aarhus V furnished with reused materials, with phone booths, talk rooms and a daily lunch scheme.",
+    "access": "members",
+    "access_note": "Flex desk 750 DKK, fixed desk 1,895 DKK a month. Reception staffed 7:30 to 15:30.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://workspace.dk/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "workspace-haslegarden-aarhus",
+    "name": "Workspace Haslegården",
+    "address": "Haslegårdsvej 10-12, 8210 Aarhus V",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.17107,
+    "lng": 10.15753,
+    "website": "https://workspace.dk/",
+    "description": "Shared office in the former Haslegården farm in Aarhus V, sister house of Workspace Campen, with phone booths, talk rooms and a daily lunch scheme.",
+    "access": "members",
+    "access_note": "Flex desk 750 DKK, fixed desk 1,895 DKK a month. Reception staffed 7:30 to 15:30.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://workspace.dk/"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "kontoruniverset-aarhus",
+    "name": "Voxeværket Århus",
+    "address": "Marselis Boulevard 1, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.14172,
+    "lng": 10.20505,
+    "website": "https://voxevaerket.dk/jylland/aarhus",
+    "description": "Office hotel on Marselis Boulevard (formerly Kontoruniverset) with private offices, meeting rooms, a lounge and a garden.",
+    "access": "members",
+    "access_note": "Private offices from 5,775 DKK a month ex VAT. The chain’s day pass is not offered at this house.",
+    "opening_hours": null,
+    "day_pass_eur": null,
+    "sources": [
+      "https://voxevaerket.dk/jylland/aarhus",
+      "https://voxevaerket.dk/dags-pass"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "the-kitchen-aarhus",
+    "name": "Kitchen, Aarhus University",
+    "address": "Universitetsbyen 76, 8000 Aarhus C",
+    "town": "Aarhus",
+    "city": "aarhus",
+    "country_code": "DK",
+    "lat": 56.170032,
+    "lng": 10.208059,
+    "website": "https://kitchen.au.dk/",
+    "description": "Startup hub of Aarhus University in the Universitetsbyen quarter. The café on the ground floor is open to everyone; offices go to startups linked to the university.",
+    "access": "open",
+    "access_note": "Public café by the main entrance. Free startup desks only for teams from Aarhus University, on application.",
+    "opening_hours": "Mo-Fr 08:00-17:00",
+    "day_pass_eur": null,
+    "sources": [
+      "https://kitchen.au.dk/om-kitchen/faciliteter"
+    ],
+    "confidence": "high",
+    "checked_on": "2027-01-02"
+  }
+]

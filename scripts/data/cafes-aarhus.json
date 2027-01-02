@@ -1,0 +1,238 @@
+[
+  {
+    "existing_slug": "cafe-lynfabrikken-aarhus",
+    "name": "Café LYNfabrikken",
+    "address": "Vestergade 49B, 8000 Aarhus C",
+    "website": "https://www.lynfabrikken.dk/cafe/",
+    "opening_hours": "Mo-Su 08:00-22:00",
+    "description": "Café and wine bar in an old factory in a backyard off Vestergade, part of one of Denmark’s first coworking houses, with a roof terrace.",
+    "wifi": "yes",
+    "power_outlets": "plenty",
+    "laptops": null,
+    "laptop_rules": "Laptops are expressly welcome. The Wi-Fi is free and open.",
+    "sources": [
+      "https://www.lynfabrikken.dk/cafe/",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "plukk-aarhus",
+    "name": "Plukk",
+    "address": "Kjeld Tolstrups Gade 12, 8000 Aarhus C",
+    "website": "https://www.plukk.dk/",
+    "opening_hours": "Tu-Sa 10:00-18:00; Su 10:00-16:00",
+    "description": "Plant shop and café opposite Godsbanen with vegetarian lunch and home baking among the greenery. Good for a weekday morning of work.",
+    "wifi": null,
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": "No computers at the tables after 13:00 or at weekends.",
+    "sources": [
+      "https://www.plukk.dk/",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/",
+      "https://smagaarhus.dk/guide-til-godsbanen/",
+      "https://spiseguidenaarhus.dk/oversigt/plukk/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "gardcafeen-aarhus",
+    "name": "GårdCafeen",
+    "address": "Studsgade 6B, 8000 Aarhus C",
+    "website": "https://www.gaardcafeen.dk/",
+    "opening_hours": null,
+    "description": "Courtyard café in the Latin Quarter with large tables upstairs for laptops and study groups. The owners want to be the most study-friendly café in town.",
+    "wifi": "yes",
+    "power_outlets": "some",
+    "laptops": null,
+    "laptop_rules": "Laptops welcome upstairs. Students can buy one of eight study seats Mon-Fri 9:00-19:00 for 65 DKK, with Wi-Fi, power, filter coffee all day and a breakfast plate.",
+    "sources": [
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/",
+      "https://migogaarhus.dk/aarhus-cafe-giver-gratis-morgenmad/",
+      "https://spiseguidenaarhus.dk/oversigt/gaardcafeen/",
+      "https://aarhusinside.dk/gaardcafeen-i-latinerkvarteret-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "mellemfolk-aarhus",
+    "name": "MellemFolk",
+    "address": "Mejlgade 53, 1., 8000 Aarhus C",
+    "website": "https://www.ms.dk/mellemfolk",
+    "opening_hours": "Mo-Th 10:00-22:00; Fr-Sa 10:00-24:00; Su 12:00-16:00",
+    "description": "Volunteer-run café of the aid organisation Mellemfolkeligt Samvirke, one floor up on Mejlgade, popular with students who work there for hours.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://www.ms.dk/mellemfolk",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "byens-forlag-aarhus",
+    "name": "Byens Forlag og Bogcafé",
+    "address": "Borggade 5, 8000 Aarhus C",
+    "website": "https://byensforlag.dk/bogcafe/",
+    "opening_hours": "Mo-Fr 09:30-17:00; Sa-Su,PH 10:00-16:00",
+    "description": "Book café of a small publishing house that uses its cafés as its office. Quiet, with readers and editors at the next table.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://byensforlag.dk/bogcafe/",
+      "https://thirddesk.co/denmark/aarhus/byens-forlag-og-bogcafe-2"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "love-s-bog-og-vincafe-aarhus",
+    "name": "Løve’s Bog- og VinCafé",
+    "address": "Nørregade 32, 8000 Aarhus C",
+    "website": "https://loeves.dk/",
+    "opening_hours": "Mo-We 09:00-23:00; Th-Fr 09:00-24:00; Sa 10:00-24:00; Su 10:00-18:00",
+    "description": "Book and wine café on Nørregade named after Astrid Lindgren’s Jonathan Lionheart, a long-standing favourite for reading and studying.",
+    "wifi": null,
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://loeves.dk/",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "street-coffee-aarhus-3986677169",
+    "name": "Street Coffee – Vestergade",
+    "address": "Vestergade 52, 8000 Aarhus C",
+    "website": "https://streetcoffee.dk/",
+    "opening_hours": "Mo-Th 07:30-18:00; Fr 07:30-19:00; Sa 09:00-17:00; Su 10:00-17:00",
+    "description": "Small branch of the local coffee bar chain on Vestergade with vinyl records and about ten seats, best for a short laptop session off-peak.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://streetcoffee.dk/",
+      "https://streetcoffee.dk/kaffebarer/streeet-coffee-vestergade-52/",
+      "https://wanderlog.com/place/details/1508900/street-coffee",
+      "https://thirddesk.co/denmark/aarhus/street-coffee-2"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "coffee-waffle-house-aarhus",
+    "name": "Coffee & Waffle House",
+    "address": "Tordenskjoldsgade 34, 8200 Aarhus N",
+    "website": "https://coffeeandwafflehouse.dk/",
+    "opening_hours": null,
+    "description": "Waffle and coffee café in Trøjborg, north of the centre, with no music, where students come to study with laptops.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://coffeeandwafflehouse.dk/",
+      "https://thirddesk.co/denmark/aarhus/coffee-and-waffle-house"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "existing_slug": "coffee-collective-aarhus",
+    "name": "Coffee Collective – Guldsmedgade",
+    "address": "Guldsmedgade 13, 8000 Aarhus C",
+    "website": "https://coffeecollective.dk/pages/coffee-shop/guldsmedgade",
+    "opening_hours": "Mo-Fr 07:00-19:00; Sa-Su 08:00-19:00",
+    "description": "Aarhus coffee bar of the Copenhagen roastery Coffee Collective, open from seven on weekdays.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://coffeecollective.dk/pages/coffee-shop/guldsmedgade",
+      "https://thirddesk.co/denmark/aarhus/coffee-collective-guldsmedgade"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Europa Kaffe & Te",
+    "address": "Jægergårdsgade 90A, 8000 Aarhus C",
+    "town": "Aarhus",
+    "lat": 56.148114,
+    "lng": 10.202854,
+    "website": "https://europakaffeogte.dk/",
+    "opening_hours": "Mo-Fr 07:30-18:00; Sa-Su 10:00-15:00",
+    "description": "Coffee and tea shop with a small coffee bar in Frederiksbjerg, a few minutes from the main station, with beans from its own roastery in Brabrand.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://thirdwave.dk/kaffebarer/aarhus/europa-kaffe-te-jaegergaardsgade-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "GODS",
+    "address": "Karen Wegeners Gade 8, 8000 Aarhus C",
+    "town": "Aarhus",
+    "lat": 56.151958,
+    "lng": 10.192135,
+    "website": "https://foodfamilygroup.dk/gods/",
+    "opening_hours": "Mo-Fr 09:00-22:00; Sa 10:00-21:00; Su 10:00-18:00",
+    "description": "Large canteen-style restaurant at the Godsbanen cultural centre, open from morning coffee until late, with filter coffee by the jug.",
+    "wifi": "yes",
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": null,
+    "sources": [
+      "https://foodfamilygroup.dk/gods/kontakt-os/",
+      "https://foodfamilygroup.dk/gods/menu/drikkevarer/",
+      "https://smagaarhus.dk/guide-til-godsbanen/",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Studiecaféen i Uniparken",
+    "address": "Wilhelm Meyers Allé 10, 8000 Aarhus C",
+    "town": "Aarhus",
+    "lat": 56.167395,
+    "lng": 10.203139,
+    "website": "https://www.naturhistoriskmuseum.dk/bes%C3%B8g-os/caf%C3%A9",
+    "opening_hours": "Tu,Th-Su 09:00-16:00; We 09:00-21:00",
+    "description": "Café of the Natural History Museum in the University Park, meant for study groups as much as for visitors. You do not need a museum ticket.",
+    "wifi": null,
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": "Students get 20% off hot drinks.",
+    "sources": [
+      "https://www.naturhistoriskmuseum.dk/bes%C3%B8g-os/caf%C3%A9",
+      "https://tipaarhus.dk/studiecafeer-i-aarhus/"
+    ],
+    "checked_on": "2027-01-02"
+  },
+  {
+    "name": "Cirkulär",
+    "address": "Sønderhøj 28, 8260 Viby J",
+    "town": "Viby J",
+    "lat": 56.119221,
+    "lng": 10.157318,
+    "website": null,
+    "opening_hours": "Mo-Th 07:30-15:30; Fr 07:30-13:30",
+    "description": "Drinks-only café and shop run by trainees at Aarhus Business College in Viby, open to outside guests and mostly used for studying.",
+    "wifi": null,
+    "power_outlets": null,
+    "laptops": null,
+    "laptop_rules": "Laptops welcome. Closed during school holidays. Reviews say cards are not accepted.",
+    "sources": [
+      "https://thirddesk.co/denmark/aarhus/cirkular",
+      "https://www.restaurants10.com/DK/Viby-J/144193522100561/Cirkul%C3%A4r"
+    ],
+    "checked_on": "2027-01-02"
+  }
+]
