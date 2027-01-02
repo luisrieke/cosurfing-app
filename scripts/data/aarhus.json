@@ -108,6 +108,25 @@
         "https://robertassociety.com/the-view-workspace/"
       ],
       "checked_on": "2027-01-02"
+    },
+    {
+      "slug": "butlerbar-aarhus",
+      "name": "ButlerBar",
+      "category": "cafe",
+      "address": "M. P. Bruuns Gade 64, 8000 Aarhus C",
+      "lat": 56.146504,
+      "lng": 10.203316,
+      "website": "https://www.facebook.com/bulterbar/",
+      "phone": "+45 86 13 13 08",
+      "opening_hours": "Mo-We 10:30-23:00; Th 10:30-24:00; Fr,Sa 10:30-02:00; Su 12:00-21:00",
+      "description": "Classic brown pub at the end of M. P. Bruuns Gade, opposite St. Paul's Church, with a heated, glassed-in terrace in front. Cheap draught beer and filter coffee from 10:30, sport on the screens and quiz nights. Smoking is allowed inside and it gets loud, so come in the quiet late morning to work.",
+      "outdoor_seating": "yes",
+      "sources": [
+        "https://spiseguidenaarhus.dk/oversigt/butlerbar/",
+        "https://spiseguidenaarhus.dk/baranmeldelser/butlerbar-aarhus/",
+        "https://www.facebook.com/bulterbar/"
+      ],
+      "checked_on": "2027-01-02"
     }
   ],
   "archive": [
