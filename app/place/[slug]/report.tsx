@@ -49,11 +49,16 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [pin, setPin] = useState<LatLng | null>(null);
+  const [newName, setNewName] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const noWork = kind === 'no_work';
   const closed = kind === 'closed';
   const location = kind === 'location';
   const pinMoved = location && pin !== null && place !== null && (pin.lat !== place.lat || pin.lng !== place.lng);
+  const nameKind = kind === 'name';
+  const typedName = (newName ?? place?.name ?? '').trim();
+  const nameChanged = nameKind && place !== null && typedName.length >= 2 && typedName !== place.name.trim();
   const quick = noWork || closed;
   const title = noWork ? strings.report.noWorkTitle : closed ? strings.report.closedTitle : strings.report.title;
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
@@ -64,6 +69,10 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
       setError(strings.report.noWorkWhy);
       return;
     }
+    if (nameKind && typedName.length < 2) {
+      setNameError(strings.report.nameTooShort);
+      return;
+    }
     const fallback =
       noWork && reason
         ? NO_WORK_REASONS[reason].body
@@ -71,16 +80,18 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
           ? strings.report.closedBody
           : pinMoved
             ? strings.report.pinMovedBody
-            : null;
+            : nameChanged
+              ? strings.report.nameChangedBody(typedName)
+              : null;
     const text = fallback && body.trim().length < 5 ? fallback : body;
     if (text.trim().length < 5) {
-      setError(location ? strings.report.pinMoveOrDescribe : strings.report.minBody);
+      setError(location ? strings.report.pinMoveOrDescribe : nameKind ? strings.report.nameChangeOrDescribe : strings.report.minBody);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await createReport(user.id, place.id, text, kind, noWork ? reason : null, pinMoved ? pin : null);
+      await createReport(user.id, place.id, text, kind, noWork ? reason : null, pinMoved ? pin : null, nameChanged ? typedName : null);
       setSent(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
@@ -134,7 +145,9 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
                   ? strings.report.closedSent
                   : pinMoved && (isAdmin || isLocalGuide)
                     ? strings.report.pinApplied
-                    : strings.report.sent
+                    : nameChanged && (isAdmin || isLocalGuide)
+                      ? strings.report.nameApplied
+                      : strings.report.sent
             }
           />
           <Button title={strings.common.back} variant="secondary" onPress={back} />
@@ -153,6 +166,7 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
                   onPress={() => {
                     setKind(k);
                     setError(null);
+                    setNameError(null);
                   }}
                 />
               ))}
@@ -210,14 +224,32 @@ function ReportScreen({ slug, initialKind }: { slug: string; initialKind: PlaceR
               editHeight={380}
             />
           ) : null}
+          {nameKind ? (
+            <Input
+              label={strings.report.nameLabel}
+              hint={isAdmin || isLocalGuide ? strings.report.nameHintTrusted : strings.report.nameHint}
+              value={newName ?? place.name}
+              onChangeText={(v) => {
+                setNewName(v);
+                setNameError(null);
+                setError(null);
+              }}
+              maxLength={120}
+              error={nameError}
+              autoFocus
+              selectTextOnFocus
+            />
+          ) : null}
           <Input
             value={body}
             onChangeText={setBody}
-            placeholder={pinMoved ? strings.report.locationOptionalPlaceholder : info.placeholder}
+            placeholder={
+              pinMoved ? strings.report.locationOptionalPlaceholder : nameChanged ? strings.report.nameOptionalPlaceholder : info.placeholder
+            }
             multiline
             maxLength={1000}
             error={error}
-            autoFocus={!quick && !location}
+            autoFocus={!quick && !location && !nameKind}
           />
           <Button
             title={noWork ? strings.report.noWorkSubmit : closed ? strings.report.closedSubmit : strings.report.submit}

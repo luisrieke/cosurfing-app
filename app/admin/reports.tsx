@@ -10,7 +10,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { NO_WORK_REASONS, REPORT_KINDS } from '@/lib/placeReports';
-import { adminApplyReportPin, adminGetReports, adminSetReportStatus } from '@/lib/queries';
+import { adminApplyReportName, adminApplyReportPin, adminGetReports, adminSetReportStatus } from '@/lib/queries';
 import { strings } from '@/lib/strings';
 import { spacing } from '@/lib/theme';
 
@@ -85,6 +85,11 @@ export default function AdminReports() {
                       {strings.report.proposedPin(r.lat, r.lng)}
                     </Text>
                   ) : null}
+                  {r.kind === 'name' && r.name ? (
+                    <Text variant="caption" tone="accent">
+                      {strings.report.proposedName(r.name)}
+                    </Text>
+                  ) : null}
                   <Text variant="caption" tone="faint">
                     {formatDateTime(r.created_at)}
                   </Text>
@@ -100,6 +105,15 @@ export default function AdminReports() {
                       size="sm"
                       loading={busy === r.id}
                       onPress={() => run(r.id, () => adminApplyReportPin({ id: r.id, place_id: r.place_id, lat: r.lat!, lng: r.lng! }))}
+                    />
+                  ) : null}
+                  {r.status === 'open' && r.place && r.kind === 'name' && r.name ? (
+                    <Button
+                      title={strings.report.applyName}
+                      icon="type"
+                      size="sm"
+                      loading={busy === r.id}
+                      onPress={() => run(r.id, () => adminApplyReportName({ id: r.id, place_id: r.place_id, name: r.name! }))}
                     />
                   ) : null}
                   {r.status === 'open' && (r.kind === 'closed' || r.kind === 'no_work') ? (

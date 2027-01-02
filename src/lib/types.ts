@@ -952,6 +952,8 @@ export interface PlaceReport {
   /** Where the reporter moved the pin to; kind 'location' only. */
   lat?: number | null;
   lng?: number | null;
+  /** The name the reporter typed in; kind 'name' only. */
+  name?: string | null;
   status: 'open' | 'resolved';
   created_at: string;
 }

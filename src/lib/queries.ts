@@ -1801,6 +1801,7 @@ export async function createReport(
   kind: PlaceReport['kind'] = 'other',
   reason: PlaceReport['reason'] = null,
   position: LatLng | null = null,
+  name: string | null = null,
 ): Promise<void> {
   const { error } = await requireSupabase()
     .from('place_reports')
@@ -1811,6 +1812,7 @@ export async function createReport(
       kind,
       ...(kind === 'no_work' ? { reason } : {}),
       ...(kind === 'location' && position ? { lat: position.lat, lng: position.lng } : {}),
+      ...(kind === 'name' && name?.trim() ? { name: name.trim() } : {}),
     });
   if (error?.code === '23505') return;
   throwIf(error);
@@ -2004,6 +2006,23 @@ export async function adminApplyReportPin(report: Pick<PlaceReport, 'id' | 'plac
     .eq('id', report.place_id);
   throwIf(error);
   const { error: statusError } = await sb.from('place_reports').update({ status: 'resolved' }).eq('id', report.id);
+  throwIf(statusError);
+}
+
+/** Renames the place to the name a "name" correction suggested, locks it, and resolves the correction. */
+export async function adminApplyReportName(report: Pick<PlaceReport, 'id' | 'place_id'> & { name: string }): Promise<void> {
+  const sb = requireSupabase();
+  const { data: place, error: placeError } = await sb.from('places').select('locked_fields').eq('id', report.place_id).single();
+  throwIf(placeError);
+  const locked = [...new Set([...((place?.locked_fields as string[] | null) ?? []), 'name'])];
+  const { error } = await sb.from('places').update({ name: report.name.trim(), locked_fields: locked }).eq('id', report.place_id);
+  throwIf(error);
+  const { error: statusError } = await sb
+    .from('place_reports')
+    .update({ status: 'resolved' })
+    .eq('place_id', report.place_id)
+    .eq('kind', 'name')
+    .eq('status', 'open');
   throwIf(statusError);
 }
 
