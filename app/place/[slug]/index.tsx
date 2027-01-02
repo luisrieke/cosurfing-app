@@ -1121,14 +1121,10 @@ export default function PlaceScreen() {
                       {strings.report.cardBody}
                     </Text>
                   </View>
-                  <Button
-                    title={strings.report.cardCta}
-                    icon="edit-3"
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => goReport()}
-                    style={styles.selfStart}
-                  />
+                  <View style={styles.correctionActions}>
+                    <Button title={strings.report.cardCta} icon="edit-3" variant="secondary" size="sm" onPress={() => goReport()} />
+                    <Button title={strings.report.wrongNameCta} icon="type" variant="ghost" size="sm" onPress={() => goReport('name')} />
+                  </View>
                 </View>
               ) : null}
 
@@ -1335,6 +1331,11 @@ const styles = StyleSheet.create({
   },
   correctionText: {
     gap: 2,
+  },
+  correctionActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   footerLinks: {
     gap: spacing.sm,
