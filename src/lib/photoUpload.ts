@@ -242,6 +242,27 @@ async function imageSize(uri: string): Promise<{ width: number; height: number }
   }
 }
 
+/** Base64 JPEG of a screenshot for reading, at most `maxSide` px on its longest side. Nothing is uploaded to storage. */
+export async function screenshotJpegBase64(uri: string, maxSide: number): Promise<string> {
+  const { width, height } = await imageSize(uri);
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const context = ImageManipulator.manipulate(uri);
+  if (scale < 1) context.resize({ width: Math.round(width * scale) });
+  try {
+    const image = await context.renderAsync();
+    try {
+      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
+      revokeBlobUrl(saved.uri);
+      if (!saved.base64) throw new Error('The screenshot could not be read.');
+      return saved.base64.replace(/^data:[^,]*,/, '');
+    } finally {
+      image.release();
+    }
+  } finally {
+    context.release();
+  }
+}
+
 async function readBytes(uri: string): Promise<ArrayBuffer> {
   const res = await fetch(uri);
   return res.arrayBuffer();
