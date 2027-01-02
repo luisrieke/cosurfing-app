@@ -92,7 +92,7 @@ export default function ReviewInviteScreen() {
                 {isOwnLink ? (
                   <>
                     <Notice tone="info" title={strings.invite.ownLinkTitle} body={strings.invite.ownLinkBody} />
-                    <InviteToReview slug={place.slug} placeName={place.name} inviterId={inviterId!} compact />
+                    <InviteToReview slug={place.slug} placeId={place.id} placeName={place.name} inviterId={inviterId!} compact />
                   </>
                 ) : reviewed ? (
                   <>

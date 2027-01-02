@@ -707,7 +707,7 @@ function ReviewScreen({
             body={done.photoFailReason ? `${strings.review.photosFailed(done.photosFailed)} ${done.photoFailReason}` : strings.review.photosFailed(done.photosFailed)}
           />
         ) : null}
-        {user ? <InviteToReview slug={slug} placeName={place.name} inviterId={user.id} /> : null}
+        {user ? <InviteToReview slug={slug} placeId={place.id} placeName={place.name} inviterId={user.id} /> : null}
 
         <View style={styles.card}>
           <View style={styles.block}>

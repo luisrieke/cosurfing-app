@@ -1,6 +1,7 @@
 // Sends queued contributor emails (public.contributor_emails): "your review is live", "How was X?",
 // the monthly impact digest, "X started following you" and the Local Guide welcome, plus trip invites
-// (public.trip_invite_emails, kind trip_invite). POST is invoked by pg_cron through invoke_crawler,
+// (public.trip_invite_emails, kind trip_invite) and review requests (public.review_invites, kind
+// review_invite). POST is invoked by pg_cron through invoke_crawler,
 // authenticated with the crawler secret; ?only=kind1,kind2 limits the kinds sent.
 // GET ?unsubscribe=<token>&type=<kind> is the one-click unsubscribe link of one email type; without
 // type it is the old link that turns off all contribution emails.
@@ -16,6 +17,7 @@ import {
   guideWelcomeEmail,
   impactDigestEmail,
   newFollowerEmail,
+  reviewInviteEmail,
   reviewLiveEmail,
   type Suggestion,
   tripInviteEmail,
@@ -109,6 +111,55 @@ async function sendTripInvites(sb: SupabaseClient): Promise<number> {
     } catch (e) {
       const message = (e instanceof Error ? e.message : String(e)).slice(0, 500);
       await sb.from('trip_invite_emails').update({ claimed_at: null, last_error: message }).eq('id', row.id);
+    }
+  }
+  return sent;
+}
+
+interface ReviewInviteRow {
+  id: string;
+  attempts: number;
+  place_name: string;
+  place_slug: string;
+  city_name: string | null;
+  inviter_name: string;
+  inviter_avatar_path: string | null;
+  inviter_rating: number | null;
+  user_id: string;
+  display_name: string;
+  email_token: string;
+}
+
+// Claimed row by row like trip invites, so a run started by an invite and the cron never send one twice.
+async function sendReviewInvites(sb: SupabaseClient): Promise<number> {
+  const { data, error } = await sb.rpc('claim_review_invite_emails', { p_limit: BATCH });
+  if (error) throw new Error(error.message);
+  let sent = 0;
+  for (const row of (data ?? []) as ReviewInviteRow[]) {
+    try {
+      const { data: user } = await sb.auth.admin.getUserById(row.user_id);
+      const to = user.user?.email ?? null;
+      if (!to) {
+        await sb.from('review_invites').update({ skipped: 'no_recipient' }).eq('id', row.id);
+        continue;
+      }
+      const unsub = unsubscribe(row.email_token, 'review_invite');
+      const email = reviewInviteEmail({
+        site: SITE_URL,
+        name: row.display_name,
+        inviterName: row.inviter_name.trim() || 'A Cosurfer',
+        inviterAvatarUrl: row.inviter_avatar_path ? `${SUPABASE_URL}/storage/v1/object/public/avatars/${row.inviter_avatar_path}` : null,
+        inviterRating: row.inviter_rating,
+        place: { name: row.place_name, slug: row.place_slug, city: row.city_name },
+        unsubscribe: unsub,
+      });
+      const headers = { 'List-Unsubscribe': `<${unsub.url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+      await sendEmail({ to, subject: email.subject, html: email.html, text: email.text, headers });
+      await sb.from('review_invites').update({ sent_at: new Date().toISOString(), last_error: null }).eq('id', row.id);
+      sent++;
+    } catch (e) {
+      const message = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      await sb.from('review_invites').update({ claimed_at: null, last_error: message }).eq('id', row.id);
     }
   }
   return sent;
@@ -252,12 +303,19 @@ Deno.serve(async (req) => {
 
   const only = params.get('only');
   const requested = only ? only.split(',').map((k) => k.trim()).filter(Boolean) : null;
-  const kinds = requested ? requested.filter((k) => k !== 'trip_invite') : null;
+  const kinds = requested ? requested.filter((k) => k !== 'trip_invite' && k !== 'review_invite') : null;
 
   let sent = 0;
   if (!requested || requested.includes('trip_invite')) {
     try {
       sent += await sendTripInvites(sb);
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (!requested || requested.includes('review_invite')) {
+    try {
+      sent += await sendReviewInvites(sb);
     } catch (e) {
       return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
     }

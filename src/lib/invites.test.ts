@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { firstName, inviterFromSegment, looksLikeEmail, reviewInvitePath, tokenFromSegment, tripJoinPath, whatsAppShareUrl } from './invites.ts';
+import {
+  firstName,
+  inviterFromSegment,
+  looksLikeEmail,
+  reviewInviteOutcome,
+  reviewInvitePath,
+  tokenFromSegment,
+  tripJoinPath,
+  whatsAppShareUrl,
+} from './invites.ts';
 
 const USER = '45a865e4-3bae-404b-968d-9a50cad3a232';
 
@@ -60,5 +69,39 @@ describe('looksLikeEmail', () => {
     assert.equal(looksLikeEmail('Anna'), false);
     assert.equal(looksLikeEmail('anna@example'), false);
     assert.equal(looksLikeEmail('anna @example.com'), false);
+  });
+});
+
+describe('reviewInviteOutcome', () => {
+  it('counts new invites and keeps earlier ones as invited', () => {
+    const out = reviewInviteOutcome([
+      { user_id: 'a', result: 'invited' },
+      { user_id: 'b', result: 'already_invited' },
+      { user_id: 'c', result: 'already_reviewed' },
+      { user_id: 'd', result: 'invalid_user' },
+    ]);
+    assert.deepEqual(out, { invited: ['a', 'b'], sent: 1, alreadyReviewed: ['c'], limit: null });
+  });
+
+  it('reports the most important limit that was hit', () => {
+    assert.equal(reviewInviteOutcome([{ user_id: 'a', result: 'recipient_limit' }]).limit, 'recipient_limit');
+    assert.equal(
+      reviewInviteOutcome([
+        { user_id: 'a', result: 'recipient_limit' },
+        { user_id: 'b', result: 'rate_limited' },
+      ]).limit,
+      'rate_limited',
+    );
+    assert.equal(
+      reviewInviteOutcome([
+        { user_id: 'a', result: 'rate_limited' },
+        { user_id: 'b', result: 'place_limit' },
+      ]).limit,
+      'place_limit',
+    );
+  });
+
+  it('handles an empty answer', () => {
+    assert.deepEqual(reviewInviteOutcome([]), { invited: [], sent: 0, alreadyReviewed: [], limit: null });
   });
 });

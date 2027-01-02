@@ -27,6 +27,7 @@ const GROUPS: { title: string; items: { kind: TypeKind; icon: IconName }[] }[] =
     items: [
       { kind: 'new_follower', icon: 'user-plus' },
       { kind: 'trip_invite', icon: 'globe' },
+      { kind: 'review_invite', icon: 'message-square' },
     ],
   },
   {
