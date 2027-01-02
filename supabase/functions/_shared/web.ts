@@ -1,18 +1,16 @@
 // Shared by the crawlers that read venue websites (enrich-places, verify-places): polite fetching
 // (SSRF guard, robots.txt, size and time limits), HTML to text, snippets, JSON-LD, day passes.
 
-const BOT_NAME = 'CosurfingBot';
-export const USER_AGENT = `${BOT_NAME}/1.0 (+https://cosurfing.app; luis@cosurfing.app)`;
+import { BOT_NAME, USER_AGENT } from './http.ts';
+
+export { json, USER_AGENT } from './http.ts';
+
 const PAGE_TIMEOUT_MS = 8_000;
 const MAX_BYTES = 1_000_000;
 
 // Sites that never contain venue facts we can read (or forbid scraping).
 export const SKIP_HOSTS =
   /(^|\.)(facebook\.com|fb\.com|fb\.me|instagram\.com|twitter\.com|x\.com|tiktok\.com|linktr\.ee|wa\.me|whatsapp\.com|google\.[a-z.]+|goo\.gl|g\.page|maps\.app\.goo\.gl|tripadvisor\.[a-z.]+|yelp\.[a-z.]+|foursquare\.com|booking\.com|airbnb\.[a-z.]+|youtube\.com|line\.me|vk\.com|t\.me|ubereats\.com|deliveroo\.[a-z.]+|wolt\.com|grab\.com|linkedin\.com)$/i;
-
-export function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
 
 export interface Fact<T = unknown> {
   value: T;

@@ -1,27 +1,26 @@
 // Looks up new place suggestions in OpenStreetMap so someone on site only has to type a name.
 // With a GPS fix: named venues around the position (QLever, Overpass as fallback), matched by name; without one
-// (or no match): a name search near the city (Photon, then QLever, then Nominatim). The match brings the OSM id (so the city
-// crawler does not create a duplicate later), address, website, opening hours, phone and the
+// (or no match): a name search near the city, and if that finds nothing the street address (address.ts).
+// The match brings the OSM id (so the city crawler does not create a duplicate later), address, website, opening hours, phone and the
 // tagged Wi‑Fi / seating / wheelchair facts. When the venue has no address tags, the position is
-// reverse geocoded (nearest OSM address via QLever, then Photon / Nominatim), which the place page
-// then shows as unconfirmed. Photon and Nominatim refuse many cloud IPs, so QLever comes first where it can.
+// reverse geocoded (nearest OSM address), which the place page then shows as unconfirmed.
+// Everything runs on QLever: Photon and Nominatim answer this function with 403 and were removed.
 // save_suggestion_research only fills empty, unlocked fields of the published place; a new
 // website is queued for enrich-places, which reads the venue's own site.
 // Started by an insert trigger on place_suggestions (pg_net) and every 2 minutes by pg_cron while
 // suggestions are waiting. Deployed with verify_jwt = false; callers send the crawler secret.
 //
-// Data: © OpenStreetMap contributors, ODbL 1.0. Nominatim usage policy: max 1 request per second.
+// Data: © OpenStreetMap contributors, ODbL 1.0.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { json, USER_AGENT } from '../_shared/web.ts';
+import { json, USER_AGENT } from '../_shared/http.ts';
+import { parseAddress, pickAddressPoint, pickWithoutGps } from './address.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const START_BUDGET_MS = 60_000;
 const QLEVER_ENDPOINT = 'https://qlever.dev/api/osm-planet';
 const OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const NOMINATIM = 'https://nominatim.openstreetmap.org';
-const PHOTON = 'https://photon.komoot.io';
 const MIN_NAME_SCORE = 0.6;
 
 interface Suggestion {
@@ -47,7 +46,7 @@ interface Candidate {
   lat: number;
   lng: number;
   tags: Record<string, string>;
-  source: 'osm' | 'osm_search' | 'photon' | 'nominatim';
+  source: 'osm' | 'osm_search';
 }
 
 type Research = Record<string, unknown>;
@@ -60,16 +59,6 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
   } finally {
     clearTimeout(timer);
   }
-}
-
-let lastNominatim = 0;
-async function nominatim(path: string): Promise<unknown> {
-  const wait = lastNominatim + 1100 - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastNominatim = Date.now();
-  const res = await fetchWithTimeout(`${NOMINATIM}${path}`, { headers: { 'Accept-Language': 'en' } }, 10_000);
-  if (!res.ok) throw new Error(`nominatim: ${res.status} ${(await res.text().catch(() => '')).slice(0, 120)}`);
-  return res.json();
 }
 
 // ---------------------------------------------------------------------------
@@ -154,57 +143,63 @@ SELECT ?osm ?wkt ?key ?val WHERE {
   ?osm ?key ?val .
   FILTER(STRSTARTS(STR(?key), "${KEY_PREFIX}"))
 }`;
-  const res = await fetchWithTimeout(
-    QLEVER_ENDPOINT,
-    {
-      method: 'POST',
-      headers: { Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `query=${encodeURIComponent(query)}`,
-    },
-    25_000,
-  );
-  if (!res.ok) throw new Error(`qlever: ${res.status}`);
-  const body = (await res.json()) as {
-    results?: { bindings?: { osm: { value: string }; wkt: { value: string }; key: { value: string }; val: { value: string } }[] };
-  };
-  const bindings = body.results?.bindings;
-  if (!bindings) throw new Error('qlever: malformed response');
+  const bindings = await qlever(query);
   const byId = new Map<string, Candidate>();
   for (const b of bindings) {
-    let el = byId.get(b.osm.value);
+    let el = byId.get(b.osm!.value);
     if (!el) {
-      const m = b.osm.value.match(/\/(node|way|relation)\/(\d+)$/);
-      const center = wktCenter(b.wkt.value);
+      const m = b.osm!.value.match(/\/(node|way|relation)\/(\d+)$/);
+      const center = wktCenter(b.wkt!.value);
       if (!m || !center) continue;
       el = { osm_type: m[1] as Candidate['osm_type'], osm_id: Number(m[2]), name: '', ...center, tags: {}, source: 'osm' };
-      byId.set(b.osm.value, el);
+      byId.set(b.osm!.value, el);
     }
-    el.tags[b.key.value.slice(KEY_PREFIX.length)] = b.val.value;
+    el.tags[b.key!.value.slice(KEY_PREFIX.length)] = b.val!.value;
   }
   return [...byId.values()].flatMap((c) => (c.tags.name ? [{ ...c, name: c.tags.name }] : []));
 }
 
-async function qlever(query: string, timeoutMs = 25_000): Promise<Record<string, { value: string }>[]> {
-  const res = await fetchWithTimeout(
-    QLEVER_ENDPOINT,
-    {
-      method: 'POST',
-      headers: { Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `query=${encodeURIComponent(query)}`,
-    },
-    timeoutMs,
-  );
-  if (!res.ok) throw new Error(`qlever: ${res.status}`);
-  const bindings = ((await res.json()) as { results?: { bindings?: Record<string, { value: string }>[] } }).results?.bindings;
-  if (!bindings) throw new Error('qlever: malformed response');
-  return bindings;
+type Binding = Record<string, { value: string }>;
+
+/** Pauses before asking again when QLever answers 429 (too many requests). */
+const QLEVER_RETRY_MS = [2_000, 6_000];
+
+async function qlever(query: string, timeoutMs = 25_000): Promise<Binding[]> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchWithTimeout(
+      QLEVER_ENDPOINT,
+      {
+        method: 'POST',
+        headers: { Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `query=${encodeURIComponent(query)}`,
+      },
+      timeoutMs,
+    );
+    const pause = QLEVER_RETRY_MS[attempt];
+    if (res.status === 429 && pause !== undefined) {
+      await res.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      continue;
+    }
+    if (!res.ok) throw new Error(`qlever: ${res.status}`);
+    const bindings = ((await res.json()) as { results?: { bindings?: Binding[] } }).results?.bindings;
+    if (!bindings) throw new Error('qlever: malformed response');
+    return bindings;
+  }
 }
 
 const SPARQL_PREFIXES = `PREFIX osmkey: <${KEY_PREFIX}>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX geof: <http://www.opengis.net/def/function/geosparql/>`;
 
-/** Nearest OSM object with a street address: reverse geocoding without Nominatim. */
+function formatAddress(road?: string, number?: string, postcode?: string, town?: string): string | null {
+  if (!road) return null;
+  const street = [road, number].filter(Boolean).join(' ');
+  const place = [postcode, town].filter(Boolean).join(' ');
+  return [street, place].filter(Boolean).join(', ');
+}
+
+/** Nearest OSM object with a street address: reverse geocoding. */
 async function qleverNearestAddress(lat: number, lng: number, fallbackTown: string | null): Promise<string | null> {
   const rows = await qlever(`${SPARQL_PREFIXES}
 SELECT ?wkt ?street ?num ?pc ?city WHERE {
@@ -217,7 +212,7 @@ SELECT ?wkt ?street ?num ?pc ?city WHERE {
 }`);
   const ranked = rows
     .flatMap((r) => {
-      const c = wktCenter(r.wkt.value);
+      const c = wktCenter(r.wkt!.value);
       return c ? [{ r, d: distanceM(lat, lng, c.lat, c.lng) }] : [];
     })
     .sort((a, b) => a.d - b.d);
@@ -252,11 +247,32 @@ SELECT ?osm ?wkt ?n WHERE {
   FILTER(REGEX(?n, ${JSON.stringify(word)}, "i"))
 }`);
   return rows.flatMap((r) => {
-    const m = r.osm.value.match(/\/(node|way|relation)\/(\d+)$/);
-    const c = wktCenter(r.wkt.value);
+    const m = r.osm!.value.match(/\/(node|way|relation)\/(\d+)$/);
+    const c = wktCenter(r.wkt!.value);
     if (!m || !c) return [];
-    return [{ osm_type: m[1] as Candidate['osm_type'], osm_id: Number(m[2]), name: r.n.value, ...c, tags: { name: r.n.value }, source: 'osm_search' as const }];
+    return [{ osm_type: m[1] as Candidate['osm_type'], osm_id: Number(m[2]), name: r.n!.value, ...c, tags: { name: r.n!.value }, source: 'osm_search' as const }];
   });
+}
+
+/** Where the suggestion's street address is, when OSM knows it. Not the venue itself, so it carries no OSM id. */
+async function qleverAddressPoint(s: Suggestion): Promise<{ lat: number; lng: number } | null> {
+  const parsed = parseAddress(s.address);
+  if (!parsed || s.city_lat === null || s.city_lng === null) return null;
+  const rows = await qlever(`${SPARQL_PREFIXES}
+SELECT ?wkt ?street ?pc ?city WHERE {
+  VALUES ?num { ${parsed.numbers.map((n) => JSON.stringify(n)).join(' ')} }
+  ?osm osmkey:addr:housenumber ?num .
+  ?osm osmkey:addr:street ?street .
+  ?osm geo:hasGeometry/geo:asWKT ?wkt .
+  FILTER(geof:distance(?wkt, "POINT(${s.city_lng} ${s.city_lat})"^^geo:wktLiteral) < 15)
+  OPTIONAL { ?osm osmkey:addr:postcode ?pc }
+  OPTIONAL { ?osm osmkey:addr:city ?city }
+}`);
+  const points = rows.flatMap((r) => {
+    const c = wktCenter(r.wkt!.value);
+    return c ? [{ ...c, street: r.street!.value, postcode: r.pc?.value, city: r.city?.value }] : [];
+  });
+  return pickAddressPoint(parsed, s.city_name, points);
 }
 
 async function osmAround(lat: number, lng: number, radiusM: number): Promise<Candidate[]> {
@@ -304,129 +320,6 @@ out center tags 200;`;
     }
   }
   throw new Error(lastError);
-}
-
-interface NominatimPlace {
-  osm_type?: string;
-  osm_id?: number;
-  lat?: string;
-  lon?: string;
-  name?: string;
-  display_name?: string;
-  address?: Record<string, string>;
-  extratags?: Record<string, string> | null;
-}
-
-async function nominatimSearch(s: Suggestion): Promise<Candidate[]> {
-  const where = s.city_name ?? s.city_text;
-  const q = [s.name, s.address, where].filter(Boolean).join(', ');
-  const params = new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', extratags: '1', limit: '5' });
-  if (s.country_code) params.set('countrycodes', s.country_code.toLowerCase());
-  if (s.city_lat !== null && s.city_lng !== null) {
-    params.set('viewbox', `${s.city_lng - 0.4},${s.city_lat + 0.3},${s.city_lng + 0.4},${s.city_lat - 0.3}`);
-    params.set('bounded', '1');
-  }
-  const rows = (await nominatim(`/search?${params}`)) as NominatimPlace[];
-  return rows.flatMap((r) => {
-    const type = r.osm_type as Candidate['osm_type'];
-    if (!['node', 'way', 'relation'].includes(type) || !r.osm_id || !r.lat || !r.lon) return [];
-    const name = r.name || r.display_name?.split(',')[0] || '';
-    if (!name) return [];
-    const tags: Record<string, string> = { ...(r.extratags ?? {}), name };
-    const a = r.address ?? {};
-    if (a.road) tags['addr:street'] = a.road;
-    if (a.house_number) tags['addr:housenumber'] = a.house_number;
-    if (a.postcode) tags['addr:postcode'] = a.postcode;
-    const town = a.city ?? a.town ?? a.village ?? a.municipality;
-    if (town) tags['addr:city'] = town;
-    return [{ osm_type: type, osm_id: r.osm_id, name, lat: Number(r.lat), lng: Number(r.lon), tags, source: 'nominatim' as const }];
-  });
-}
-
-async function nominatimReverse(lat: number, lng: number): Promise<string | null> {
-  const params = new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', addressdetails: '1', zoom: '18' });
-  const r = (await nominatim(`/reverse?${params}`)) as NominatimPlace & { error?: string };
-  if (r.error) throw new Error(`nominatim: ${r.error}`);
-  const a = r.address ?? {};
-  return formatAddress(a.road, a.house_number, a.postcode, a.city ?? a.town ?? a.village ?? a.municipality);
-}
-
-function formatAddress(road?: string, number?: string, postcode?: string, town?: string): string | null {
-  if (!road) return null;
-  const street = [road, number].filter(Boolean).join(' ');
-  const place = [postcode, town].filter(Boolean).join(' ');
-  return [street, place].filter(Boolean).join(', ');
-}
-
-// Photon (komoot): OSM search and reverse geocoding.
-interface PhotonFeature {
-  properties: Record<string, string | number | undefined>;
-  geometry: { coordinates: [number, number] };
-}
-
-const PHOTON_TYPE: Record<string, Candidate['osm_type']> = { N: 'node', W: 'way', R: 'relation' };
-
-async function photon(path: string): Promise<PhotonFeature[]> {
-  const res = await fetchWithTimeout(`${PHOTON}${path}`, {}, 10_000);
-  if (!res.ok) throw new Error(`photon: ${res.status}`);
-  return ((await res.json()) as { features?: PhotonFeature[] }).features ?? [];
-}
-
-function photonAddress(p: PhotonFeature['properties']): string | null {
-  const str = (k: string) => (typeof p[k] === 'string' ? (p[k] as string) : undefined);
-  return formatAddress(str('street'), str('housenumber'), str('postcode'), str('city') ?? str('town') ?? str('village'));
-}
-
-async function photonSearch(s: Suggestion): Promise<Candidate[]> {
-  const params = new URLSearchParams({ q: [s.name, s.address, s.city_name ?? s.city_text].filter(Boolean).join(' '), limit: '8' });
-  const biasLat = s.lat ?? s.city_lat;
-  const biasLng = s.lng ?? s.city_lng;
-  if (biasLat !== null && biasLng !== null) {
-    params.set('lat', String(biasLat));
-    params.set('lon', String(biasLng));
-  }
-  const features = await photon(`/api?${params}`);
-  return features.flatMap((f) => {
-    const p = f.properties;
-    const type = PHOTON_TYPE[String(p.osm_type)];
-    const name = typeof p.name === 'string' ? p.name : '';
-    if (!type || typeof p.osm_id !== 'number' || !name) return [];
-    if (s.country_code && p.countrycode && String(p.countrycode).toUpperCase() !== s.country_code.toUpperCase()) return [];
-    const [lng, lat] = f.geometry.coordinates;
-    if (s.city_lat !== null && s.city_lng !== null && distanceM(s.city_lat, s.city_lng, lat, lng) > 40_000) return [];
-    const tags: Record<string, string> = { name };
-    if (typeof p.osm_key === 'string' && typeof p.osm_value === 'string') tags[p.osm_key] = p.osm_value;
-    return [{ osm_type: type, osm_id: p.osm_id, name, lat, lng, tags, source: 'photon' as const }];
-  });
-}
-
-/** The street address nearest to a point (or of the matched venue when Photon knows it by id). */
-async function reverseAddress(lat: number, lng: number, osm: { type: string; id: number } | null, town: string | null): Promise<string | null> {
-  const errors: string[] = [];
-  try {
-    const addr = await qleverNearestAddress(lat, lng, town);
-    if (addr) return addr;
-  } catch (e) {
-    errors.push(e instanceof Error ? e.message : String(e));
-  }
-  try {
-    const features = await photon(`/reverse?lat=${lat}&lon=${lng}&limit=5`);
-    const own = osm ? features.find((f) => PHOTON_TYPE[String(f.properties.osm_type)] === osm.type && f.properties.osm_id === osm.id) : undefined;
-    for (const f of own ? [own, ...features] : features) {
-      const addr = photonAddress(f.properties);
-      if (addr) return addr;
-    }
-  } catch (e) {
-    errors.push(e instanceof Error ? e.message : String(e));
-  }
-  try {
-    const addr = await nominatimReverse(lat, lng);
-    if (addr) return addr;
-  } catch (e) {
-    errors.push(e instanceof Error ? e.message : String(e));
-  }
-  if (errors.length) throw new Error(errors.join('; '));
-  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -486,18 +379,17 @@ export async function research(s: Suggestion): Promise<{ status: 'done' | 'no_ma
   let candidates: Candidate[] = [];
   let radius: number | null = null;
   const searchErrors: string[] = [];
+  const failed = (e: unknown) => {
+    searchErrors.push(e instanceof Error ? e.message : String(e));
+    return null;
+  };
+  const point = hasGps ? null : await qleverAddressPoint(s).catch(failed);
   if (hasGps) {
     radius = Math.min(300, Math.max(80, Math.round((s.accuracy_m ?? 50) * 2)));
     candidates = await osmAround(s.lat!, s.lng!, radius);
   }
   if (!candidates.some((c) => nameScore(s.name, c.name) >= MIN_NAME_SCORE)) {
-    const failed = (e: unknown) => {
-      searchErrors.push(e instanceof Error ? e.message : String(e));
-      return [] as Candidate[];
-    };
-    let found = await photonSearch(s).catch(failed);
-    if (!found.some((c) => nameScore(s.name, c.name) >= MIN_NAME_SCORE)) found = await qleverNameSearch(s).catch(failed);
-    if (!found.length) found = await nominatimSearch(s).catch(failed);
+    const found = (await qleverNameSearch(s).catch(failed)) ?? [];
     // A search hit far from where the suggester stood is a different branch of the same chain.
     candidates.push(...(hasGps ? found.filter((c) => distanceM(s.lat!, s.lng!, c.lat, c.lng) <= 500) : found));
   }
@@ -506,13 +398,17 @@ export async function research(s: Suggestion): Promise<{ status: 'done' | 'no_ma
     .map((c) => ({ c, score: nameScore(s.name, c.name), d: hasGps ? distanceM(s.lat!, s.lng!, c.lat, c.lng) : null }))
     .filter((x) => x.score >= MIN_NAME_SCORE)
     .sort((a, b) => b.score - a.score || (a.d ?? 0) - (b.d ?? 0));
-  const best = ranked[0];
+  // Without a GPS fix a chain has several equally good hits in town; the address decides, and without one none does.
+  const best = hasGps ? ranked[0] : pickWithoutGps(ranked.map((x) => ({ ...x, lat: x.c.lat, lng: x.c.lng })), point);
   // Search hits only carry name and type: read the element's full tags from OSM.
-  if (best && (best.c.source === 'photon' || best.c.source === 'osm_search')) {
+  if (best && best.c.source === 'osm_search') {
     const full = await osmAround(best.c.lat, best.c.lng, 40).catch(() => [] as Candidate[]);
     const same = full.find((c) => c.osm_type === best.c.osm_type && c.osm_id === best.c.osm_id);
     if (same) best.c.tags = { ...same.tags, ...best.c.tags };
   }
+
+  // Nothing found because the search itself failed: throw, so the suggestion is tried again later.
+  if (!hasGps && !best && !point && searchErrors.length) throw new Error(searchErrors.join('; '));
 
   const out: Research = { checked_at: new Date().toISOString(), search_radius_m: radius, candidates_seen: candidates.length };
   if (searchErrors.length && !best) out.search_errors = searchErrors.map((e) => e.slice(0, 200));
@@ -536,12 +432,13 @@ export async function research(s: Suggestion): Promise<{ status: 'done' | 'no_ma
       .slice(0, 8);
   }
 
-  if (!out.address) {
+  if (!best && point) Object.assign(out, { lat: point.lat, lng: point.lng, point_source: 'address' });
+
+  if (!out.address && !out.point_source) {
     const lat = (out.lat as number | undefined) ?? s.lat;
     const lng = (out.lng as number | undefined) ?? s.lng;
     if (lat !== null && lng !== null) {
-      const osm = best ? { type: best.c.osm_type, id: best.c.osm_id } : null;
-      const addr = await reverseAddress(lat, lng, osm, s.city_name).catch((e) => {
+      const addr = await qleverNearestAddress(lat, lng, s.city_name).catch((e) => {
         out.address_error = e instanceof Error ? e.message : String(e);
         return null;
       });
@@ -552,7 +449,7 @@ export async function research(s: Suggestion): Promise<{ status: 'done' | 'no_ma
     }
   }
 
-  return { status: best || out.address ? 'done' : 'no_match', research: out };
+  return { status: best || out.address || out.point_source ? 'done' : 'no_match', research: out };
 }
 
 async function researchOne(sb: SupabaseClient, s: Suggestion) {
@@ -582,8 +479,10 @@ if (import.meta.main) Deno.serve(async (req) => {
     if (error) return json({ error: error.message, results }, 500);
     const batch = (data as Suggestion[] | null) ?? [];
     if (!batch.length) break;
-    // Sequential: Nominatim allows one request per second.
+    // Sequential, to go easy on QLever.
     for (const s of batch) results.push(await researchOne(sb, s));
+    // A failed lookup goes back to pending: leave it to the next cron run instead of using up its attempts now.
+    if (results.some((r) => r.status === 'error')) break;
   }
   return json({ ok: true, processed: results.length, ms: Date.now() - started, results });
 });

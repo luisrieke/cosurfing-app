@@ -192,7 +192,7 @@ function SuggestionFindings({ s, photoUrls }: { s: PlaceSuggestion; photoUrls: M
   if (r?.matched) {
     lines.push(`OSM match: ${r.osm_name} (${r.osm_type}/${r.osm_id}${r.distance_m != null ? `, ${r.distance_m} m away` : ''})`);
   } else if (s.research_status === 'done' || s.research_status === 'no_match') {
-    lines.push('No OpenStreetMap match');
+    lines.push(r?.point_source === 'address' ? 'No OpenStreetMap match; position taken from the address' : 'No OpenStreetMap match');
   }
   if (r?.address) lines.push(`Address: ${r.address}${r.address_source === 'reverse' ? ' (nearest address, unconfirmed)' : ''}`);
   if (r?.website) lines.push(`Website: ${r.website}`);
