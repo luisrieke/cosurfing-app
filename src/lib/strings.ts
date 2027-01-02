@@ -1895,7 +1895,7 @@ export const strings = {
     retreat: 'Retreat',
     openPlace: 'Open place',
     photoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
-    signInToRead: 'Sign up free to read this review and see who posted it.',
+    signInToRead: 'Sign up free to read this review.',
     signUp: 'Sign up free',
     speedTest: (kind: string | null) => (kind === 'mobile' ? 'Mobile speed test' : 'Wi‑Fi speed test'),
     speedValues: (down: string, up: string, ping: number | null) =>
