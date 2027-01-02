@@ -95,6 +95,8 @@ import type {
   RankedPlace,
   RankingFilters,
   ReviewInput,
+  ReviewInvitee,
+  ReviewInviteResult,
   ReviewSource,
   ReviewUnlockQuota,
   SearchArea,
@@ -886,6 +888,23 @@ export async function searchTripInvitees(tripId: string, q: string, limit = 20):
   const { data, error } = await requireSupabase().rpc('search_trip_invitees', { p_trip: tripId, p_q: q, p_limit: limit });
   throwIf(error);
   return (data ?? []) as TripInvitee[];
+}
+
+/**
+ * Members to ask for a review of a place you reviewed: your connections without a search term,
+ * members by name with one. Fails with `not_reviewed` when you have no live or pending review.
+ */
+export async function searchReviewInvitees(placeId: string, q: string, limit = 30): Promise<ReviewInvitee[]> {
+  const { data, error } = await requireSupabase().rpc('search_review_invitees', { p_place: placeId, p_q: q, p_limit: limit });
+  throwIf(error);
+  return (data ?? []) as ReviewInvitee[];
+}
+
+/** Emails each member a request to review the place; one result per member (see invite_to_review). */
+export async function inviteToReview(placeId: string, userIds: string[]): Promise<{ user_id: string; result: ReviewInviteResult }[]> {
+  const { data, error } = await requireSupabase().rpc('invite_to_review', { p_place: placeId, p_users: userIds });
+  throwIf(error);
+  return (data ?? []) as { user_id: string; result: ReviewInviteResult }[];
 }
 
 /** Returns the trip's id (the new one when creating). */
@@ -1680,7 +1699,7 @@ export async function updateProfile(
 }
 
 /** Email types a member can turn off one by one; 'all' is off while every email is paused. */
-export type EmailPreferenceKind = 'all' | 'new_follower' | 'trip_invite' | 'review_live' | 'visit_prompt' | 'impact_digest';
+export type EmailPreferenceKind = 'all' | 'new_follower' | 'trip_invite' | 'review_invite' | 'review_live' | 'visit_prompt' | 'impact_digest';
 
 export async function getEmailPreferences(): Promise<Record<EmailPreferenceKind, boolean>> {
   const { data, error } = await requireSupabase().rpc('get_email_preferences');
@@ -1689,6 +1708,7 @@ export async function getEmailPreferences(): Promise<Record<EmailPreferenceKind,
     all: true,
     new_follower: true,
     trip_invite: true,
+    review_invite: true,
     review_live: true,
     visit_prompt: false,
     impact_digest: false,
