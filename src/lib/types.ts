@@ -730,6 +730,25 @@ export interface TripJoinPreview {
   used: boolean;
 }
 
+export interface ReviewInvitee {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  /** The viewer follows them or they follow the viewer. */
+  connected: boolean;
+  /** 'reviewed': they reviewed the place; 'invited': the viewer already asked them. */
+  status: 'reviewed' | 'invited' | null;
+}
+
+export type ReviewInviteResult =
+  | 'invited'
+  | 'already_invited'
+  | 'already_reviewed'
+  | 'invalid_user'
+  | 'place_limit'
+  | 'rate_limited'
+  | 'recipient_limit';
+
 export interface TripInvitee {
   id: string;
   display_name: string;

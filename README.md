@@ -34,7 +34,11 @@ app/                     Expo Router routes
                          + invite links: after a review (and on the place page once reviewed) members share
                          /place/<slug>/invite/<their id> to their group chat (share sheet or WhatsApp); it opens
                          "<first name> invited you to review <place>" with a link preview to match (seo.ts) and
-                         reviews started there are saved with source 'invite'
+                         reviews started there are saved with source 'invite'. The same sheet lets them pick members
+                         on Cosurfing (people they follow or who follow them, anyone by name), who get an email
+                         "<name> asked you to review <place>" with a link to the review form (public.review_invites,
+                         search_review_invitees, invite_to_review; at most 20 per place and sender, 50 a day per
+                         sender, 3 a day per recipient; email type 'review_invite' in /account/emails)
   feed.tsx               Community feed: new photos, reviews, retreat reviews and speed tests from members, newest
                          first; one post per member, place (or retreat) and day (get_feed). Signed-out visitors see
                          anonymous posts without texts or speed tests, like on place pages. Signed-in members land
