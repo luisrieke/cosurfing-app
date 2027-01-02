@@ -1,0 +1,187 @@
+{
+  "places": [
+    {
+      "slug": "comwell-aarhus",
+      "name": "Comwell Aarhus",
+      "category": "hotel",
+      "address": "Værkmestergade 2, 8000 Aarhus C",
+      "lat": 56.15033894,
+      "lng": 10.20920634,
+      "website": "https://www.comwell.com/en/hotels/comwell-hotel-aarhus",
+      "description": "Design hotel in a tower beside the railway with an open Co-Work area in its public spaces. Anyone can sit down and work there for free, with plenty of power outlets, coffee, tea and iced water.",
+      "wifi": "yes",
+      "access": "open",
+      "access_note": "Co-Work is free for everyone on weekdays from 7:30 to 18:00.",
+      "non_guest_work": "yes",
+      "non_guest_note": "Free Co-Work area with coffee, tea and water, Mon-Fri 7:30-18:00.",
+      "osm_type": "way",
+      "osm_id": 257154279,
+      "sources": [
+        "https://www.comwell.com/en/hotels/comwell-hotel-aarhus",
+        "https://www.comwell.com/en/news/comwell-s-co-work-creates-life-and-buzz-05032024"
+      ],
+      "checked_on": "2027-01-02"
+    },
+    {
+      "slug": "scandic-aarhus-city",
+      "name": "Scandic Aarhus City",
+      "category": "hotel",
+      "address": "Østergade 10, 8000 Aarhus C",
+      "lat": 56.15395714,
+      "lng": 10.20524145,
+      "website": "https://www.scandichotels.com/en/hotels/scandic-aarhus-city",
+      "description": "Hotel just off the Strøget shopping street with a lobby bar, a coffee shop and a 24-hour shop.",
+      "wifi": "yes",
+      "access": "registration",
+      "access_note": "Coworking day pass 150 DKK, or 250 DKK with breakfast, bought at the reception. Coffee, tea, Wi-Fi and printing included. Free for hotel guests.",
+      "non_guest_work": "yes",
+      "non_guest_note": "Scandic sells a coworking day pass for its lobby at all hotels.",
+      "day_pass_eur": 20.11,
+      "osm_type": "way",
+      "osm_id": 107205208,
+      "sources": [
+        "https://www.scandichotels.com/en/about/flexible-coworking-space",
+        "https://www.scandichotels.com/en/hotels/scandic-aarhus-city"
+      ],
+      "checked_on": "2027-01-02"
+    },
+    {
+      "slug": "scandic-the-mayor-aarhus",
+      "name": "Scandic The Mayor",
+      "category": "hotel",
+      "address": "Banegårdspladsen 14, 8000 Aarhus C",
+      "lat": 56.1508323,
+      "lng": 10.2027561,
+      "website": "https://www.scandichotels.com/en/hotels/scandic-the-mayor",
+      "description": "Hotel opposite the main station with a renovated lobby and bar reception that looks out on the City Hall Park.",
+      "wifi": "yes",
+      "access": "registration",
+      "access_note": "Coworking day pass 150 DKK, or 250 DKK with breakfast, bought at the reception. Coffee, tea, Wi-Fi and printing included. Free for hotel guests.",
+      "non_guest_work": "yes",
+      "non_guest_note": "Scandic sells a coworking day pass for its lobby at all hotels.",
+      "day_pass_eur": 20.11,
+      "osm_type": "node",
+      "osm_id": 646729676,
+      "sources": [
+        "https://www.scandichotels.com/en/about/flexible-coworking-space",
+        "https://www.scandichotels.com/en/hotels/scandic-the-mayor"
+      ],
+      "checked_on": "2027-01-02"
+    },
+    {
+      "slug": "scandic-aarhus-vest",
+      "name": "Scandic Aarhus Vest",
+      "category": "hotel",
+      "address": "Rytoften 3, 8210 Aarhus V",
+      "lat": 56.16665882,
+      "lng": 10.15159029,
+      "website": "https://www.scandichotels.com/en/hotels/scandic-aarhus-vest",
+      "description": "Conference hotel by the ring road, 4 km west of the centre, with a coffee shop, an outdoor terrace and free parking.",
+      "wifi": "yes",
+      "access": "registration",
+      "access_note": "Coworking day pass 150 DKK, or 250 DKK with breakfast, bought at the reception. Coffee, tea, Wi-Fi and printing included. Free for hotel guests.",
+      "non_guest_work": "yes",
+      "non_guest_note": "Scandic sells a coworking day pass for its lobby at all hotels.",
+      "day_pass_eur": 20.11,
+      "osm_type": "relation",
+      "osm_id": 20361126,
+      "sources": [
+        "https://www.scandichotels.com/en/about/flexible-coworking-space",
+        "https://www.scandichotels.com/en/hotels/scandic-aarhus-vest"
+      ],
+      "checked_on": "2027-01-02"
+    },
+    {
+      "slug": "roberta-s-society-aarhus",
+      "name": "Roberta’s Society",
+      "category": "hotel",
+      "address": "Møllegade 3A, 8000 Aarhus C",
+      "lat": 56.1566086,
+      "lng": 10.2002399,
+      "website": "https://robertassociety.com/",
+      "description": "Hostel with free Wi-Fi and a lobby bar that is open to the public. A separate workspace has been announced but was not open yet in January 2027.",
+      "wifi": "yes",
+      "osm_type": "node",
+      "osm_id": 12626071449,
+      "sources": [
+        "https://robertassociety.com/",
+        "https://robertassociety.com/the-view-workspace/"
+      ],
+      "checked_on": "2027-01-02"
+    }
+  ],
+  "archive": [
+    {
+      "slug": "company-house-1-cafe-aarhus",
+      "reason": "staff canteen run by Eurest"
+    },
+    {
+      "slug": "kantinen-ved-arhus-akademi-aarhus",
+      "reason": "school canteen"
+    },
+    {
+      "slug": "cafeen-1900-tennis-aarhus",
+      "reason": "tennis club cafeteria"
+    },
+    {
+      "slug": "cafe-vif-en-aarhus",
+      "reason": "sports club cafeteria (Viby Idrætsforening)"
+    },
+    {
+      "slug": "cafe-fredensvang-aarhus",
+      "reason": "football club cafeteria (AGF 1880)"
+    },
+    {
+      "slug": "tst-cafe-aarhus",
+      "reason": "sports club cafeteria, its page is gone"
+    },
+    {
+      "slug": "aarhus-bowling-cafeteria-aarhus",
+      "reason": "bowling hall cafeteria"
+    },
+    {
+      "slug": "vin-danmark-aarhus",
+      "reason": "wine merchant"
+    },
+    {
+      "slug": "charm-aarhus",
+      "reason": "sushi restaurant"
+    },
+    {
+      "slug": "shared-beauty-aarhus",
+      "reason": "beauty shop"
+    },
+    {
+      "slug": "fars-cafe-aarhus",
+      "reason": "Greek grill and pizza restaurant"
+    },
+    {
+      "slug": "cafe-road-house-aarhus",
+      "reason": "pizza and burger take-away"
+    },
+    {
+      "slug": "mustang-sally-s-klub-aarhus",
+      "reason": "American-style diner club, open evenings"
+    },
+    {
+      "slug": "cafe-stoj-aarhus",
+      "reason": "closed, now Resonans Bistro"
+    },
+    {
+      "slug": "kaffehjornet-21-aarhus-14280828306",
+      "reason": "second OSM node of the same café"
+    },
+    {
+      "slug": "badcafe-aarhus-4190296170",
+      "reason": "second OSM node of the same café boat"
+    },
+    {
+      "slug": "guestapart-aarhus-aarhus",
+      "reason": "apartment hotel without a shared workspace, auto-published on false signals"
+    },
+    {
+      "slug": "sabro-bibliotek-aarhus",
+      "reason": "second OSM node of the same library"
+    }
+  ]
+}
