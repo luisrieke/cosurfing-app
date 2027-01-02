@@ -19,6 +19,7 @@ import {
   type RetreatReview,
   type RetreatReviewInput,
 } from './retreats';
+import { blocksChanged } from './blocksChanged';
 import { collectionsChanged } from './collectionsChanged';
 import { pickStars, type ReviewStars } from './reviewStars';
 import { strings } from './strings';
@@ -1267,6 +1268,38 @@ export async function setFollow(userId: string, follow: boolean): Promise<{ foll
   return { following: Boolean(row?.following), follower_count: Number(row?.follower_count ?? 0) };
 }
 
+/** Blocks or unblocks a member. Their content disappears for the caller, and both stop following each other. */
+export async function setUserBlock(userId: string, blocked: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_user_block', { p_user: userId, p_blocked: blocked });
+  throwIf(error);
+  blocksChanged();
+}
+
+/** Whether the viewer blocked this member. */
+export async function isUserBlocked(viewerId: string, userId: string): Promise<boolean> {
+  const { data, error } = await requireSupabase()
+    .from('user_blocks')
+    .select('blocked_id')
+    .eq('blocker_id', viewerId)
+    .eq('blocked_id', userId)
+    .maybeSingle();
+  throwIf(error);
+  return Boolean(data);
+}
+
+export interface BlockedMember {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+  blocked_at: string;
+}
+
+export async function getMyBlocks(): Promise<BlockedMember[]> {
+  const { data, error } = await requireSupabase().rpc('get_my_blocks');
+  throwIf(error);
+  return (data ?? []) as BlockedMember[];
+}
+
 /** A profile's followers or the members it follows; signed-in visitors only. */
 export async function getFollows(userId: string, kind: 'followers' | 'following'): Promise<FollowMember[]> {
   const { data, error } = await requireSupabase().rpc('get_follows', { p_user: userId, p_kind: kind });
@@ -2301,6 +2334,52 @@ export async function adminGetContentReports(): Promise<ContentReport[]> {
   const { data, error } = await requireSupabase().rpc('admin_get_content_reports');
   throwIf(error);
   return (data ?? []) as ContentReport[];
+}
+
+export interface SafetyMember {
+  user_id: string;
+  display_name: string;
+  avatar_path: string | null;
+  email: string | null;
+  blocks_received: number;
+  reports_received: number;
+  /** Reports against this member that ended with the content removed. */
+  reports_upheld: number;
+  blocks_made: number;
+  reports_made: number;
+  reports_made_upheld: number;
+}
+
+export interface SafetyEvent {
+  kind: 'block' | 'report';
+  created_at: string;
+  /** Null for reports from visitors without an account. */
+  actor_id: string | null;
+  actor_name: string | null;
+  /** Null when the reported content has no author (team photos) or the account is gone. */
+  target_id: string | null;
+  target_name: string | null;
+  target_type: ReportTargetType | null;
+  reason: ContentReportReason | null;
+  status: ContentReport['status'] | null;
+}
+
+export interface SafetyStats {
+  blocks: number;
+  reports: number;
+  reports_open: number;
+  reports_removed: number;
+  reports_kept: number;
+  reports_by_guests: number;
+  members: SafetyMember[];
+  events: SafetyEvent[];
+}
+
+/** Blocks and reports of the last `days` days, or of all time with null. */
+export async function adminGetSafetyStats(days: number | null): Promise<SafetyStats> {
+  const { data, error } = await requireSupabase().rpc('admin_get_safety_stats', { p_days: days });
+  throwIf(error);
+  return data as SafetyStats;
 }
 
 export async function adminDecideContentReport(id: string, decision: 'remove' | 'keep', reason: ModerationReason, note?: string): Promise<void> {

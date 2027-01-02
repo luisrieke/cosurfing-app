@@ -1,5 +1,8 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const LOCATION_PERMISSION =
+  'Cosurfing uses your location to show places to work near you and to pin a place you suggest while you are there. It is only used while you use the app.';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Cosurfing',
@@ -54,8 +57,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-location',
       {
-        locationWhenInUsePermission:
-          'Cosurfing uses your location to show places to work near you and to pin a place you suggest while you are there. It is only used while you use the app.',
+        locationWhenInUsePermission: LOCATION_PERMISSION,
+        // Never requested, but expo-location references the API, so Apple expects the texts.
+        locationAlwaysAndWhenInUsePermission: LOCATION_PERMISSION,
+        locationAlwaysPermission: LOCATION_PERMISSION,
+        locationFullAccuracyPermission: LOCATION_PERMISSION,
+        motionUsagePermission: false,
       },
     ],
     [
@@ -63,6 +70,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission: 'Cosurfing needs access to your photos to let you add photos of places.',
         cameraPermission: 'Cosurfing uses the camera so you can take photos of a place while you are there.',
+        microphonePermission: false,
       },
     ],
   ],

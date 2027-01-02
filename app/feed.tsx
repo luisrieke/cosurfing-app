@@ -10,6 +10,7 @@ import { SignupBanner } from '@/components/SignupBanner';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader, SiteHeaderSpacer } from '@/components/SiteHeader';
 import { Button, Chip, EmptyState, ErrorState, Notice, Skeleton, Text } from '@/components/ui';
+import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { usePaged } from '@/hooks/usePaged';
 import { useQuery } from '@/hooks/useQuery';
 import { useSlowConnection } from '@/hooks/useSlowConnection';
@@ -32,8 +33,9 @@ export default function FeedScreen() {
   const scope: FeedScope = user && params.tab !== 'everyone' ? 'following' : 'all';
   const setScope = (next: FeedScope) => router.setParams({ tab: next === 'all' ? 'everyone' : undefined });
   // The feed differs for signed-in members (names, texts, speed tests), so the list reloads on sign-in.
+  const blocks = useBlocksVersion();
   const feed = usePaged<FeedPost>(
-    `feed:${scope}:${user?.id ?? ''}`,
+    `feed:${scope}:${user?.id ?? ''}:${blocks}`,
     (offset, limit) => getFeed(offset, limit, scope),
     PAGE_SIZE,
     isSupabaseConfigured && ready,

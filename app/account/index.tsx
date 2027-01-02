@@ -321,6 +321,12 @@ function AccountScreen() {
         </AdminList>
       </Section>
 
+      <Section title={strings.blocks.listTitle}>
+        <AdminList>
+          <AdminRow icon="slash" title={strings.blocks.listTitle} subtitle={strings.blocks.accountHint} onPress={() => router.push('/account/blocked')} />
+        </AdminList>
+      </Section>
+
       <Section title={strings.account.favorites}>
         {favorites.loading && !favorites.data ? (
           <Skeleton height={56} />

@@ -2,9 +2,11 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { BlockButton } from '@/components/BlockButton';
 import { ReportButton } from '@/components/ReportButton';
 import { ProfileLink, UserAvatar } from '@/components/UserBadge';
 import { Badge, Button, Icon, Input, Notice, Skeleton, Text } from '@/components/ui';
+import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useQuery } from '@/hooks/useQuery';
 import { useAuth } from '@/lib/auth';
 import { COMMENT_MAX_LENGTH } from '@/lib/commentFilter';
@@ -43,7 +45,8 @@ export function PostComments({
   const { user, ready } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const comments = useQuery(`post-comments:${postKey}:${user?.id ?? ''}`, () => getPostComments(postKey), Boolean(user) && ready);
+  const blocks = useBlocksVersion();
+  const comments = useQuery(`post-comments:${postKey}:${user?.id ?? ''}:${blocks}`, () => getPostComments(postKey), Boolean(user) && ready);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,6 +173,7 @@ function CommentRow({ comment: c, ownId, onDelete }: { comment: PostComment; own
             </Pressable>
           ) : null}
           {c.user_id !== ownId && c.status === 'visible' ? <ReportButton type="comment" id={c.id} /> : null}
+          {c.user_id !== ownId ? <BlockButton userId={c.user_id} name={c.display_name} /> : null}
         </View>
       </View>
     </View>
