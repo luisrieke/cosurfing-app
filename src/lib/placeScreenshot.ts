@@ -1,5 +1,5 @@
 /**
- * Facts read from screenshots of a place listing (Google Maps and similar) to fill in the suggest form.
+ * Facts read from screenshots of a place's details (its website, a map app, a listing) to fill in the suggest form.
  * Only facts are taken over (name, address, phone, website, opening hours, a few yes/no details);
  * the screenshot itself is never stored, and photos, reviews, ratings and descriptions are ignored.
  *
