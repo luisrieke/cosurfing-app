@@ -204,17 +204,12 @@ const SHARE_PHOTO_EXPIRES_IN = 30 * 24 * 3600;
 
 /**
  * Link-preview image of a place photo: the 1600px full photo, so WhatsApp & co. get a sharp 1200x630
- * image instead of an upscaled 24px blur preview. Café full photos are for signed-in members
- * (get_place_cards, get_collection), so cafés, and any photo storage refuses to sign, keep the preview.
+ * image instead of an upscaled 24px blur preview. A photo storage refuses to sign keeps the preview.
  */
-async function sharePhotoUrl(
-  api: Api,
-  photo: { preview_path: string; full_path?: string | null } | undefined,
-  category: string | null,
-): Promise<string | null> {
+async function sharePhotoUrl(api: Api, photo: { preview_path: string; full_path?: string | null } | undefined): Promise<string | null> {
   if (!photo) return null;
   const preview = `${Netlify.env.get('EXPO_PUBLIC_SUPABASE_URL')}/storage/v1/object/public/place-previews/${objectPath(photo.preview_path)}`;
-  if (!photo.full_path || category === 'cafe') return preview;
+  if (!photo.full_path) return preview;
   return api.sign('place-photos', photo.full_path, SHARE_PHOTO_EXPIRES_IN).catch(() => preview);
 }
 
@@ -451,7 +446,7 @@ async function placeMeta(api: Api, slug: string): Promise<Meta | null> {
 
 async function placeRowMeta(api: Api, place: PlaceRow): Promise<Meta> {
   const cityName = place.city?.name ?? '';
-  const photo = await sharePhotoUrl(api, place.place_photos[0], place.category);
+  const photo = await sharePhotoUrl(api, place.place_photos[0]);
   return {
     title: cityName ? `${place.name} · ${cityName} · Cosurfing` : `${place.name} · Cosurfing`,
     description:
@@ -695,7 +690,7 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
   const url = `${origin}/collections/${collection.slug}`;
   const coverPlace = places.find((p) => p.cover_preview_path);
   const cover = coverPlace
-    ? await sharePhotoUrl(api, { preview_path: coverPlace.cover_preview_path!, full_path: coverPlace.cover_full_path }, coverPlace.category)
+    ? await sharePhotoUrl(api, { preview_path: coverPlace.cover_preview_path!, full_path: coverPlace.cover_full_path })
     : null;
   const cities = [...new Map(places.map((p) => [p.city_slug, p])).values()];
   const items = places
@@ -757,7 +752,6 @@ async function collectionMeta(api: Api, origin: string, slug: string): Promise<M
 
 interface FeedPostRow {
   place_name: string | null;
-  place_category: string | null;
   city_name: string | null;
   country_name: string | null;
   retreat_name: string | null;
@@ -784,7 +778,7 @@ async function postMeta(api: Api, segment: string): Promise<Meta | null> {
   return {
     title: `${name} on Cosurfing`,
     description,
-    image: await sharePhotoUrl(api, photos[0], post.place_category),
+    image: await sharePhotoUrl(api, photos[0]),
     imageAlt: name,
     noindex: true,
   };
