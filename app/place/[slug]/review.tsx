@@ -13,6 +13,7 @@ import { ScoreBadge } from '@/components/ScoreBadge';
 import { Button, CategoryBadge, Chip, EmptyState, Icon, Input, Notice, ProgressBar, Screen, Skeleton, Text, TopBar } from '@/components/ui';
 import { useFactVoting } from '@/hooks/useFactVoting';
 import { useQuery } from '@/hooks/useQuery';
+import { useStarAutosave } from '@/hooks/useStarAutosave';
 import { useAuth } from '@/lib/auth';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import { workForbidden } from '@/lib/hours';
@@ -48,6 +49,7 @@ import {
   upsertReview,
 } from '@/lib/queries';
 import { factsReward, POINTS, reviewReward } from '@/lib/points';
+import { DETAIL_RATINGS, pickStars, type DetailRatingKey } from '@/lib/reviewStars';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import {
@@ -61,18 +63,6 @@ import {
   type ReviewSource,
   type WebFacts,
 } from '@/lib/types';
-
-type DetailKey = 'wifi_rating' | 'power_rating' | 'quiet_rating' | 'comfort_rating' | 'value_rating' | 'staff_rating' | 'welcome_rating';
-
-const DETAILS: { key: DetailKey; label: string }[] = [
-  { key: 'wifi_rating', label: strings.review.wifi },
-  { key: 'power_rating', label: strings.review.power },
-  { key: 'quiet_rating', label: strings.review.quiet },
-  { key: 'comfort_rating', label: strings.review.comfort },
-  { key: 'value_rating', label: strings.review.value },
-  { key: 'staff_rating', label: strings.review.staff },
-  { key: 'welcome_rating', label: strings.review.welcome },
-];
 
 const EMPTY: ReviewInput = {
   rating: 0,
@@ -246,6 +236,19 @@ function CurrentValueRow({ text, state, onConfirm }: { text: string; state: Conf
   );
 }
 
+function StarSaveStatus({ status }: { status: 'idle' | 'saving' | 'saved' | 'error' }) {
+  if (status !== 'saving' && status !== 'saved') return null;
+  const saved = status === 'saved';
+  return (
+    <View style={styles.starStatus}>
+      {saved ? <Icon name="check" size={14} color={colors.success} /> : null}
+      <Text variant="caption" style={{ color: saved ? colors.success : colors.textMuted }}>
+        {saved ? strings.place.ratingSaved : strings.place.ratingSaving}
+      </Text>
+    </View>
+  );
+}
+
 export default function ReviewRoute() {
   const {
     slug,
@@ -343,6 +346,7 @@ function ReviewScreen({
   const [menuBusy, setMenuBusy] = useState<string | null>(null);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [menuSaved, setMenuSaved] = useState(0);
+  const starAutosave = useStarAutosave(user?.id, place?.id, source);
   // Prefill from the existing review once it has loaded (state adjustment during render, no effect).
   if (!hydrated && mineQuery.data !== undefined) {
     if (own) setForm({ ...EMPTY, ...own, body: own.body ?? '' });
@@ -363,6 +367,12 @@ function ReviewScreen({
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(placeHref(slug, from)));
   const set = <K extends keyof ReviewInput>(key: K, value: ReviewInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  // Stars save on tap; detail stars picked before the overall one go out together with it.
+  const setStar = (key: 'rating' | DetailRatingKey, value: number | null) => {
+    const next = { ...form, [key]: value };
+    setForm(next);
+    if (next.rating >= 1) starAutosave.save(pickStars(next));
+  };
 
   const pendingPhotos = photos.filter((uri) => uploads[uri]?.status !== 'done');
   const failedPhotos = photos.filter((uri) => uploads[uri]?.status === 'failed');
@@ -989,13 +999,19 @@ function ReviewScreen({
               {strings.review.ratingHint}
             </Text>
             <View style={styles.starsRow}>
-              <Stars value={form.rating} size={32} onChange={(v) => set('rating', v)} />
+              <Stars value={form.rating} size={32} onChange={(v) => setStar('rating', v)} />
               {form.rating > 0 ? (
                 <Text variant="small" tone="muted">
                   {form.rating} / 5
                 </Text>
               ) : null}
+              <StarSaveStatus status={starAutosave.status} />
             </View>
+            {starAutosave.status === 'error' ? (
+              <Text variant="caption" tone="danger">
+                {strings.place.ratingSaveError}
+              </Text>
+            ) : null}
           </View>
           <Input
             label={strings.review.bodyLabel}
@@ -1031,7 +1047,7 @@ function ReviewScreen({
             {strings.review.detailsHint}
           </Text>
         </View>
-        {DETAILS.map((d) => (
+        {DETAIL_RATINGS.map((d) => (
           <View key={d.key} style={styles.detailRow}>
             <Text variant="small" style={styles.detailLabel}>
               {d.label}
@@ -1039,7 +1055,7 @@ function ReviewScreen({
             <Stars
               value={form[d.key] ?? 0}
               size={24}
-              onChange={(v) => set(d.key, form[d.key] === v ? null : v)}
+              onChange={(v) => setStar(d.key, form[d.key] === v ? null : v)}
             />
           </View>
         ))}
@@ -1280,6 +1296,12 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     alignSelf: 'flex-start',
+    flexWrap: 'wrap',
+  },
+  starStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   card: {
     gap: spacing.md,

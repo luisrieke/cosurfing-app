@@ -18,6 +18,7 @@ import { PlaceMapPreview } from '@/components/place/PlaceMapPreview';
 import { PlaceQrModal } from '@/components/place/PlaceQrModal';
 import { PlaceOrganizer } from '@/components/place/PlaceOrganizer';
 import { PlaceRetreatReviews, PlaceRetreats } from '@/components/place/PlaceRetreats';
+import { QuickRating } from '@/components/place/QuickRating';
 import {
   DetailRatings,
   FactTable,
@@ -55,6 +56,7 @@ import { useFactVoting } from '@/hooks/useFactVoting';
 import { useNow } from '@/hooks/useNow';
 import { usePlaceAbout } from '@/hooks/usePlaceAbout';
 import { useQuery } from '@/hooks/useQuery';
+import { useStarAutosave } from '@/hooks/useStarAutosave';
 import { useStickySidebar } from '@/hooks/useStickySidebar';
 import { useAuth } from '@/lib/auth';
 import { hasNonGuestAccess } from '@/lib/categories';
@@ -194,6 +196,12 @@ export default function PlaceScreen() {
     () => getCityRanking(place!.city_id, { ...defaultRankingFilters, category: moreCategory }, 6),
     enabled,
   );
+  const refetchStats = statsQuery.refetch;
+  const starAutosave = useStarAutosave(user?.id, place?.id, 'quick', () => {
+    void placeQuery.refetch(true);
+    void reviewsQuery.refetch(true);
+    void refetchStats(true);
+  });
   const evidenceQuery = useQuery(
     `evidence:${place?.id}`,
     () => getPlaceEvidence(place!.id),
@@ -510,14 +518,18 @@ export default function PlaceScreen() {
         </View>
       </View>
       {coliving ? <InquiryButton subject={inquirySubject} hint={false} /> : null}
-      {!forbidden ? (
-        <Button
-          title={ownReview ? strings.place.editReview : strings.place.rateThis}
-          icon="star"
-          variant={coliving ? 'secondary' : 'primary'}
-          onPress={goReview}
-          disabled={!canReview}
-        />
+      {!forbidden && canReview ? (
+        <View style={styles.quickRating}>
+          <QuickRating
+            key={`${place.id}:${user?.id ?? ''}`}
+            placeId={place.id}
+            userId={user?.id ?? null}
+            ownReview={ownReview}
+            autosave={starAutosave}
+            onSignIn={(rating) => requireUser(withFrom(`/place/${slug}/review?rating=${rating}` as const, from))}
+            onWriteReview={goReview}
+          />
+        </View>
       ) : null}
       {!coliving ? <InquiryButton subject={inquirySubject} variant="secondary" hint={false} /> : null}
       <View style={styles.cardActions}>
@@ -1165,6 +1177,7 @@ export default function PlaceScreen() {
         }}
       />
       <Toast message={factVoting.status === 'saved' ? strings.place.hardFactsSavedToast : null} />
+      <Toast message={starAutosave.status === 'saved' ? strings.place.ratingSavedToast : null} />
     </View>
   );
 }
@@ -1270,6 +1283,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  quickRating: {
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   cardActions: {
     flexDirection: 'row',
