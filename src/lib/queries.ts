@@ -2737,9 +2737,10 @@ export async function adminGetCounts(): Promise<{
   outreachOpen: number;
   openTasks: number;
   openChanges: number;
+  openChecks: number;
 }> {
   const sb = requireSupabase();
-  const [s, r, cr, d, v, f, p, cc, c, pub, done, t, ch] = await Promise.all([
+  const [s, r, cr, d, v, f, p, cc, c, pub, done, t, ch, pc] = await Promise.all([
     sb.from('place_suggestions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('place_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').not('kind', 'in', `(${FLAG_KINDS.join(',')})`),
     sb.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
@@ -2759,9 +2760,11 @@ export async function adminGetCounts(): Promise<{
     sb.from('place_outreach').select('place_id, place:places!inner(status)', { count: 'exact', head: true }).eq('stage', 'confirmed').eq('place.status', 'published'),
     sb.from('admin_tasks').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     sb.from('place_change_tasks').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    sb.rpc('admin_place_check_open_count'),
   ]);
   for (const res of [s, r, cr, d, v, f, p, cc, pub, done, t, ch]) throwIf(res.error);
   throwIf(c.error);
+  throwIf(pc.error);
   return {
     suggestions: s.count ?? 0,
     reports: (r.count ?? 0) + (cr.count ?? 0),
@@ -2773,7 +2776,68 @@ export async function adminGetCounts(): Promise<{
     outreachOpen: Math.max(0, (pub.count ?? 0) - (done.count ?? 0)),
     openTasks: t.count ?? 0,
     openChanges: ch.count ?? 0,
+    openChecks: Number(pc.data ?? 0),
   };
+}
+
+export type PlaceCheckChangeState = 'applied' | 'open' | 'accepted' | 'dismissed' | 'undone';
+
+export interface PlaceCheckChange {
+  field: string;
+  from: string | null;
+  to: string;
+  kind: 'fill' | 'correct';
+  auto: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  sources: string[];
+  urls: string[];
+  state: PlaceCheckChangeState;
+}
+
+export interface PlaceCheck {
+  id: string;
+  place_id: string;
+  place_name: string;
+  place_slug: string;
+  place_status: string;
+  city_name: string | null;
+  reason: 'new' | 'admin';
+  status: 'pending' | 'running' | 'done' | 'failed';
+  due_at: string;
+  checked_at: string | null;
+  attempts: number;
+  error: string | null;
+  summary: string | null;
+  found_status: 'open' | 'temporarily_closed' | 'permanently_closed' | 'unknown' | null;
+  changes: PlaceCheckChange[];
+  confirmed: string[];
+  evidence: {
+    osm_match?: string | null;
+    osm_candidates?: number;
+    osm_error?: string;
+    google_maps?: { uri: string; title: string }[] | 'unavailable';
+    web?: { uri: string; title: string }[];
+    read?: string[];
+  } | null;
+  model: string | null;
+  open_count: number;
+}
+
+export async function adminGetPlaceChecks(): Promise<PlaceCheck[]> {
+  const { data, error } = await requireSupabase().rpc('admin_get_place_checks', { p_limit: 150 });
+  throwIf(error);
+  return (data ?? []) as PlaceCheck[];
+}
+
+export async function adminDecidePlaceCheckChange(checkId: string, index: number, decision: 'accept' | 'dismiss' | 'undo'): Promise<PlaceCheckChangeState> {
+  const { data, error } = await requireSupabase().rpc('admin_decide_place_check_change', { p_check: checkId, p_index: index, p_decision: decision });
+  throwIf(error);
+  return data as PlaceCheckChangeState;
+}
+
+export async function adminQueuePlaceCheck(placeId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_queue_place_check', { p_place: placeId });
+  throwIf(error);
 }
 
 export async function adminDiscoveryOverview(): Promise<DiscoveryOverview> {

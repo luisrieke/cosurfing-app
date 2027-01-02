@@ -5,6 +5,10 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# The Gemini SDK pulls in CommonJS auth code that does not survive ESM bundling; ship it as a package.
+[functions."check-places"]
+  external_node_modules = ["@google/genai"]
+
 # City covers in the app (src/lib/storage.ts coverUrl) and link-preview images
 # (netlify/edge-functions/seo.ts) are served through the Image CDN, never hotlinked.
 [images]
