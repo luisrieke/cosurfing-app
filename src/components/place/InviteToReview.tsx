@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { InviteToReviewSheet } from '@/components/place/InviteToReviewSheet';
 import { Button, Icon, Text } from '@/components/ui';
 import { reviewInvitePath, whatsAppShareUrl } from '@/lib/invites';
 import { shareLink, siteLink } from '@/lib/share';
@@ -8,22 +9,26 @@ import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 
 /**
- * Asks a member who reviewed a place to send a personal invite link to others who work there,
- * e.g. their coliving's WhatsApp group. The link opens /place/<slug>/invite/<their id>.
+ * Asks a member who reviewed a place to ask others who work there for a review: members on
+ * Cosurfing by email (InviteToReviewSheet), or anyone with a personal invite link, e.g. their
+ * coliving's WhatsApp group. The link opens /place/<slug>/invite/<their id>.
  */
 export function InviteToReview({
   slug,
+  placeId,
   placeName,
   inviterId,
   compact = false,
 }: {
   slug: string;
+  placeId: string;
   placeName: string;
   inviterId: string;
   /** A single button row, for the place page; the full card is for the thank-you screen. */
   compact?: boolean;
 }) {
   const [note, setNote] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const r = strings.review;
   const url = siteLink(reviewInvitePath(slug, inviterId));
   const text = r.inviteShareText(placeName);
@@ -43,23 +48,33 @@ export function InviteToReview({
     void Linking.openURL(whatsAppShareUrl(text, url)).catch(() => setNote(r.inviteFailed));
   };
 
-  const buttons = (
-    <View style={styles.buttons}>
-      <Button title={compact ? r.inviteCompact : r.inviteShare} icon="user-plus" variant={compact ? 'secondary' : 'primary'} size="sm" onPress={() => void share()} />
-      <Button title={r.inviteWhatsApp} icon="message-circle" variant="ghost" size="sm" onPress={whatsApp} />
-    </View>
+  const sheet = (
+    <InviteToReviewSheet
+      visible={sheetOpen}
+      placeId={placeId}
+      placeName={placeName}
+      onShare={() => void share()}
+      onWhatsApp={whatsApp}
+      note={sheetOpen ? note : null}
+      onClose={() => setSheetOpen(false)}
+    />
   );
-  const noteText = note ? (
-    <Text variant="caption" tone="muted">
-      {note}
-    </Text>
-  ) : null;
+  const noteText =
+    note && !sheetOpen ? (
+      <Text variant="caption" tone="muted">
+        {note}
+      </Text>
+    ) : null;
 
   if (compact) {
     return (
       <View style={styles.compact}>
-        {buttons}
+        <View style={styles.buttons}>
+          <Button title={r.inviteCompact} icon="user-plus" variant="secondary" size="sm" onPress={() => setSheetOpen(true)} />
+          <Button title={r.inviteWhatsApp} icon="message-circle" variant="ghost" size="sm" onPress={whatsApp} />
+        </View>
         {noteText}
+        {sheet}
       </View>
     );
   }
@@ -76,8 +91,13 @@ export function InviteToReview({
       <Text variant="small" tone="muted">
         {r.inviteBody(placeName)}
       </Text>
-      {buttons}
+      <View style={styles.buttons}>
+        <Button title={r.inviteShare} icon="user-plus" variant="primary" size="sm" onPress={() => void share()} />
+        <Button title={r.inviteFriendsButton} icon="users" variant="secondary" size="sm" onPress={() => setSheetOpen(true)} />
+        <Button title={r.inviteWhatsApp} icon="message-circle" variant="ghost" size="sm" onPress={whatsApp} />
+      </View>
       {noteText}
+      {sheet}
     </View>
   );
 }

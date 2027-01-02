@@ -1058,7 +1058,7 @@ export default function PlaceScreen() {
                           ))}
                         </View>
                         {user && ownReview && canReview ? (
-                          <InviteToReview slug={place.slug} placeName={place.name} inviterId={user.id} compact />
+                          <InviteToReview slug={place.slug} placeId={place.id} placeName={place.name} inviterId={user.id} compact />
                         ) : null}
                         <TransparencyLink label={strings.legal.reviewChecks} />
                       </View>
