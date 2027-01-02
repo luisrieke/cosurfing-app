@@ -51,6 +51,13 @@ export default function AdminHome() {
           onPress={() => router.push('/admin/verify')}
         />
         <AdminRow
+          icon="search"
+          title={strings.admin.checks.title}
+          subtitle={strings.admin.checks.row}
+          meta={counts.data && counts.data.openChecks > 0 ? <Badge label={strings.admin.checks.open(counts.data.openChecks)} tone="accent" /> : null}
+          onPress={() => router.push('/admin/checks' as never)}
+        />
+        <AdminRow
           icon="compass"
           title={strings.admin.discovery.title}
           subtitle={strings.admin.discovery.row}

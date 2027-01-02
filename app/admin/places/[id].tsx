@@ -31,6 +31,7 @@ import {
   adminDeletePlace,
   adminGetPhotoRows,
   adminGetPlace,
+  adminQueuePlaceCheck,
   adminSavePlace,
   adminSearchCities,
   adminUpdatePhotoOrder,
@@ -529,6 +530,32 @@ function Editor({ placeId }: { placeId: string | null }) {
       {placeId && form.status === 'published' ? (
         <Button title="Open public page" variant="ghost" icon="external-link" onPress={() => router.push(`/place/${form.slug}`)} />
       ) : null}
+      {placeId ? <BackgroundCheckButton placeId={placeId} /> : null}
+    </View>
+  );
+}
+
+function BackgroundCheckButton({ placeId }: { placeId: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<'idle' | 'busy' | 'queued'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const queue = async () => {
+    setState('busy');
+    setError(null);
+    try {
+      await adminQueuePlaceCheck(placeId);
+      setState('queued');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
+      setState('idle');
+    }
+  };
+  return (
+    <View style={styles.actions}>
+      <Button title={strings.admin.checks.checkAgain} variant="ghost" icon="search" loading={state === 'busy'} onPress={queue} />
+      <Button title={strings.admin.checks.title} variant="ghost" onPress={() => router.push('/admin/checks' as never)} />
+      {state === 'queued' ? <Notice tone="success" body={strings.admin.checks.queued} /> : null}
+      {error ? <Notice tone="danger" body={error} /> : null}
     </View>
   );
 }
