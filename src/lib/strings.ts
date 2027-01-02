@@ -1575,6 +1575,17 @@ export const strings = {
   suggest: {
     title: 'Suggest a place',
     intro: 'Found a good place to work? Type its name, we use your location and look up the rest.',
+    screenshotTitle: 'Got screenshots from Google Maps?',
+    screenshotBody: (max: number) =>
+      `Add up to ${max} screenshots of the place in Google Maps and we fill in the name, address, phone, website and opening hours. The screenshots are only read, never saved or shown.`,
+    screenshotAdd: 'Fill in from screenshots',
+    screenshotReading: 'Reading screenshots…',
+    screenshotSignIn: 'Log in to fill in the form from screenshots.',
+    screenshotLogIn: 'Log in to use screenshots',
+    screenshotFailed: 'The screenshots could not be read. Try again or fill in the form by hand.',
+    screenshotNothing: 'No place details found. Use screenshots of the place in Google Maps where the address and opening hours are visible.',
+    screenshotNothingNew: 'Nothing new in the screenshots. Your entries were kept.',
+    screenshotFilled: (fields: string[]) => `Filled in from the screenshots: ${fields.join(', ')}. Please check before sending.`,
     name: 'Name',
     namePlaceholder: 'e.g. Café Example',
     location: 'Location',

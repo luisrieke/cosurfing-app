@@ -31,7 +31,9 @@ import {
   uploadSuggestionMenu,
   uploadSuggestionPhoto,
 } from '@/lib/photoUpload';
+import { MAX_SCREENSHOTS, type PlaceReading } from '@/lib/placeScreenshot';
 import { createSuggestion, findCityByNameAndCountry, getActiveCities, nearestCityForPoint } from '@/lib/queries';
+import { readPlaceScreenshots } from '@/lib/readPlaceScreenshot';
 import { strings } from '@/lib/strings';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { CitySearchResult, LatLng, PlaceCategory, SuggestionDetails } from '@/lib/types';
@@ -129,6 +131,9 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
   const [hoursPhotos, setHoursPhotos] = useState<string[]>([]);
   const [hoursPhotoBusy, setHoursPhotoBusy] = useState(false);
   const [hoursPhotoError, setHoursPhotoError] = useState<string | null>(null);
+  const [screenshotBusy, setScreenshotBusy] = useState(false);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
+  const [screenshotFilled, setScreenshotFilled] = useState<string[] | null>(null);
   const [details, setDetails] = useState<SuggestionDetails>({});
   const [dayPass, setDayPass] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -318,6 +323,72 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
       setHoursPhotoError(e instanceof Error ? e.message : strings.common.somethingWentWrong);
     } finally {
       setHoursPhotoBusy(false);
+    }
+  };
+
+  /** Fills in what the screenshots show without overwriting anything the visitor entered; returns the fields filled. */
+  const applyReading = async (r: PlaceReading): Promise<string[]> => {
+    const s = strings.suggest;
+    const filled: string[] = [];
+    if (r.name && !name.trim()) {
+      setName(r.name);
+      filled.push(s.name);
+    }
+    if (r.category && r.category !== category) {
+      setCategory(r.category);
+      filled.push(s.category);
+    }
+    // Someone working from screenshots is usually not at the place, so the address locates it.
+    const byAddress = mode === 'address' || !position;
+    if (byAddress && mode !== 'address') setMode('address');
+    if (r.address && (!address.trim() || addressFromPin)) {
+      autoAddress.current = null;
+      setAddressFromPin(false);
+      setAddress(r.address);
+      filled.push(s.address);
+    }
+    if (byAddress && !city && r.city) {
+      const existing = r.countryCode && isSupabaseConfigured ? await findCityByNameAndCountry(r.city, r.countryCode).catch(() => null) : null;
+      setCity({ id: existing?.id ?? null, label: [r.city, r.country].filter(Boolean).join(', ') });
+      filled.push(s.city);
+    }
+    if (r.website && !website.trim()) {
+      setWebsite(r.website);
+      filled.push(s.website);
+    }
+    const fill = <K extends keyof SuggestionDetails>(key: K, value: SuggestionDetails[K] | undefined, label: string) => {
+      if (value === undefined || details[key] !== undefined) return;
+      setDetail(key, value);
+      filled.push(label);
+    };
+    fill('phone', r.phone, s.phone);
+    fill('name_local', r.nameLocal, s.nameLocal);
+    fill('hours', r.hours, s.sectionHours);
+    fill('price_level', r.priceLevel, s.priceLevel);
+    fill('wheelchair', r.wheelchair, s.wheelchair);
+    fill('outdoor_seating', r.outdoorSeating, s.outdoorSeating);
+    return filled;
+  };
+
+  const fillFromScreenshots = async () => {
+    setScreenshotError(null);
+    setScreenshotFilled(null);
+    let uris: string[] = [];
+    try {
+      ({ uris } = await pickImages(MAX_SCREENSHOTS, () => setScreenshotBusy(true)));
+      if (uris.length === 0) return;
+      setScreenshotBusy(true);
+      const place = await readPlaceScreenshots(uris);
+      if (!place) {
+        setScreenshotError(strings.suggest.screenshotNothing);
+        return;
+      }
+      setScreenshotFilled(await applyReading(place));
+    } catch (e) {
+      setScreenshotError(e instanceof Error ? e.message : strings.suggest.screenshotFailed);
+    } finally {
+      for (const uri of uris) releasePickedImage(uri);
+      setScreenshotBusy(false);
     }
   };
 
@@ -544,6 +615,43 @@ function SuggestScreen({ presetCitySlug, presetName, from }: { presetCitySlug: s
             </View>
           ) : (
             <View style={styles.form}>
+              <View style={styles.screenshotCard}>
+                <View style={styles.groupHeader}>
+                  <Text variant="bodyStrong">{strings.suggest.screenshotTitle}</Text>
+                  <Text variant="small" tone="muted">
+                    {strings.suggest.screenshotBody(MAX_SCREENSHOTS)}
+                  </Text>
+                </View>
+                {screenshotFilled ? (
+                  <Notice
+                    tone={screenshotFilled.length > 0 ? 'success' : 'info'}
+                    body={screenshotFilled.length > 0 ? strings.suggest.screenshotFilled(screenshotFilled) : strings.suggest.screenshotNothingNew}
+                  />
+                ) : null}
+                {screenshotError ? <Notice tone="warning" body={screenshotError} /> : null}
+                {user ? (
+                  <Button
+                    title={screenshotBusy ? strings.suggest.screenshotReading : strings.suggest.screenshotAdd}
+                    icon="image"
+                    variant="secondary"
+                    size="sm"
+                    loading={screenshotBusy}
+                    disabled={busy || !isSupabaseConfigured}
+                    onPress={fillFromScreenshots}
+                    style={styles.selfStart}
+                  />
+                ) : (
+                  <Button
+                    title={strings.suggest.screenshotLogIn}
+                    icon="log-in"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push(signUpHref(redirect, 'login'))}
+                    style={styles.selfStart}
+                  />
+                )}
+              </View>
+
               <Input
                 label={strings.suggest.name}
                 value={name}
@@ -1153,6 +1261,14 @@ const styles = StyleSheet.create({
   },
   groupHeader: {
     gap: 2,
+  },
+  screenshotCard: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSubtle,
   },
   selfStart: {
     alignSelf: 'flex-start',
